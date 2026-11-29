@@ -2720,7 +2720,7 @@ Don't print anything when a backup is successfully verified.
 
 - `-s` `--skip-checksums`
 
-Do not verify data file checksums. The presence or absence of files and the sizes of those files will still be checked. This is much faster, because the files themselves do not need to be read.
+Skip comparing individual file checksums with the manifest. The verifier still checks which files are present and their sizes. For plain-format backups, this skips the separate file checksum pass. For tar-format backups, the verifier still reads the archives to inspect their members.
 
 - `-w *path*` `--wal-directory=*path*`
 
