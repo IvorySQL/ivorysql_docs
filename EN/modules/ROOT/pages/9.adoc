@@ -2279,7 +2279,7 @@ At least one of the following options must be specified to select an action:
 
 - `--create-slot`
 
-Create a new logical replication slot with the name specified by `--slot`, using the output plugin specified by `--plugin`, for the database specified by `--dbname`.The `--two-phase` can be specified with `--create-slot` to enable decoding of prepared transactions.
+Create a new logical replication slot with the name specified by `--slot`, using the output plugin specified by `--plugin`, for the database specified by `--dbname`. Specify `-t` or `--enable-two-phase` with `--create-slot` to enable decoding of prepared transactions. The older `--two-phase` spelling is deprecated and retained as an alias.
 
 - `--drop-slot`
 
@@ -2333,9 +2333,9 @@ This option has the same effect as the option of the same name in http://www.pos
 
 In `--start` mode, use the existing logical replication slot named *`slot_name`*. In `--create-slot` mode, create the slot with this name. In `--drop-slot` mode, delete the slot with this name.
 
-- `-t` `--two-phase`
+- `-t` `--enable-two-phase`
 
-Enables decoding of prepared transactions. This option may only be specified with `--create-slot`
+Enables decoding of prepared transactions. This option may only be specified with `--create-slot`. The older `--two-phase` spelling is deprecated and retained as an alias.
 
 - `-v` `--verbose`
 
