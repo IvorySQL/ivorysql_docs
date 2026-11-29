@@ -2305,7 +2305,7 @@ pg_recvlogical — 控制 IvorySQL 逻辑解码流
 
 - `--create-slot`
 
-为 `--dbname` 指定的数据库用 `--slot` 指定的名称创建一个新的逻辑复制槽，使用 `--plugin` 指定的输出插件。
+为 `--dbname` 指定的数据库用 `--slot` 指定的名称创建一个新的逻辑复制槽，使用 `--plugin` 指定的输出插件。 可以同时指定 `-t` 或 `--enable-two-phase`，以启用对已准备事务的解码；旧选项 `--two-phase` 已弃用，但仍作为别名保留。
 
 - `--drop-slot`
 
@@ -2360,6 +2360,10 @@ pg_recvlogical — 控制 IvorySQL 逻辑解码流
 - `-S *slot_name*` `--slot=*slot_name*`
 
 在 `--start` 模式中，使用名为 *`slot_name`* 的已有逻辑复制槽。在 `--create-slot` 模式中，使用这个名称 创建该槽。在 `--drop-slot` 模式中，删除这个名称指定的槽。
+
+- `-t` `--enable-two-phase`
+
+启用对已准备事务的解码。此选项只能与 `--create-slot` 一起指定。旧选项 `--two-phase` 已弃用，但仍作为别名保留。
 
 - `-v` `--verbose`
 
