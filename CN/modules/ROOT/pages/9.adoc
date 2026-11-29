@@ -118,7 +118,7 @@ clusterdb接受下列命令行参数：
 
 - `--maintenance-db= *dbname*`
 
-当使用 `-a` / `--all` 时，指定要连接到的数据库名称来发现哪些其他数据库应该被聚簇。 如果没有指定，将使用 `postgres` 数据库。而如果它也不存在，将使用 `template1`。 这可以是 http://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-CONNSTRING[connection string]。如果是这样，连接时的字符串参数将覆盖所有冲突的命令行选项。 另外，连接到其他数据库时，除了数据库名字本身其他的连接时字符串参数将被重新使用。
+当使用 `-a` / `--all` 时，指定要连接到的数据库名称来发现哪些其他数据库应该被聚簇。 省略此选项时，工具先尝试连接 `postgres`，连接失败时再尝试 `template1`。指定此选项时，工具只尝试给定的连接。 这可以是 http://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-CONNSTRING[connection string]。如果是这样，连接时的字符串参数将覆盖所有冲突的命令行选项。 另外，连接到其他数据库时，除了数据库名字本身其他的连接时字符串参数将被重新使用。
 
 ==== 环境
 
@@ -3305,7 +3305,7 @@ reindexdb也接受下列命令行参数用于连接参数：
 
 - `--maintenance-db=*dbname*`
 
-当使用 `-a` / `--all` 时，指定要连接到的数据库名称以发现应重新索引哪些数据库。 如果未指定，将使用 `postgres` 数据库， 如果不存在，将使用  `template1` 。 这可以是 http://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-CONNSTRING[连接字符串]。 如果是这样，连接字符串参数将覆盖任何冲突的命令行选项。 此外，在连接到其他数据库时，将重新使用除数据库名称本身之外的连接字符串参数。
+当使用 `-a` / `--all` 时，指定要连接到的数据库名称以发现应重新索引哪些数据库。 省略此选项时，工具先尝试连接 `postgres`，连接失败时再尝试 `template1`。指定此选项时，工具只尝试给定的连接。 这可以是 http://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-CONNSTRING[连接字符串]。 如果是这样，连接字符串参数将覆盖任何冲突的命令行选项。 此外，在连接到其他数据库时，将重新使用除数据库名称本身之外的连接字符串参数。
 
 
 
@@ -3475,7 +3475,7 @@ vacuumdb也接受下列命令行参数用于连接参数：
 
 - `--maintenance-db=*dbname*`
 
-当使用 `-a` / `--all` 时，指定要连接到的数据库名称以发现应该清理的数据库。 如果未指定，将使用 `postgres` 数据库，如果不存在，将使用 `template1`。 这可以是 http://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-CONNSTRING[connection string]。 如果是这样，连接字符串参数将覆盖任何冲突的命令行选项。 此外，在连接到其他数据库时，将重新使用除数据库名称本身之外的连接字符串参数。
+当使用 `-a` / `--all` 时，指定要连接到的数据库名称以发现应该清理的数据库。 省略此选项时，工具先尝试连接 `postgres`，连接失败时再尝试 `template1`。指定此选项时，工具只尝试给定的连接。 这可以是 http://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-CONNSTRING[connection string]。 如果是这样，连接字符串参数将覆盖任何冲突的命令行选项。 此外，在连接到其他数据库时，将重新使用除数据库名称本身之外的连接字符串参数。
 
 
 
