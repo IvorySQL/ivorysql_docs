@@ -3446,7 +3446,9 @@ Enables checksums.
 
 - `-f *filenode*` `--filenode=*filenode*`
 
-Only validate checksums in the relation with filenode *`filenode`*.
+Use this option in check mode, the default. Supply the numeric base filename, such as `16384`, without a fork suffix such as `_fsm` or a segment suffix such as `.1`.
+
+The cluster scan can match files with the same number in multiple databases or tablespaces. If no files match, the command can still exit successfully and report `Files scanned: 0`.
 
 - `-N` `--no-sync`
 
