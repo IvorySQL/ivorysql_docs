@@ -3492,13 +3492,23 @@ pg_controldata — display control information of a IvorySQL database cluster
 
 #### Synopsis
 
-`pg_controldata` [*`option`*] [[ `-D` | `--pgdata` ] *`datadir`*]
+[source,shell]
+----
+pg_controldata DATADIR
+pg_controldata -D DATADIR
+pg_controldata --pgdata=DATADIR
+pg_controldata
+----
+
+Use one directory form per invocation. A command-line directory takes precedence over `PGDATA`. Combining a positional directory with `-D` or `--pgdata` causes an argument error, even if both refer to the same directory.
+
+When the command line omits the directory, `pg_controldata` reads `PGDATA`. If the environment variable is unset, the command reports that no data directory was specified.
 
 #### Environment
 
 - `PGDATA`
 
-Default data directory location
+Default cluster directory when the command line omits it.
 
 - `PG_COLOR`
 
