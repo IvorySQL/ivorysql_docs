@@ -2421,7 +2421,7 @@ Connect to database *`dbname`* and restore directly into the database. The *`dbn
 
 - `-e` `--exit-on-error`
 
-Exit if an error is encountered while sending SQL commands to the database. The default is to continue and to display a count of errors at the end of the restoration.
+Exit if an error is encountered while sending SQL commands to the database. The default is to continue and to display a count of errors at the end of the restoration. A restore that reaches the end with errors exits with status `1`.
 
 - `-f *`filename`*` `--file=*`filename`*`
 
