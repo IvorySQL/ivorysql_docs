@@ -2385,7 +2385,7 @@ The environment variable `PG_COLOR` specifies whether to use color in diagnostic
 
 #### Notes
 
-pg_recvlogical will preserve group permissions on the received WAL files if group permissions are enabled on the source cluster.
+If group access is enabled on the source cluster, pg_recvlogical requests group-read permissions when creating a file for decoded output. This does not change permissions on an existing output file or apply when writing to standard output.
 
 === pg_restore
 
