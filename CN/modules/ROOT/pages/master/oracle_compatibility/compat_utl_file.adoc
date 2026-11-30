@@ -1,0 +1,409 @@
+:sectnums:
+:sectnumlevels: 5
+
+= UTL_FILE 包
+
+== 目的
+
+`UTL_FILE` 包用于在 PL/iSQL 中读写服务器上的文本文件，也提供查询文件属性、复制、删除和重命名文件的过程。`FOPEN` 返回 `sys.ORA_UTL_FILE_FILE_TYPE` 类型的句柄，后续读写和关闭操作使用该句柄。
+
+== 功能说明
+
+=== 安全前提
+
+`UTL_FILE` 使用 `sys.utl_file_directory` 表限制可访问的目录。使用文件操作前，需要先在表中注册目录。
+
+[source,sql]
+----
+CREATE TABLE sys.utl_file_directory(
+    dirname name PRIMARY KEY,
+    dir TEXT
+);
+----
+
+* 普通用户对该表只有 `SELECT` 权限；新增、删除注册目录需要超级用户权限。对应 Oracle 中仅默认授予 `SYS`、`SYSTEM` 的 `CREATE DIRECTORY` 权限。
+* 使用前先注册目录，之后通过 `dirname` 名称引用：
+
+[source,sql]
+----
+-- 将数据目录注册为名为 'data_directory' 的目录对象
+INSERT INTO sys.utl_file_directory(dirname, dir)
+VALUES ('data_directory', current_setting('data_directory'));
+----
+
+* `location` 参数既可以是已注册的 `dirname`，也可以是原始路径。原始路径会先做规范化，并且必须落在某个已注册目录之内（前缀匹配），否则报 `INVALID_PATH`。
+* 与 Oracle 一致，**已注册目录的子目录不会自动获得访问权**，必须以完整路径单独注册。
+* 文件权限掩码：`FOPEN` 创建的文件受 `utl_file.umask` 参数控制（默认 `0077`）。仅超级用户可以修改该参数，取值必须为 3–4 位八进制数字：
+
+[source,sql]
+----
+SET utl_file.umask = '0022';
+SHOW utl_file.umask;
+----
+
+=== 函数与过程一览
+
+[cols="4,2,4",options="header"]
+|===
+|调用 |返回类型 |说明
+|`FOPEN(location, filename, open_mode [, max_linesize])` |`ORA_UTL_FILE_FILE_TYPE` |打开文件用于输入或输出。`open_mode` 为单字符：`R`（读）、`W`（写，截断）、`A`（追加）。`max_linesize` 默认 1024，范围 1–32767
+|`FOPEN_NCHAR(location, filename, open_mode [, max_linesize])` |`ORA_UTL_FILE_FILE_TYPE` |以 Unicode 模式打开文件用于输入或输出，文件以 UTF-8 而非数据库字符集读写。参数同 `FOPEN`
+|`IS_OPEN(file)` |`BOOLEAN` |测试句柄是否指向一个已打开但尚未关闭的文件
+|`FCLOSE(file)` |— |关闭文件句柄标识的已打开文件
+|`FCLOSE_ALL` |— |关闭当前会话打开的所有文件句柄；属应急清理过程，例如 PL/iSQL 程序因异常退出时使用
+|`FFLUSH(file)` |— |把所有待写入数据物理写入文件；适用于文件尚未关闭就需要读取的场景（如调试信息）
+|`FGETPOS(file)` |`INTEGER` |返回文件内当前的相对偏移位置（字节）；`0` 表示文件开头
+|`FSEEK(file [, absolute_offset [, relative_offset]])` |— |按指定字节数向前或向后调整文件指针。`absolute_offset` 为相对文件开头的字节位置；`relative_offset` 相对当前位置向前（正数）或向后（负数）移动；两者都省略时 IvorySQL 将位置重置为 0
+|`GET_LINE(file, buffer OUT, [len])` |— |读取文本到 `buffer`，遇到行终止符（不含终止符本身）、文件末尾或 `len` 字节三者中先到者即停止。`len` 默认取 `max_linesize`；两者都指定时以较小值为准。读到文件末尾返回 `NULL`
+|`GET_LINE_NCHAR(file, buffer OUT, [len])` |— |从 `FOPEN_NCHAR` 打开的文件中按 Unicode 读取文本
+|`NEW_LINE(file [, lines])` |— |写入一个或多个操作系统相关的行终止符（默认 1）。与 `PUT` 分开的原因是行终止符是平台相关的字符序列
+|`PUT(file, buffer)` |— |把 `buffer` 中的字符串写入文件，不追加行终止符；需要用 `NEW_LINE` 或 `PUT_LINE` 结束一行
+|`PUTF(file, format [, arg1..arg5])` |— |带格式的 `PUT`，类似功能受限的 `printf()`。`format` 中的 `%s` 依次被 `arg1`–`arg5` 替换，`\n` 替换为平台行终止符，`%%` 表示字面量 `%`（IvorySQL 扩展）。`%s` 多于参数时以空字符串替换
+|`PUT_LINE(file, buffer [, autoflush])` |— |写入一行并追加平台相关的行终止符；`autoflush = TRUE` 时写完立即把缓冲区刷到磁盘
+|`PUT_LINE_NCHAR(file, buffer)` |— |向 `FOPEN_NCHAR` 打开的文件写入 Unicode 行；追加行终止符
+|`PUT_RAW(file, buffer [, autoflush])` |— |把 `BYTEA` 值（对应 Oracle 的 `RAW`）写入文件，不追加行终止符；`autoflush = TRUE` 时写完即刷新
+|`FCOPY(src_location, src_filename, dest_location, dest_file [, start_line [, end_line]])` |— |把文件的连续部分复制到新建文件。默认复制整个文件；`start_line`（默认 1）与 `end_line`（默认为文件末尾）可选地选取源文件中间的一段。源文件以读模式打开，目标文件以写模式打开
+|`FREMOVE(location, filename)` |— |删除磁盘文件（需具备足够权限）；文件与目录权限由操作系统校验
+|`FRENAME(src_location, src_filename, dest_location, dest_filename [, overwrite])` |— |把文件重命名为新名称，类似 UNIX 的 `mv` 命令。`overwrite` 默认 `FALSE`；目标文件已存在且 `overwrite` 为 `FALSE` 时报 `WRITE_ERROR`
+|`FGETATTR(location, filename, fexists OUT, file_length OUT, block_size OUT)` |— |读取并返回磁盘文件属性：是否存在、字节长度（文件不存在时为 `NULL`）、文件系统块大小（文件不存在时为 `NULL`）
+|===
+
+与 Oracle 相比尚未实现：`GET_RAW`、`PUT_NCHAR`、`PUTF_NCHAR`，以及字节模式（`rb`/`wb`/`ab`）打开。
+
+文件句柄类型与 Oracle 私有 `FILE_TYPE` 记录逐字段对应；用户不应引用或修改其内容：
+
+[source,sql]
+----
+CREATE TYPE sys.ORA_UTL_FILE_FILE_TYPE AS(id INTEGER, datatype INTEGER, byte_mode BOOLEAN);
+----
+
+=== 调用方式
+
+`UTL_FILE` 的子程序通常在 PL/iSQL 匿名块中调用：
+
+[source,sql]
+----
+DECLARE
+    f     sys.ora_utl_file_file_type;
+    line  TEXT;
+BEGIN
+    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'W');
+
+    UTL_FILE.PUT_LINE(f, 'abc');
+    UTL_FILE.PUT_LINE(f, '-----');
+    UTL_FILE.FCLOSE(f);
+
+    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'R');
+    UTL_FILE.GET_LINE(f, line);
+    WHILE line IS NOT NULL LOOP
+        RAISE NOTICE '>>%<<', line;
+        UTL_FILE.GET_LINE(f, line);
+    END LOOP;
+    UTL_FILE.FCLOSE(f);
+END;
+/
+----
+
+在 Oracle 兼容模式（`ivorysql.compatible_mode = oracle`）下可直接使用。与 Oracle 相同，文件位置与文件名作为独立字符串传入，以便对位置做注册表校验；两者拼在一起必须在操作系统上是合法的文件名。
+
+=== 打开模式
+
+遵循 Oracle `FOPEN` 的定义：
+
+[cols="2,4,4",options="header"]
+|===
+|模式 |说明 |备注
+|`R` |读文本 |文件必须已存在
+|`W` |写文本并截断 |文件不存在则创建，已存在则清空
+|`A` |追加文本 |写入内容添加到文件末尾；文件不存在时会创建，与 Oracle「append 模式下文件不存在则以写模式创建」的说明一致
+|===
+
+模式参数不区分大小写（`'r'`、`'w'`、`'a'` 均可），其他取值报 `INVALID_MODE`。Oracle 还支持字节模式 `rb`、`wb`、`ab`，IvorySQL 暂不支持。
+
+=== 操作规则
+
+使用文件句柄时需要注意以下限制：
+
+* **GET_LINE 实际返回的字节数**取三者的最小值：`GET_LINE` 的 `len` 参数、到下一个行终止符之间的字节数、`FOPEN` 指定的 `max_linesize`。行终止符本身不会读入缓冲区，因此读空行得到空字符串。
+* **max_linesize** 取值范围 1–32767，未指定时默认 1024。`GET_LINE` 的 `len` 参数遵循相同范围；`max_linesize` 与 `len` 取值不同时以较小者为准。
+* **字符集**：`FOPEN` 打开的文件预期使用数据库字符集编码，`FOPEN_NCHAR` 打开的文件预期使用 UTF-8 编码。以非预期字符集读文件时结果不可预测。
+* **连续 PUT 的总写入量**在两次刷新之间不应超过行限制；超出 `max_linesize` 报 `VALUE_ERROR`（"buffer is too short"）。
+* **同时打开文件数上限**：每个会话最多同时打开 50 个文件（与 Oracle 相同），超过后 `FOPEN` 报 "program limit exceeded" 错误。
+* 文件位置与文件名参数中不能使用操作系统相关的参数（如 UNIX 环境变量）。
+
+== 语法示例
+
+逐行写入并读回文件：
+
+[source,sql]
+----
+DECLARE
+    f    sys.ora_utl_file_file_type;
+    line TEXT;
+    i    INTEGER;
+BEGIN
+    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'W');
+
+    UTL_FILE.PUT_LINE(f, 'abc');
+    UTL_FILE.PUT_LINE(f, '123'::numeric);
+    UTL_FILE.NEW_LINE(f, 2);
+    UTL_FILE.PUT(f, 'a');
+    UTL_FILE.PUT(f, 'b');
+    UTL_FILE.NEW_LINE(f);
+    UTL_FILE.PUTF(f, '[1=%s, 2=%s]', 'one', 'two');
+    UTL_FILE.NEW_LINE(f);
+    UTL_FILE.FCLOSE(f);
+
+    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'R');
+    i := 1;
+    UTL_FILE.GET_LINE(f, line);
+    WHILE line IS NOT NULL LOOP
+        RAISE NOTICE '[%] >>%<<', i, line;
+        UTL_FILE.GET_LINE(f, line);
+        i := i + 1;
+    END LOOP;
+    UTL_FILE.FCLOSE(f);
+
+    EXCEPTION
+        WHEN OTHERS THEN
+            RAISE NOTICE 'exception: %', sqlerrm;
+            UTL_FILE.FCLOSE_ALL();
+END;
+/
+----
+
+输出：
+
+[source,text]
+----
+NOTICE:  [1] >>abc<<
+NOTICE:  [2] >>123<<
+NOTICE:  [3] >><<
+NOTICE:  [4] >>ab<<
+NOTICE:  [5] >>[1=one, 2=two]<<
+----
+
+使用 `PUTF` 写入格式化文本：
+
+[source,sql]
+----
+DECLARE
+    my_world VARCHAR2 := 'Zork';
+    f        sys.ora_utl_file_file_type;
+BEGIN
+    f := UTL_FILE.FOPEN('data_directory', 'zork.txt', 'W');
+    UTL_FILE.PUTF(f, 'Hello, world!\nI come from %s with %s.\n',
+                  my_world,
+                  'greetings for all earthlings');
+    UTL_FILE.FCLOSE(f);
+END;
+/
+----
+
+文件属性、复制、删除与重命名：
+
+[source,sql]
+----
+DECLARE
+    fexists     BOOLEAN;
+    file_length NUMBER;
+    block_size  INTEGER;
+BEGIN
+    UTL_FILE.FCOPY('data_directory', 'regress.txt', 'data_directory', 'regress2.txt');
+    UTL_FILE.FGETATTR('data_directory', 'regress2.txt', fexists, file_length, block_size);
+    RAISE NOTICE 'fexists = %, file_length = %, block_size = %', fexists, file_length, block_size;
+
+    UTL_FILE.FREMOVE('data_directory', 'regress2.txt');
+    UTL_FILE.FGETATTR('data_directory', 'regress2.txt', fexists, file_length, block_size);
+    RAISE NOTICE 'fexists = %', fexists;
+
+    UTL_FILE.FRENAME('data_directory', 'regress.txt', 'data_directory', 'regress2.txt', TRUE);
+END;
+/
+----
+
+输出：
+
+[source,text]
+----
+NOTICE:  fexists = t, file_length = 24, block_size = 4096
+NOTICE:  fexists = f
+----
+
+`max_linesize` 和 `len` 的用法：`GET_LINE` 请求的字节数超过 `FOPEN` 的 `max_linesize`，实际返回字节数以较小值为上限：
+
+[source,sql]
+----
+DECLARE
+    v1 TEXT;
+    f1 sys.ora_utl_file_file_type;
+BEGIN
+    -- MAX_LINESIZE（256）小于 GET_LINE 的长度请求（32767），
+    -- 因此返回字节数为 256 以内（若提前遇到行终止符则更少）。
+    f1 := UTL_FILE.FOPEN('data_directory', 'u12345.tmp', 'R', 256);
+    UTL_FILE.GET_LINE(f1, v1, 32767);
+    UTL_FILE.FCLOSE(f1);
+
+    -- FOPEN 的 MAX_LINESIZE 为空时默认 1024，
+    -- 因此返回字节数为 1024 以内（若提前遇到行终止符则更少）。
+    f1 := UTL_FILE.FOPEN('data_directory', 'u12345.tmp', 'R');
+    UTL_FILE.GET_LINE(f1, v1, 32767);
+    UTL_FILE.FCLOSE(f1);
+
+    -- GET_LINE 未指定字节数时默认取 FOPEN 的 MAX_LINESIZE，
+    -- 后者为空时同样默认 1024。
+    f1 := UTL_FILE.FOPEN('data_directory', 'u12345.tmp', 'R');
+    UTL_FILE.GET_LINE(f1, v1);
+    UTL_FILE.FCLOSE(f1);
+END;
+/
+----
+
+`FFLUSH`、`FSEEK` 与 `FGETPOS` 配合可实现「先写后读」：缓冲区中的数据只有经过 `FFLUSH` 后对其他句柄可见，`FSEEK` 可以跳转到记录下来的偏移位置：
+
+[source,sql]
+----
+DECLARE
+    f       sys.ora_utl_file_file_type;
+    f1      sys.ora_utl_file_file_type;
+    line    TEXT;
+    line2_pos INTEGER;
+BEGIN
+    f  := UTL_FILE.FOPEN('data_directory', 'regressflush.txt', 'W');
+    f1 := UTL_FILE.FOPEN('data_directory', 'regressflush.txt', 'R');
+
+    FOR i IN 1..5 LOOP
+        UTL_FILE.PUT_LINE(f, 'line ' || i::text);
+    END LOOP;
+
+    UTL_FILE.FFLUSH(f);            -- 使缓冲数据对读句柄可见
+
+    UTL_FILE.FSEEK(f1);            -- 读位置重置到 0
+    UTL_FILE.GET_LINE(f1, line);
+    line2_pos := UTL_FILE.FGETPOS(f1);  -- 记下第 2 行的偏移
+
+    WHILE line IS NOT NULL LOOP
+        RAISE NOTICE '>>%<<', line;
+        UTL_FILE.GET_LINE(f1, line);
+    END LOOP;
+
+    UTL_FILE.FSEEK(f1, line2_pos, NULL); -- 绝对定位回第 2 行
+    UTL_FILE.GET_LINE(f1, line);
+    RAISE NOTICE '>>%<<', line;
+
+    UTL_FILE.FSEEK(f1, NULL, -7);        -- 相对定位回退一条记录
+    UTL_FILE.GET_LINE(f1, line);
+    RAISE NOTICE '>>%<<', line;
+
+    UTL_FILE.FCLOSE_ALL();
+END;
+/
+----
+
+已知字节偏移时，可以用 `FSEEK` 回到之前的位置。在到达指定字节数之前先到达文件开头时，文件指针落在文件开头；先到达文件末尾时则报 `INVALID_OFFSET`。
+
+== 异常
+
+`UTL_FILE` 抛出 Oracle 风格的异常，可用 `WHEN OTHERS` 捕获并通过 `SQLERRM` 查看。异常集合遵循 Oracle 的 *UTL_FILE Exceptions* 表：
+
+[cols="3,5",options="header"]
+|===
+|异常 |说明
+|`INVALID_PATH` |文件位置无效
+|`INVALID_MODE` |`FOPEN` 的 `open_mode` 参数无效
+|`INVALID_FILEHANDLE` |文件句柄无效
+|`INVALID_OPERATION` |文件无法按要求打开或操作，例如对以 `W`/`A` 模式打开的句柄执行读取
+|`READ_ERROR` |目标缓冲区过小，或读取过程中发生操作系统错误
+|`WRITE_ERROR` |写入过程中发生操作系统错误；`FRENAME` 发现目标文件已存在且 `overwrite` 为 `FALSE` 时同样报此异常
+|`INTERNAL_ERROR` |未指定的 PL/iSQL 错误
+|`CHARSETMISMATCH` |文件用 `FOPEN_NCHAR` 打开，但后续 I/O 使用了 `PUTF`、`GET_LINE` 等非 NCHAR 函数
+|`FILE_OPEN` |因文件处于打开状态导致请求的操作失败
+|`INVALID_MAXLINESIZE` |`FOPEN()` 的 `max_linesize` 取值无效，应在 1 到 32767 之间
+|`INVALID_FILENAME` |`filename` 参数无效
+|`ACCESS_DENIED` |访问文件位置的权限被拒绝
+|`INVALID_OFFSET` |触发原因：`absolute_offset < 0`，或偏移导致定位越过文件末尾
+|`DELETE_FAILED` |请求的文件删除操作失败
+|`RENAME_FAILED` |请求的文件重命名操作失败
+|`NO_DATA_FOUND` |预定义异常；见下文文件末尾行为说明
+|`VALUE_ERROR` |预定义异常；写入数据超过 `max_linesize` 时抛出
+|===
+
+`UTL_FILE` 的过程也可能抛出其他预定义 PL/iSQL 异常。
+
+文件末尾行为：Oracle 中 `GET_LINE` 读过文件末尾时抛出 `NO_DATA_FOUND`；IvorySQL 改为以 `LOG` 级别记录（`no data found`）并返回 `NULL`，因此 `WHILE line IS NOT NULL` 循环写法可以直接使用：
+
+[source,sql]
+----
+DECLARE
+    f    sys.ora_utl_file_file_type;
+    line TEXT;
+BEGIN
+    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'R');
+    UTL_FILE.GET_LINE(f, line);
+    WHILE line IS NOT NULL LOOP
+        RAISE NOTICE '>>%<<', line;
+        UTL_FILE.GET_LINE(f, line);
+    END LOOP;
+    UTL_FILE.FCLOSE(f);
+END;
+/
+----
+
+错误处理示例：
+
+[source,sql]
+----
+DECLARE
+    f sys.ora_utl_file_file_type;
+BEGIN
+    -- 'wrong_directory' 未注册，报 INVALID_PATH
+    f := UTL_FILE.FOPEN('wrong_directory', 'regress.txt', 'A', 1024);
+END;
+/
+----
+
+[source,text]
+----
+ERROR:  INVALID_PATH
+DETAIL:  File location is invalid.
+HINT:  locality is not found in sys.utl_file_directory table
+----
+
+== 与 Oracle 的差异
+
+与 Oracle 的主要差异如下：
+
+[cols="2,4",options="header"]
+|===
+|方面 |IvorySQL 行为
+|目录对象 |使用 `sys.utl_file_directory` 表替代 Oracle 的 `CREATE DIRECTORY`/`ALL_DIRECTORIES`；同时接受位于已注册目录之下的原始路径
+|文件末尾 |`GET_LINE` 读到 EOF 返回 `NULL`；Oracle 抛出 `NO_DATA_FOUND`
+|字节模式 |不支持 `rb`/`wb`/`ab` 打开模式，传入报 `INVALID_MODE`。句柄类型中保留 `byte_mode` 字段供将来使用
+|缺失的子程序 |`GET_RAW`、`PUT_NCHAR`、`PUTF_NCHAR` 尚未实现
+|`FSEEK` 两个偏移均为 `NULL` |重置文件位置为 0；Oracle 抛出 `INVALID_OFFSET`
+|`PUTF` 格式串 |支持 `%%` 表示字面量 `%`（IvorySQL 扩展）；没有对应参数的 `%s` 替换为空字符串，与 Oracle 一致
+|`FCLOSE_ALL` 与 `IS_OPEN` |`FCLOSE_ALL` 之后 `IS_OPEN` 在 IvorySQL 中返回 `FALSE`；Oracle 对未改动的句柄仍返回 `TRUE`
+|异常集合 |实现中未专门识别的异常（`ACCESS_DENIED`、`DELETE_FAILED`、`RENAME_FAILED`、`FILE_OPEN`、`CHARSETMISMATCH`、`INVALID_FILENAME`、`INTERNAL_ERROR`）会以最接近的 Oracle 异常抛出，通常是 `INVALID_PATH`/`INVALID_OPERATION`/`READ_ERROR`/`WRITE_ERROR`，`DETAIL` 中带操作系统错误文本
+|文件属主 |UNIX 上 `FOPEN` 创建的文件属主为数据库服务器运行用户，与 Oracle 一致；权限按 `utl_file.umask` 掩码设置
+|===
+
+== 事务与会话生命周期
+
+文件句柄在 `COMMIT` 后仍然有效；事务回滚或会话结束时自动关闭，避免缓冲数据静默丢失：
+
+[source,sql]
+----
+BEGIN
+    f := UTL_FILE.FOPEN('data_directory','regress.txt','A',1024);
+    RAISE NOTICE 'is_open = %', UTL_FILE.IS_OPEN(f);   -- t
+    COMMIT;
+    RAISE NOTICE 'is_open = %', UTL_FILE.IS_OPEN(f);   -- t
+    ROLLBACK;
+    RAISE NOTICE 'is_open = %', UTL_FILE.IS_OPEN(f);   -- f
+END;
+/
+----
+
+== 实现说明
+
+安全模型、句柄管理与内部实现见 xref:master/compatibility_features_design/utl_file_impl.adoc[UTL_FILE 实现设计]。
