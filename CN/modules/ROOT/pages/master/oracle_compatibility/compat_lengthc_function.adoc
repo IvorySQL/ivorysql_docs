@@ -1,0 +1,97 @@
+:sectnums:
+:sectnumlevels: 5
+:note-caption: 注意
+
+= 字符长度函数
+
+== 目的
+
+`LENGTHC` 是 Oracle 字符串长度函数之一，计数单位是 Unicode 完整字符。IvorySQL 在 `UTF8` 数据库中统计 NFC 规范化后的码点数，因此同一个字符的预组合形式和规范等价的分解形式计数相同。
+
+== 功能说明
+
+需要按规范化后的字符数比较文本长度时，可以使用 `LENGTHC`。例如，同一个带重音的字母可能由一个码点表示，也可能由字母与组合重音两个码点表示。
+
+`LENGTHC` 由 `ivorysql_ora` 扩展提供。以下示例通过 Oracle 兼容端口（默认 1521）连接 `UTF8` 数据库。
+
+=== 接口
+
+`LENGTHC(value)` 返回 `integer`，也可以写成 `sys.lengthc(value)`。
+
+这是一个 SQL 函数。参数可以是字面量、表字段、函数返回值或返回单值的标量子查询。表达式的类型需要直接匹配可用重载，或通过已有类型转换匹配。
+
+字符输入为 `NULL` 时返回 `NULL`。空字符串在默认的 `ivorysql.enable_emptystring_to_NULL = on` 下返回 `NULL`，设为 `off` 时返回 0。`CHAR` 补齐的尾随空格也计入长度。
+
+=== Oracle 长度函数的计数单位
+
+[cols="1,3", options="header"]
+|===
+|函数 |计数单位
+
+|`LENGTH` |输入字符集中的字符
+|`LENGTHB` |字节
+|`LENGTHC` |Unicode 完整字符
+|`LENGTH2` |UCS-2 代码单元
+|`LENGTH4` |UCS-4 代码单元
+|===
+
+IvorySQL 在 `UTF8` 数据库中按 NFC 规范化后的码点计数。在其他数据库编码下，`LENGTHC` 仍可使用，按该编码直接统计字符数。
+
+=== 兼容范围
+
+IvorySQL 支持 `CHAR`、`NCHAR`、`VARCHAR2` 和 `text` 等字符输入。Oracle 还在文档中列出 `NVARCHAR2`，当前 IvorySQL 不识别该类型名。直接传入 `CLOB`、`NCLOB` 或 `BLOB` 会报类型错误，即使值为这些类型的 `NULL`。 https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/LENGTH.html[Oracle LENGTH 系列函数参考]
+
+数值、日期时间以及 `RAW`、`bytea` 等输入会先转成文本再计数。日期时间结果取决于会话格式。二进制值在默认十六进制格式下会将 `\x` 前缀计入长度。
+
+== 使用示例
+
+=== 比较字符数、字节数和规范化后的长度
+
+[source,sql]
+----
+SELECT sample_name,
+       pg_catalog.encode(pg_catalog.convert_to(sample_text, 'UTF8'), 'hex') AS utf8_hex,
+       LENGTH(sample_text) AS char_count,
+       LENGTHB(sample_text) AS byte_count,
+       LENGTHC(sample_text) AS normalized_count
+FROM (VALUES (1, 'precomposed', CHR(233)),
+             (2, 'decomposed', 'e' || CHR(769)),
+             (3, 'q_with_accent', 'q' || CHR(769))) samples(sample_no, sample_name, sample_text)
+ORDER BY sample_no;
+----
+
+[listing]
+----
+  sample_name  | utf8_hex | char_count | byte_count | normalized_count
+---------------+----------+------------+------------+------------------
+ precomposed   | c3a9     |          1 |          2 |                1
+ decomposed    | 65cc81   |          2 |          3 |                1
+ q_with_accent | 71cc81   |          2 |          3 |                2
+(3 rows)
+----
+
+预组合的 `é` 使用一个码点 `U+00E9`。分解形式使用 `e`（`U+0065`）和组合尖音符（`U+0301`）。NFC 将这两种形式规范为同一个码点。 https://www.unicode.org/reports/tr15/[Unicode 规范化形式]
+
+[NOTE]
+====
+NFC 只会合并 Unicode 规定可组合的码点。`q` 加组合尖音符在 NFC 后仍是两个码点，即使显示时看起来像一个字符。
+====
+
+=== 统计定长字符值
+
+[source,sql]
+----
+SELECT LENGTHC(CAST('ab' AS CHAR(5 CHAR))) AS fixed_length,
+       LENGTHC(CAST('ab' AS VARCHAR2(5 CHAR))) AS variable_length
+FROM dual;
+----
+
+[listing]
+----
+ fixed_length | variable_length
+--------------+-----------------
+            5 |               2
+(1 row)
+----
+
+`fixed_length` 为 5，包含 3 个补齐空格。`variable_length` 为 2。

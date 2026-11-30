@@ -1,0 +1,71 @@
+:sectnums:
+:sectnumlevels: 5
+
+= 字符长度函数实现说明
+
+== 目的
+
+`ivorysql_ora` 提供 Oracle 兼容的 `LENGTHC`，在 `UTF8` 下统计 Unicode NFC 规范化后的码点数。调用示例见 xref:master/oracle_compatibility/compat_lengthc_function.adoc[字符长度函数]。
+
+== 实现说明
+
+=== 字符输入与编码路径
+
+`sys.lengthc(text)` 和 Oracle 兼容的 `CHAR`、`VARCHAR2` 字节及字符长度重载都直接调用 `ora_lengthc()`。C 函数读取字符串的变长数据，保留定长类型的尾随空格。先转为 `text` 会丢掉 `CHAR` 的补齐空格，因此这些重载直接处理原值。
+
+核心入口是 `contrib/ivorysql_ora/src/builtin_functions/character_datatype_functions.c` 中的 `ora_lengthc(PG_FUNCTION_ARGS)`。UTF8 路径复用 PostgreSQL 的 `src/common/unicode_norm.c`，按 Unicode NFC 规则进行规范分解、排序和组合，再统计结果码点。非 UTF8 路径直接按数据库编码计数。
+
+. 单字节数据库编码直接返回字节数。
+. 多字节的非 `UTF8` 编码调用 `pg_mbstrlen_with_len()` 统计字符。
+. `UTF8` 的纯 ASCII 输入直接返回字节数。对其他 `UTF8` 输入，先统计码点并检查分配上限，再解码为 `char32_t` 数组。
+. 调用 `unicode_is_normalized_quickcheck(UNICODE_NFC, ...)`。已确定为 NFC 时直接返回原码点数。
+. 其余情况调用 `unicode_normalize(UNICODE_NFC, ...)`，返回规范化后的码点数。
+
+NFC 也可能增加码点数。例如 `U+0958` 规范化后为 `U+0915` 和 `U+093C`，此时 `LENGTHC` 返回 2。
+
+=== 重载、类型转换与索引
+
+安装脚本声明了 18 个精确重载，其中 15 个参与计数，3 个用于拒绝大对象。对于支持的非字符串类型，SQL 重载先将输入显式转为 `sys.oravarcharchar`，再复用字符计数入口。
+
+[cols="1,3,3", options="header"]
+|===
+|输入 |SQL 重载参数类型 |实现
+
+|字符
+|`text`、`sys.oracharchar`、`sys.oracharbyte`、`sys.oravarcharchar`、`sys.oravarcharbyte`
+|直接绑定 `ora_lengthc()` 的字符重载声明为 `STRICT`、`IMMUTABLE` 和 `PARALLEL SAFE`，支持字符列上的表达式索引。`LONG` 通过其基础类型 `text` 查找重载。
+
+|数值
+|`integer`（`int4`）、`numeric`、`sys.number`、`sys.binary_double`
+|按数值转换后的文本计数。
+
+|日期时间
+|`sys.oradate`、`sys.oratimestamp`、`sys.oratimestamptz`
+|文本格式取决于会话的 NLS 设置，因此这些重载声明为 `STABLE`。表达式索引会拒绝这些重载。
+
+|二进制
+|`bytea`、`sys.raw`、`sys.long_raw`
+|单独声明重载以免与 `BLOB` 产生歧义。按 `bytea_output` 转成文本后计数。
+
+|大对象
+|`sys.clob`、`sys.nclob`、`sys.blob`
+|精确匹配时调用 `ora_lengthc_unsupported()` 报类型错误。传入这些类型的 `NULL` 同样报错。
+|===
+
+== 相关文件与验证
+
+以下路径相对于 `contrib/ivorysql_ora/`。
+
+[cols="2,3", options="header"]
+|===
+|文件 |职责
+
+|`src/builtin_functions/character_datatype_functions.c`
+|字符计数、NFC 规范化和大对象类型错误。
+
+|`src/builtin_functions/builtin_functions--1.0.sql`
+|SQL 重载、类型转换和易变性声明。
+
+|`sql/ora_character_datatype_functions.sql`、`expected/ora_character_datatype_functions.out`
+|覆盖规范化、补齐空格、空值、类型转换、大对象拒绝和表达式索引。字符计数用例还与 `length(normalize(value, 'NFC'))` 的结果比对。
+|===
