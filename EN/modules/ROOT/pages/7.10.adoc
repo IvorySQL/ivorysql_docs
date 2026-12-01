@@ -212,16 +212,19 @@ ivorysql=# SELECT insertchildxmlafter(XMLType('<a><b>100</b></a>'), '/a', 'b', X
 
 [[xmlisvalid]]
 === xmlisvalid
+
+`xmlisvalid` returns an INTEGER: `1` when the XML content is valid and `0` when it is not (it is not a Boolean).
+
 ```
 ivorysql=# SELECT xmlisvalid(XMLTYPE('<a>'));
 xmlisvalid
 ------------
-f
+          0
 (1 row)
 
 ivorysql=# SELECT xmlisvalid(XMLTYPE('<a/>'));
 xmlisvalid
 ------------
-t
+          1
 (1 row)
 ```
