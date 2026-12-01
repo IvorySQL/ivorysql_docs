@@ -1,0 +1,134 @@
+:sectnums:
+:sectnumlevels: 5
+
+:imagesdir: ./_images
+
+= UTL_MATCH 包
+
+== 用途
+
+IvorySQL 提供与 Oracle 兼容的 `UTL_MATCH` 包，用于字符串匹配。它提供四个函数，分别计算编辑距离和 Jaro-Winkler 相似度，其 NULL 与空字符串行为与真实 Oracle 数据库一致（已在 Oracle Database 19c 上验证）。
+
+使用该包前请先设置 Oracle 兼容模式：
+
+```
+SET ivorysql.compatible_mode = oracle;
+```
+
+== 函数说明
+
+[cols="^1,^2,^3"]
+|====
+| 函数 | 返回类型 | 说明
+| `EDIT_DISTANCE(s1, s2)` | INTEGER | 将 `s1` 转换为 `s2` 所需的最少插入/删除/替换次数。
+| `EDIT_DISTANCE_SIMILARITY(s1, s2)` | INTEGER | 0..100 范围的相似度，由编辑距离推导（完全相同为 100）。
+| `JARO_WINKLER(s1, s2)` | DOUBLE PRECISION | 0..1 范围的 Jaro-Winkler 相似度（区分大小写）。
+| `JARO_WINKLER_SIMILARITY(s1, s2)` | INTEGER | `ROUND(JARO_WINKLER * 100)`，0..100 范围。
+|====
+
+== 示例
+
+=== 编辑距离
+
+```
+SELECT UTL_MATCH.EDIT_DISTANCE('shackleford','shackelford');
+ edit_distance
+---------------
+             2
+(1 row)
+
+SELECT UTL_MATCH.EDIT_DISTANCE('kitten','sitting');
+ edit_distance
+---------------
+             3
+(1 row)
+```
+
+=== Jaro-Winkler 相似度
+
+```
+SELECT ROUND(UTL_MATCH.JARO_WINKLER('shackleford','shackelford')::numeric, 4);
+ round
+-------
+ 0.9818
+(1 row)
+
+SELECT UTL_MATCH.JARO_WINKLER_SIMILARITY('shackleford','shackelford');
+ jaro_winkler_similarity
+-------------------------
+                      98
+(1 row)
+```
+
+经典 Jaro-Winkler 参考值（保留 4 位小数）：
+
+```
+SELECT ROUND(UTL_MATCH.JARO_WINKLER('MARTHA','MARHTA')::numeric, 4);
+ round
+-------
+ 0.9611
+(1 row)
+
+SELECT ROUND(UTL_MATCH.JARO_WINKLER('DWAYNE','DUANE')::numeric, 4);
+ round
+-------
+ 0.8400
+(1 row)
+```
+
+== NULL、空字符串与多字节输入
+
+这些函数有意**不采用**严格的 NULL 传播；每个函数都复现 Oracle 自身的返回结果：
+
+[cols="^1,^2"]
+|====
+| 函数 | 任一参数为 NULL 时的结果
+| `EDIT_DISTANCE` | `-1`
+| `EDIT_DISTANCE_SIMILARITY` | `0`（两个参数均为 NULL 时为 `100`）
+| `JARO_WINKLER` | `0`
+| `JARO_WINKLER_SIMILARITY` | `0`
+|====
+
+```
+SELECT UTL_MATCH.EDIT_DISTANCE(NULL,'abc');
+ edit_distance
+---------------
+            -1
+(1 row)
+```
+
+当 `ivorysql.enable_emptystring_to_NULL` 为 `off` 时，空字符串按算法处理。在真实 Oracle 中 `''` 即 NULL，因此以下结果只有关闭该映射时才可观察到：
+
+```
+SET ivorysql.enable_emptystring_to_NULL = off;
+SELECT UTL_MATCH.EDIT_DISTANCE('','abc');
+ edit_distance
+---------------
+             3
+(1 row)
+```
+
+比较按**字节**而非字符进行。因此将多字节字符 `试`（UTF-8 中为 3 字节）替换为单字节的 `a`，会按 1 次替换加 2 次删除计算：
+
+```
+SELECT UTL_MATCH.EDIT_DISTANCE('中文测试','中文测a');
+ edit_distance
+---------------
+             3
+(1 row)
+
+SELECT UTL_MATCH.EDIT_DISTANCE('中文测试','中文测试');
+ edit_distance
+---------------
+             0
+(1 row)
+```
+
+回归测试还固定了以下实现细节：半换位按整数截断（`t/2`）；Winkler 前缀加权无条件生效（无 0.7 阈值）且最多 4 个字符；Jaro 匹配窗口为 `floor(max(len)/2) - 1`；相似度按四舍五入（half-up）取整。
+
+== 实现与回归测试
+
+C 语言实现位于 `contrib/ivorysql_ora/src/builtin_packages/utl_match/utl_match.c`，同目录下的 `utl_match--1.0.sql` 为 SQL 声明。上述黄金值来自 Oracle PL/SQL Packages and Types Reference，以及在真实 Oracle 19c 实例（AL32UTF8）上验证的结果，并由以下回归用例固定：
+
+* `contrib/ivorysql_ora/sql/utl_match.sql`
+* `contrib/ivorysql_ora/expected/utl_match.out`
