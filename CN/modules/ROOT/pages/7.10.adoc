@@ -209,16 +209,19 @@ ivorysql=# SELECT insertchildxmlafter(XMLType('<a><b>100</b></a>'), '/a', 'b', X
 
 [[xmlisvalid]]
 === xmlisvalid
+
+`xmlisvalid` 返回 INTEGER 类型：XML 内容有效时返回 `1`，无效时返回 `0`（不是布尔值）。
+
 ```
 ivorysql=# SELECT xmlisvalid(XMLTYPE('<a>'));
 xmlisvalid
 ------------
-f
+          0
 (1 row)
 
 ivorysql=# SELECT xmlisvalid(XMLTYPE('<a/>'));
 xmlisvalid
 ------------
-t
+          1
 (1 row)
 ```
