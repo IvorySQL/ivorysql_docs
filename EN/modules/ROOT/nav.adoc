@@ -147,7 +147,7 @@
 *** xref:master/compatibility_features_design/with_function_procedure_impl_en.adoc[WITH FUNCTION/PROCEDURE]
 *** xref:master/compatibility_features_design/create_index_online.adoc[ONLINE Parameter for CREATE INDEX]
 *** xref:master/compatibility_features_design/alter_index_unusable_impl_en.adoc[Alter Index Unusable]
-*** xref:master/compatibility_features_design/user_defined_exception_impl.adoc[User-defined Exception]
+*** xref:master/compatibility_features_design/user_defined_exception.adoc[User-defined Exception]
 *** xref:master/compatibility_features_design/for_loop_implicit_record_impl.adoc[FOR Loop Implicit Record Declaration]
 *** xref:master/compatibility_features_design/autonomous_transaction_impl.adoc[Autonomous Transaction]
 *** xref:master/compatibility_features_design/rownum_pseudocolumn_impl.adoc[ROWNUM Pseudocolumn]
