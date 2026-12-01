@@ -36,11 +36,21 @@ RowID 应当具备以下特性：
 							 (Node *) makeTypeNameFromOid(INT8OID, -1),
 							 -1),
 						 seqstmt->options);
-		seqstmt->options = lcons(makeDefElem("nocache",
+		if (rowid_seq_cache > 1)
+		{
+			seqstmt->options = lcons(makeDefElem("cache",
+									 (Node *) makeInteger(rowid_seq_cache),
+									 -1),
+							 seqstmt->options);
+		}
+		else
+			seqstmt->options = lcons(makeDefElem("nocache",
 							 NULL,
 							 -1),
 						 seqstmt->options);
 ```
+
+cache 选项来自 `ivorysql.rowid_seq_cache`，默认值为 `20`。因此默认生成的序列使用 `CACHE 20`；只有当该参数设为 `1` 时才会使用 `NOCACHE`。这一行为同时适用于建表时创建的序列和 `ALTER TABLE … SET WITH ROWID` 创建的序列。
 
 同时为了快速通过RowID伪列查询到一行数据，默认会在表的RowID列上创建一个UNIQUE索引，以提供快速查询功能。
 

@@ -36,11 +36,21 @@ When the RowID functionality is enabled via the GUC parameter, or by the WITH RO
 							 (Node *) makeTypeNameFromOid(INT8OID, -1),
 							 -1),
 						 seqstmt->options);
-		seqstmt->options = lcons(makeDefElem("nocache",
+		if (rowid_seq_cache > 1)
+		{
+			seqstmt->options = lcons(makeDefElem("cache",
+									 (Node *) makeInteger(rowid_seq_cache),
+									 -1),
+							 seqstmt->options);
+		}
+		else
+			seqstmt->options = lcons(makeDefElem("nocache",
 							 NULL,
 							 -1),
 						 seqstmt->options);
 ```
+
+The cache option comes from `ivorysql.rowid_seq_cache`, whose default is `20`. With the default, the generated sequence uses `CACHE 20`; only when the parameter is set to `1` does the generator use `NOCACHE`. This applies both to the sequence created with a new table and to `ALTER TABLE … SET WITH ROWID`.
 
 To enable fast querying of a row using the RowID pseudo-column, a `UNIQUE` index is automatically created on the RowID column of the table by default to provide efficient query performance.
 
