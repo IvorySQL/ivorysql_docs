@@ -6,6 +6,8 @@
 
 = **快速开始**
 
+NOTE: 以下 6.0 安装包名称、仓库地址和示例路径按 5.0 格式暂拟，使用前请以实际发布信息为准。
+
 == 环境要求
 
 ** 硬件要求 
@@ -44,24 +46,24 @@ https://www.ionos.com/help/server-cloud-infrastructure/server-administration/cre
 创建或编辑IvorySQL yum源配置文件/etc/yum.repos.d/ivorysql.repo
 ```
 vim /etc/yum.repos.d/ivorysql.repo
-[ivorysql5]
-name=IvorySQL Server 5 $releasever - $basearch
-baseurl=https://yum.highgo.com/dists/ivorysql-rpms/5/redhat/rhel-$releasever-$basearch
+[ivorysql6]
+name=IvorySQL Server 6 $releasever - $basearch
+baseurl=https://yum.highgo.com/dists/ivorysql-rpms/6/redhat/rhel-$releasever-$basearch
 enabled=1
 gpgcheck=0
 ```
-保存退出后，安装IvorySQL5
+保存退出后，安装IvorySQL6
 ```
-$ sudo dnf install -y ivorysql5-5.0
+$ sudo dnf install -y ivorysql6-6.0
 ```
 ....
 
-  正确安装后，数据库将被安装在/usr/ivory-5/路径下的IvorySQL-version(如:IvorySQL-5.0)文件夹内
+  正确安装后，数据库将被安装在/usr/ivory-6/路径下的IvorySQL-version(如:IvorySQL-6.0)文件夹内
 ....
 
 执行以下命令为ivorysql用户赋权：
 ```
-$ sudo chown -R ivorysql:ivorysql /usr/ivory-5
+$ sudo chown -R ivorysql:ivorysql /usr/ivory-6
 ```
 [[配置环境变量]]
 ** 配置环境变量
@@ -70,9 +72,9 @@ $ sudo chown -R ivorysql:ivorysql /usr/ivory-5
 
 将以下配置写入~/.bash_profile文件并使用source命令该文件使环境变量生效：
 ```
-PATH=/usr/ivory-5/bin:$PATH
+PATH=/usr/ivory-6/bin:$PATH
 export PATH
-PGDATA=/usr/ivory-5/data
+PGDATA=/usr/ivory-6/data
 export PGDATA
 ```
 ```
@@ -82,7 +84,7 @@ $ source ~/.bash_profile
 ** 数据库初始化
 
 ```
-$ initdb -D /usr/ivory-5/data
+$ initdb -D /usr/ivory-6/data
 ```
 ....
   其中-D参数用来指定数据库的数据目录。更多参数使用方法，请使用initdb --help命令获取。
@@ -91,7 +93,7 @@ $ initdb -D /usr/ivory-5/data
 ** 启动数据库服务
 
 ```
-$ pg_ctl -D /usr/ivory-5/data -l ivory.log start 
+$ pg_ctl -D /usr/ivory-6/data -l ivory.log start
 ```
 
 其中-D参数用来指定数据库的数据目录，如果<<配置环境变量>> 配置了PGDATA，则该参数可以省略。-l参数用来指定日志文件。更多参数使用方法，请使用pg_ctl --help命令获取。
@@ -100,7 +102,7 @@ $ pg_ctl -D /usr/ivory-5/data -l ivory.log start
 查看确认数据库启动成功：
 ```
 $ ps -ef | grep postgres
-ivorysql  3214     1  0 20:35 ?        00:00:00 /usr/ivory-5/bin/postgres -D /usr/ivory-5/data
+ivorysql  3214     1  0 20:35 ?        00:00:00 /usr/ivory-6/bin/postgres -D /usr/ivory-6/data
 ivorysql  3215  3214  0 20:35 ?        00:00:00 postgres: checkpointer 
 ivorysql  3216  3214  0 20:35 ?        00:00:00 postgres: background writer 
 ivorysql  3218  3214  0 20:35 ?        00:00:00 postgres: walwriter 
@@ -113,21 +115,21 @@ ivorysql  3238  1551  0 20:35 pts/0    00:00:00 grep --color=auto postgres
 
 ** 从Docker Hub上获取IvorySQL镜像
 ```
-$ docker pull ivorysql/ivorysql:5.0-ubi8
+$ docker pull ivorysql/ivorysql:6.0-ubi8
 ```
 
-TIP: 国内用户也可使用 IvorySQL 社区的 Harbor 镜像服务加速拉取，例如：`docker pull registry.highgo.com/ivorysql/ivorysql:5.0-ubi8`。
+TIP: 国内用户也可使用 IvorySQL 社区的 Harbor 镜像服务加速拉取，例如：`docker pull registry.highgo.com/ivorysql/ivorysql:6.0-ubi8`。
 
 ** 运行IvorySQL
 ```
-$ docker run --name ivorysql -p 5434:5432 -e IVORYSQL_PASSWORD=your_password -d ivorysql/ivorysql:5.0-ubi8
+$ docker run --name ivorysql -p 5434:5432 -e IVORYSQL_PASSWORD=your_password -d ivorysql/ivorysql:6.0-ubi8
 ```
 
 ** 查看IvorySQL容器运行是否成功
 ```
 $ docker ps | grep ivorysql
 CONTAINER ID   IMAGE               COMMAND                   CREATED          STATUS          PORTS                              NAMES
-6faa2d0ed705   ivorysql/ivorysql:5.0-ubi8   "docker-entrypoint.s…"   50 seconds ago   Up 49 seconds   5866/tcp, 0.0.0.0:5434->5432/tcp   ivorysql
+6faa2d0ed705   ivorysql/ivorysql:6.0-ubi8   "docker-entrypoint.s…"   50 seconds ago   Up 49 seconds   5866/tcp, 0.0.0.0:5434->5432/tcp   ivorysql
 ```
 
 == 数据库连接

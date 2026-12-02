@@ -21,6 +21,8 @@ iv17o6m9t9e06vd9iu1o6damd     manager-node2   Ready     Active         Leader   
 vjnax76qj812mlvut6cv4qotl     manager-node3   Ready     Active         Reachable        24.0.6
 ```
 
+NOTE: 镜像标签和命令输出参照 5.0 示例调整，仅供示意，需以 6.0 实际镜像及运行结果为准。
+
 == docker swarm搭建IvorySQL HA Cluster
 下载源码
 ```
@@ -60,8 +62,8 @@ ID             NAME                       MODE         REPLICAS   IMAGE         
 1jst0mva8o5n   ivoryhac-etcd_etcd1        replicated   1/1        quay.io/coreos/etcd:v3.5.8                        *:2379-2380->2379-2380/tcp
 sosag5017cis   ivoryhac-etcd_etcd2        replicated   1/1        quay.io/coreos/etcd:v3.5.8
 8twpgkzo2mnx   ivoryhac-etcd_etcd3        replicated   1/1        quay.io/coreos/etcd:v3.5.8
-uzdvjq5j2gwt   ivorysql-hac_ivypatroni1   replicated   1/1        ivorysql/docker-swarm-ha-cluster:5.0-4.0.6-ubi8   *:1521->1521/tcp, *:5866->5866/tcp
-fr0m9chu3ce8   ivorysql-hac_ivypatroni2   replicated   1/1        ivorysql/docker-swarm-ha-cluster:5.0-4.0.6-ubi8   *:1522->1521/tcp, *:5867->5866/tcp
+uzdvjq5j2gwt   ivorysql-hac_ivypatroni1   replicated   1/1        ivorysql/docker-swarm-ha-cluster:6.0-4.0.6-ubi8   *:1521->1521/tcp, *:5866->5866/tcp
+fr0m9chu3ce8   ivorysql-hac_ivypatroni2   replicated   1/1        ivorysql/docker-swarm-ha-cluster:6.0-4.0.6-ubi8   *:1522->1521/tcp, *:5867->5866/tcp
 ```
 
 psql连接数据库的Oracle端口及PG端口
@@ -72,7 +74,7 @@ Password for user ivorysql:
 ivorysql=# select version();
                                                         version
 ------------------------------------------------------------------------------------------------------------------------
- PostgreSQL 18.0 (IvorySQL 5.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
+ PostgreSQL 19.0 (IvorySQL 6.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
 (1 row)
 
 ivorysql=# show ivorysql.compatible_mode;
@@ -90,7 +92,7 @@ Password for user ivorysql:
 ivorysql=# select version();
                                                         version
 ------------------------------------------------------------------------------------------------------------------------
- PostgreSQL 18.0 (IvorySQL 5.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
+ PostgreSQL 19.0 (IvorySQL 6.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
 (1 row)
 
 ivorysql=# show ivorysql.compatible_mode;
@@ -143,7 +145,7 @@ ivorysql=# show ivorysql.compatible_mode;
  ✔ Container ivyhac1  Started                                                                                                                                                                0.1s
 [root@manager-node1 docker-compose]# docker ps
 CONTAINER ID   IMAGE                                               COMMAND                  CREATED          STATUS          PORTS     NAMES
-736c0d188bdd   ivorysql/docker-compose-ha-cluster:5.0-4.0.6-ubi8   "/bin/sh /docker-ent…"   18 seconds ago   Up 17 seconds             ivyhac1
+736c0d188bdd   ivorysql/docker-compose-ha-cluster:6.0-4.0.6-ubi8   "/bin/sh /docker-ent…"   18 seconds ago   Up 17 seconds             ivyhac1
 9d8e04e4f819   quay.io/coreos/etcd:v3.5.8                          "/usr/local/bin/etcd"    24 minutes ago   Up 24 minutes             etcd
 
 ```
@@ -157,7 +159,7 @@ Password for user ivorysql:
 ivorysql=# select version();
                                                         version
 ------------------------------------------------------------------------------------------------------------------------
- PostgreSQL 18.0 (IvorySQL 5.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
+ PostgreSQL 19.0 (IvorySQL 6.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
 (1 row)
 
 ivorysql=# show ivorysql.compatible_mode;
@@ -175,7 +177,7 @@ Password for user ivorysql:
 ivorysql=# select version();
                                                         version
 ------------------------------------------------------------------------------------------------------------------------
- PostgreSQL 18.0 (IvorySQL 5.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
+ PostgreSQL 19.0 (IvorySQL 6.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
 (1 row)
 
 ivorysql=# show ivorysql.compatible_mode;

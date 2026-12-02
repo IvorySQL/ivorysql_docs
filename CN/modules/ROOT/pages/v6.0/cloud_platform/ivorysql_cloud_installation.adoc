@@ -14,7 +14,7 @@ IvorySQL Cloud平台是一个综合性的解决方案，它集成了IvorySQL数�
 
 搭建好K8S集群，并在集群master节点上安装ivory-operator
 
-https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_5_STABLE
+https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_6_STABLE
 
 == IvorySQL Cloud平台安装
 
@@ -27,7 +27,7 @@ IvorySQL Cloud平台，目前支持Linux系统下的安装，以下为各部分�
 |后端|cloudnative-1.0-SNAPSHOT.jar
 |K8S集群 a|
 [arabic]
-. docker.io/ivorysql/ivory-operator:v5.0
+. docker.io/ivorysql/ivory-operator:v6.0
 . docker.io/ivorysql/pgadmin:ubi9-9.19-6.0-1
 . docker.io/ivorysql/pgbackrest:ubi9-2.60.1-6.0-1
 . docker.io/ivorysql/pgbouncer:ubi9-1.26.1-6.0-1
@@ -230,7 +230,7 @@ disableNative = false
 
 dbtype = "IvorySQL"
 
-dbversion = "5.0"
+dbversion = "6.0"
 ----
 
 === 安装部署nginx
@@ -358,7 +358,7 @@ nobody 55048 55047 0 10月21 ? 00:00:00 nginx: worker process
 
 参见
 
-https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_5_STABLE[https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_5_STABLE]
+https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_6_STABLE[https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_6_STABLE]
 
 网站上的readme
 

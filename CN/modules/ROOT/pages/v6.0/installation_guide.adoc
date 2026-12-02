@@ -6,6 +6,8 @@
 
 == 概述
 
+NOTE: 以下 6.0 安装包名称、仓库地址和示例路径按 5.0 格式暂拟，使用前请以实际发布信息为准。
+
 IvorySQL安装方式包括以下5种：
 
 - <<yum源安装>>
@@ -24,15 +26,15 @@ IvorySQL安装方式包括以下5种：
 创建或编辑IvorySQL yum源配置文件/etc/yum.repos.d/ivorysql.repo
 ```
 vim /etc/yum.repos.d/ivorysql.repo
-[ivorysql5]
-name=IvorySQL Server 5 $releasever - $basearch
-baseurl=https://yum.highgo.com/dists/ivorysql-rpms/5/redhat/rhel-$releasever-$basearch
+[ivorysql6]
+name=IvorySQL Server 6 $releasever - $basearch
+baseurl=https://yum.highgo.com/dists/ivorysql-rpms/6/redhat/rhel-$releasever-$basearch
 enabled=1
 gpgcheck=0
 ```
-保存退出后，安装IvorySQL5
+保存退出后，安装IvorySQL6
 ```
-$ sudo dnf install -y ivorysql5-5.0
+$ sudo dnf install -y ivorysql6-6.0
 ```
 
 [[docker安装]]
@@ -40,14 +42,14 @@ $ sudo dnf install -y ivorysql5-5.0
 
 ** 从Docker Hub上获取IvorySQL镜像
 ```
-$ docker pull ivorysql/ivorysql:5.0-ubi8
+$ docker pull ivorysql/ivorysql:6.0-ubi8
 ```
 
-TIP: 国内用户也可使用 IvorySQL 社区的 Harbor 镜像服务加速拉取，将上述地址替换为 `registry.highgo.com/ivorysql/ivorysql:5.0-ubi8` 即可。
+TIP: 国内用户也可使用 IvorySQL 社区的 Harbor 镜像服务加速拉取，将上述地址替换为 `registry.highgo.com/ivorysql/ivorysql:6.0-ubi8` 即可。
 
 ** 运行IvorySQL
 ```
-$ docker run --name ivorysql -p 5434:5432 -e IVORYSQL_PASSWORD=your_password -d ivorysql/ivorysql:5.0-ubi8
+$ docker run --name ivorysql -p 5434:5432 -e IVORYSQL_PASSWORD=your_password -d ivorysql/ivorysql:6.0-ubi8
 ```
 -e参数说明
 |====
@@ -75,7 +77,7 @@ $ sudo dnf install -y lz4 libicu libxslt python3
 ```
 ** 获取rpm包
 ```
-$ sudo wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_5.0/IvorySQL-5.0-9d890e9-20251120.x86_64.rpm
+$ sudo wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_6.0/IvorySQL-6.0-COMMIT-20261202.x86_64.rpm
 ```
 ** 安装rpm包
 
@@ -85,7 +87,7 @@ $ sudo wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_5.0/
 ```
 $ sudo yum --disablerepo=* localinstall *.rpm 
 ```
-数据库将被安装在/usr/ivory-5/路径下。
+数据库将被安装在/usr/ivory-6/路径下。
 
 [[源码安装]]
 == 源码安装
@@ -98,7 +100,7 @@ $ sudo dnf groupinstall -y 'Development Tools'
 ```
 $ git clone https://github.com/IvorySQL/IvorySQL.git
 $ cd IvorySQL
-$ git checkout -b IVORY_REL_5_STABLE origin/IVORY_REL_5_STABLE
+$ git checkout -b IVORY_REL_6_STABLE origin/IVORY_REL_6_STABLE
 ```
 ** 配置
 
@@ -106,7 +108,7 @@ $ git checkout -b IVORY_REL_5_STABLE origin/IVORY_REL_5_STABLE
 
 在IvorySQL目录下，执行以下命令进行配置，请使用--prefix指定安装目录:
 ```
-$ ./configure --prefix=/usr/local/ivorysql/ivorysql-5
+$ ./configure --prefix=/usr/local/ivorysql/ivorysql-6
 ```
 ** 编译
 
@@ -140,14 +142,14 @@ $ sudo apt -y install pkg-config libreadline-dev libicu-dev libldap2-dev uuid-de
 
 ** 获取deb包
 ```
-$ sudo wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_5.0/IvorySQL-5.0-9d890e9-20251120.amd64.deb
+$ sudo wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_6.0/IvorySQL-6.0-COMMIT-20261202.amd64.deb
 ```
 
 ** 安装deb包
 ```
-$ sudo dpkg -i IvorySQL-5.0-9d890e9-20251120.amd64.deb
+$ sudo dpkg -i IvorySQL-6.0-COMMIT-20261202.amd64.deb
 ```
-数据库将被安装在/usr/ivory-5/路径下。
+数据库将被安装在/usr/ivory-6/路径下。
 
 == 启动数据库
 参考<<yum源安装>>、<<rpm安装>>、<<源码安装>>、<<deb安装>>的用户，需要手动启动数据库。
@@ -156,9 +158,9 @@ $ sudo dpkg -i IvorySQL-5.0-9d890e9-20251120.amd64.deb
 
 +
 
-执行以下命令为安装用户赋权，示例用户为ivorysql，安装目录为/usr/ivory-5/：
+执行以下命令为安装用户赋权，示例用户为ivorysql，安装目录为/usr/ivory-6/：
 ```
-$ sudo chown -R ivorysql:ivorysql /usr/ivory-5/
+$ sudo chown -R ivorysql:ivorysql /usr/ivory-6/
 ```
 [[配置环境变量]]
 ** 配置环境变量
@@ -167,9 +169,9 @@ $ sudo chown -R ivorysql:ivorysql /usr/ivory-5/
 
 将以下配置写入用户的~/.bash_profile文件并使用source命令该文件使环境变量生效：
 ```
-PATH=/usr/ivory-5/bin:$PATH
+PATH=/usr/ivory-6/bin:$PATH
 export PATH
-PGDATA=/usr/ivory-5/data
+PGDATA=/usr/ivory-6/data
 export PGDATA
 ```
 ```
@@ -178,8 +180,8 @@ $ source ~/.bash_profile
 ** 数据库初始化
 
 ```
-$ mkdir /usr/ivory-5/data
-$ initdb -D /usr/ivory-5/data
+$ mkdir /usr/ivory-6/data
+$ initdb -D /usr/ivory-6/data
 ```
 ....
   其中-D参数用来指定数据库的数据目录。更多参数使用方法，请使用initdb --help命令获取。
@@ -188,7 +190,7 @@ $ initdb -D /usr/ivory-5/data
 ** 启动数据库服务
 
 ```
-$ pg_ctl -D /usr/ivory-5/data -l ivory.log start 
+$ pg_ctl -D /usr/ivory-6/data -l ivory.log start
 ```
 
 其中-D参数用来指定数据库的数据目录，如果<<配置环境变量>> 配置了PGDATA，则该参数可以省略。-l参数用来指定日志文件。更多参数使用方法，请使用pg_ctl --help命令获取。
@@ -197,7 +199,7 @@ $ pg_ctl -D /usr/ivory-5/data -l ivory.log start
 查看确认数据库启动成功：
 ```
 $ ps -ef | grep postgres
-ivorysql  130427       1  0 02:45 ?        00:00:00 /usr/ivory-5/bin/postgres -D /usr/ivory-5/data
+ivorysql  130427       1  0 02:45 ?        00:00:00 /usr/ivory-6/bin/postgres -D /usr/ivory-6/data
 ivorysql  130428  130427  0 02:45 ?        00:00:00 postgres: checkpointer 
 ivorysql  130429  130427  0 02:45 ?        00:00:00 postgres: background writer 
 ivorysql  130431  130427  0 02:45 ?        00:00:00 postgres: walwriter 
@@ -235,7 +237,7 @@ TIP: Docker运行IvorySQL时，需要添加额外参数，参考：psql -d ivory
 
 执行以下命令依次卸载：
 ```
-$ sudo dnf remove -y ivorysql5-5.0
+$ sudo dnf remove -y ivorysql6-6.0
 ```
 
 === docker安装的卸载
@@ -244,15 +246,15 @@ $ sudo dnf remove -y ivorysql5-5.0
 ```
 $ docker stop ivorysql
 $ docker rm ivorysql
-$ docker rmi ivorysql/ivorysql:5.0-ubi8
+$ docker rmi ivorysql/ivorysql:6.0-ubi8
 ```
 
 === rpm安装的卸载
 
 执行以下命令卸载并清理文件夹：
 ```
-$ sudo yum remove --disablerepo=* ivorysql5\* 
-$ sudo rm -rf /usr/ivory-5
+$ sudo yum remove --disablerepo=* ivorysql6\*
+$ sudo rm -rf /usr/ivory-6
 ```
 
 === 源码安装的卸载
@@ -261,13 +263,13 @@ $ sudo rm -rf /usr/ivory-5
 ```
 $ sudo make uninstall
 $ make clean
-$ sudo rm -rf /usr/ivory-5
+$ sudo rm -rf /usr/ivory-6
 ```
 
 === deb安装的卸载
 
 执行以下命令卸载数据库并清理文件夹：
 ```
-$ sudo dpkg -P IvorySQL-5.0
-$ sudo rm -rf /usr/ivory-5
+$ sudo dpkg -P IvorySQL-6.0
+$ sudo rm -rf /usr/ivory-6
 ```

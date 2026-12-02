@@ -12,7 +12,7 @@ Backend: https://github.com/IvorySQL/ivory-cloud
 
 Prepare a Kubernetes cluster (version 1.23) and install `ivory-operator` on the master node:
 
-https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_5_STABLE
+https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_6_STABLE
 
 == IvorySQL Cloud Platform Installation
 
@@ -25,7 +25,7 @@ The IvorySQL Cloud platform currently supports installation on Linux systems. Th
 |Backend |cloudnative-1.0-SNAPSHOT.jar
 |K8S cluster a|
 [arabic]
-. docker.io/ivorysql/ivory-operator:v5.0
+. docker.io/ivorysql/ivory-operator:v6.0
 . docker.io/ivorysql/pgadmin:ubi9-9.19-6.0-1
 . docker.io/ivorysql/pgbackrest:ubi9-2.60.1-6.0-1
 . docker.io/ivorysql/pgbouncer:ubi9-1.26.1-6.0-1
@@ -231,7 +231,7 @@ disableNative = false
 
 dbtype = "IvorySQL"
 
-dbversion = "5.0"
+dbversion = "6.0"
 ----
 
 === Install and configure NGINX
@@ -359,7 +359,7 @@ Set up the Kubernetes cluster yourself. This section describes how to install `i
 
 Refer to the README on GitHub:
 
-https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_5_STABLE[https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_5_STABLE]
+https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_6_STABLE[https://github.com/IvorySQL/ivory-operator/tree/IVYO_REL_6_STABLE]
 
 ==== Load container images
 
