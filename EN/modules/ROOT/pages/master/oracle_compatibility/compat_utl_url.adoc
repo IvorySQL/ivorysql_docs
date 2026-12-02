@@ -50,3 +50,7 @@ An incomplete or non-hexadecimal percent escape, `%00`, an unsupported charset, 
 == Oracle compatibility
 
 Unlike Oracle, which uses `utl_http.body_charset` when the charset is omitted, IvorySQL uses the database encoding both for an omitted charset and an explicit NULL. Malformed escapes raise an error, but the Oracle `UTL_URL.BAD_URL` exception is not guaranteed. `%00` is rejected because database text cannot contain a NUL byte.
+
+== Implementation notes
+
+For the encoding and decoding call paths, see xref:master/compatibility_features_design/utl_url_impl.adoc[UTL_URL implementation].
