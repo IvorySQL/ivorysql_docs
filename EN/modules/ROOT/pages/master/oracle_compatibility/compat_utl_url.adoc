@@ -1,26 +1,56 @@
 :sectnums:
 :sectnumlevels: 5
 
-= UTL_URL Package
+= UTL_URL package
 
-== Escape a URL or a component
+The `UTL_URL` package encodes and decodes URLs using percent escapes.
 
-Connect in Oracle compatibility mode with a role that can execute the package. Use `UTL_URL.ESCAPE(url)` on a URL when you want to preserve delimiters such as `/`, `?` and `&`. Pass `true` as the second argument when a value will be inserted into a URL component and its delimiters need escaping. Spaces become `%20` in both cases.
+== Feature Description
 
-Pass a character set such as `UTF8` as the third argument to `ESCAPE` or the second argument to `UNESCAPE` when the encoded bytes need a specific encoding. With an omitted or NULL character set, the package uses the database encoding.
+=== ESCAPE
 
 [source,sql]
 ----
-SELECT utl_url.escape('https://example.test/a b?q=a+b') AS url;
-SELECT utl_url.escape('a+b&c=d', true) AS query_value;
-SELECT utl_url.escape('中文', false, 'UTF8') AS encoded;
-SELECT utl_url.unescape('%E4%B8%AD%E6%96%87+a%20b', 'UTF8') AS decoded;
+UTL_URL.ESCAPE(url IN VARCHAR2,
+               escape_reserved_chars IN BOOLEAN DEFAULT FALSE,
+               url_charset IN VARCHAR2 DEFAULT NULL) RETURN VARCHAR2
 ----
 
-The results are `https://example.test/a%20b?q=a+b`, `a%2Bb%26c%3Dd`, `%E4%B8%AD%E6%96%87` and `中文+a b`, respectively. A literal plus remains a plus when decoding.
+Converts bytes requiring escaping to `%XX`. Letters, digits and `- _ . ! ~ * ' ( )` are never escaped. Reserved characters `; / ? : @ & = + $ ,` are escaped only when `escape_reserved_chars` is `TRUE`; `FALSE` and `NULL` leave them unchanged. Spaces, `#`, `%`, other illegal ASCII characters and non-ASCII bytes are always escaped. Existing `%XX` sequences are escaped again.
 
-== Decode percent escapes
+`url_charset` specifies the encoding used before escaping; PostgreSQL encoding names and supported charset aliases are accepted. An omitted or NULL charset selects the database encoding. A NULL `url` returns NULL.
 
-`UNESCAPE` decodes `%XX` byte sequences. Supply the same character set used to produce those sequences. Invalid or incomplete escapes raise an error. A percent sign in the input to `ESCAPE` is itself escaped, so apply it to the original value.
+[source,sql]
+----
+SELECT utl_url.escape('a b/c?d=e&f');       -- a%20b/c?d=e&f
+SELECT utl_url.escape('a b/c?d=e&f', TRUE); -- a%20b%2Fc%3Fd%3De%26f
+SELECT utl_url.escape('中文', FALSE, 'UTF8'); -- %E4%B8%AD%E6%96%87
+SELECT utl_url.escape('a%20b');              -- a%2520b
+----
 
-See xref:master/compatibility_features_design/utl_url_impl.adoc[UTL_URL implementation].
+=== UNESCAPE
+
+[source,sql]
+----
+UTL_URL.UNESCAPE(url IN VARCHAR2,
+                 url_charset IN VARCHAR2 DEFAULT NULL) RETURN VARCHAR2
+----
+
+Decodes `%XX` sequences into bytes and converts them from `url_charset` to the database encoding. Consecutive escaped bytes can form multibyte characters. An omitted or NULL charset selects the database encoding. Literal characters remain unchanged and `+` is not converted to a space. Only one layer is decoded; a NULL `url` returns NULL.
+
+[source,sql]
+----
+SELECT utl_url.unescape('a%20b%2Fc');           -- a b/c
+SELECT utl_url.unescape('%E4%B8%AD%E6%96%87', 'UTF8'); -- 中文
+SELECT utl_url.unescape('a%2520b');              -- a%20b
+----
+
+An incomplete or non-hexadecimal percent escape, `%00`, an unsupported charset, or bytes invalid for the specified encoding cause an error. Use the same charset for encoding and decoding.
+
+== Oracle compatibility
+
+Unlike Oracle, which uses `utl_http.body_charset` when the charset is omitted, IvorySQL uses the database encoding both for an omitted charset and an explicit NULL. Malformed escapes raise an error, but the Oracle `UTL_URL.BAD_URL` exception is not guaranteed. `%00` is rejected because database text cannot contain a NUL byte.
+
+== Implementation notes
+
+For the encoding and decoding call paths, see xref:master/compatibility_features_design/utl_url_impl.adoc[UTL_URL implementation].
