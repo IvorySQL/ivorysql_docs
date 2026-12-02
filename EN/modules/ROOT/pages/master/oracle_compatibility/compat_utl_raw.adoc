@@ -55,6 +55,18 @@ SELECT UTL_RAW.CAST_TO_RAW('ABC') AS raw_value,
 
 With the default hexadecimal display format, `raw_value` appears as `\x414243`. The xref:master/oracle_builtin_functions/rawtohex.adoc[RAWTOHEX] function returns the hexadecimal text `414243` in `hex_value`.
 
+=== Distinguish Text Bytes from Hexadecimal Input
+
+`CAST_TO_RAW` returns the bytes of the input text. It does not decode a string of hexadecimal digits. Use `HEXTORAW` when the input already represents bytes in hexadecimal.
+
+[source,sql]
+----
+SELECT RAWTOHEX(UTL_RAW.CAST_TO_RAW('41')) AS text_bytes,
+       RAWTOHEX(HEXTORAW('41')) AS decoded_bytes;
+----
+
+The results are `3431` and `41`: the text contains two ASCII bytes, while the hexadecimal input represents one byte.
+
 === Convert Multibyte Text
 
 [source,sql]
