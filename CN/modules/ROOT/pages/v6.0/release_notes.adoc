@@ -1,0 +1,441 @@
+:sectnums:
+:sectnumlevels: 5
+
+
+== 版本概览
+
+[*发布日期：2026 年 12 月 2 日*]
+
+IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生态组件集成和云原生能力方面带来重大更新。本次发布包含 48 项 Oracle 兼容更新，涵盖对象类型与类型化引用、PL/iSQL 自治事务以及通过 `DBMS_SCHEDULER` 进行作业调度等功能。同时，修正 Oracle 数值和字符串行为，改进 Oracle 对象的备份与恢复，并修复并发场景下 FORCE VIEW 的失效处理问题。
+
+== 上游更新
+
+- PostgreSQL 19.0
+
+1. 新增 `REPACK` 命令，可回收磁盘空间并重组表内容，从而改善查询性能。`REPACK (CONCURRENTLY)` 可在不阻塞表读写的情况下完成重组。
+2. 新增用于控制查询规划器决策的 `pg_plan_advice` 扩展，以及根据查询自动应用执行计划建议的 `pg_stash_advice` 扩展。
+3. 改进多方面性能，包括自动调整 I/O 工作进程数量、加快外键检查，以及进一步优化查询规划和执行。
+4. `wal_level` 设置为 `replica` 时，无需重启服务器即可启用逻辑复制。
+5. 支持序列值的逻辑复制。
+6. 通过新增的 `WAIT` 命令，支持在备库上实现“读己之写”一致性。
+7. 支持并行自动清理表索引，并通过新的评分系统确定自动清理的优先级。
+
+更多详情，请参阅 https://www.postgresql.org/docs/release/19.0/[PostgreSQL 19.0 发布说明]。
+
+== 新特性
+=== 48 项 Oracle 兼容更新
+
+- 对象类型与类型化引用：Feature https://github.com/IvorySQL/IvorySQL/pull/1483[#1483] +
+  支持 `CREATE TYPE ... AS OBJECT`、属性值构造函数和成员调用。可定义类型化的 `REF` 列和属性，使用 `REF(table_alias)` 创建引用，并通过 `DEREF` 解引用。备份与恢复会保留这些引用所使用的行标识。
+
+- `ROWNUM` 伪列：Feature https://github.com/IvorySQL/IvorySQL/pull/1000[#1000] +
+  在 Oracle 模式查询中使用 `ROWNUM` 为行编号或限制返回行数。
+
+- `WITH` 子句中的局部子程序：Feature https://github.com/IvorySQL/IvorySQL/pull/1322[#1322] +
+  在 Oracle 风格的 `WITH` 子句中声明函数和过程，供当前语句使用。
+
+- 标识符中的 `#` 字符：Feature https://github.com/IvorySQL/IvorySQL/pull/1008[#1008] +
+  在不带引号的 Oracle 标识符中使用 `#`。
+
+- `CREATE INDEX ... ONLINE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1343[#1343] +
+  使用 Oracle 的 `ONLINE` 语法创建索引。
+
+- `ALTER INDEX ... REBUILD`：Feature https://github.com/IvorySQL/IvorySQL/pull/1229[#1229] +
+  使用 Oracle 语法重建索引。
+
+- `ALTER INDEX ... UNUSABLE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1456[#1456] +
+  将索引标记为不可用，使查询跳过该索引，写入操作也停止维护该索引，直到索引重建。
+
+- `ALTER TABLE ... MODIFY ... NOT NULL`：Feature https://github.com/IvorySQL/IvorySQL/pull/1576[#1576] +
+  通过 Oracle 风格的列修改语法添加 `NOT NULL` 约束。
+
+- `CREATE VIEW ... WITH READ ONLY`：Feature https://github.com/IvorySQL/IvorySQL/pull/1298[#1298] +
+  创建拒绝写入的只读视图。
+
+- 自治事务：Feature https://github.com/IvorySQL/IvorySQL/pull/986[#986] +
+  使用 `PRAGMA AUTONOMOUS_TRANSACTION` 在独立事务中运行代码块或子程序。
+
+- 用户自定义异常：Feature https://github.com/IvorySQL/IvorySQL/pull/972[#972] +
+  声明和抛出命名异常，并使用 `PRAGMA EXCEPTION_INIT` 将异常与错误码关联。
+
+- `AUTHID DEFINER` 过程中的事务控制：Feature https://github.com/IvorySQL/IvorySQL/pull/1519[#1519] +
+  在调用上下文允许事务控制时，可在 Oracle 定义者权限过程中使用 `COMMIT` 和 `ROLLBACK`。
+
+- 包记录类型：Feature https://github.com/IvorySQL/IvorySQL/pull/1723[#1723] +
+  在包中声明 `TYPE ... IS RECORD`，并从其他包引用公开的记录类型。
+
+- 游标循环的隐式记录：Feature https://github.com/IvorySQL/IvorySQL/pull/983[#983] +
+  使用游标 `FOR` 循环隐式声明的记录变量。
+
+- `DBMS_LOCK`：Feature https://github.com/IvorySQL/IvorySQL/pull/1194[#1194] +
+  使用应用级锁协调不同会话的工作。
+
+- `DBMS_OUTPUT`：Feature https://github.com/IvorySQL/IvorySQL/pull/998[#998] +
+  缓冲 PL/iSQL 输出，并在当前会话中读取。
+
+- `DBMS_RANDOM`：Feature https://github.com/IvorySQL/IvorySQL/pull/1778[#1778] +
+  生成随机数和随机字符串。
+
+- `DBMS_SCHEDULER`：Feature https://github.com/IvorySQL/IvorySQL/pull/1485[#1485] +
+  管理作业、程序、调度计划和执行历史。要启用自动运行，需预加载 `ivorysql_ora`，设置 `ivorysql.scheduler = on`，并在 `ivorysql.scheduler_databases` 中列出目标数据库。
+
+- `DBMS_SESSION.RESET_PACKAGE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1375[#1375] +
+  重置当前会话的 PL/iSQL 包状态，使包在下次使用时重新执行初始化。
+
+- `DBMS_TRANSACTION`：Feature https://github.com/IvorySQL/IvorySQL/pull/1731[#1731] +
+  在 PL/iSQL 中控制事务和管理保存点。
+
+- `DBMS_UTILITY`：Feature https://github.com/IvorySQL/IvorySQL/pull/1001[#1001] +
+  查看错误栈、调用栈和回溯信息。
+
+- `UTL_ENCODE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1338[#1338] +
+  使用 `BASE64_ENCODE` 和 `BASE64_DECODE` 对 `RAW` 值进行编码和解码。
+
+- `UTL_FILE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1168[#1168] +
+  在 PL/iSQL 中通过数据库目录对象读写文件。
+
+- `UTL_MATCH`：Feature https://github.com/IvorySQL/IvorySQL/pull/1833[#1833] +
+  使用编辑距离和 Jaro-Winkler 相似度比较字符串。
+
+- `UTL_RAW.CAST_TO_RAW`：Feature https://github.com/IvorySQL/IvorySQL/pull/1337[#1337] +
+  将字符数据转换为 `RAW`。
+
+- `UTL_URL.ESCAPE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1728[#1728] +
+  对 URL 字符串中的字符进行百分号编码。
+
+- `UTL_URL.UNESCAPE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1748[#1748] +
+  解码 URL 字符串中经过百分号编码的字符。
+
+- `ASCII` 重载：Feature https://github.com/IvorySQL/IvorySQL/pull/1179[#1179] +
+  使用 Oracle 兼容的字符、数值及日期时间类型调用 `ASCII`。
+
+- `DBTIMEZONE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1516[#1516] +
+  读取 `ivorysql.dbtimezone` 配置的数据库时区。
+
+- `LENGTHC`：Feature https://github.com/IvorySQL/IvorySQL/pull/1746[#1746] +
+  统计完整的 Unicode 字符数。
+
+- `LISTAGG`：Feature https://github.com/IvorySQL/IvorySQL/pull/1203[#1203] +
+  按 `WITHIN GROUP (ORDER BY ...)` 指定的顺序连接值。
+
+- `LNNVL`：Feature https://github.com/IvorySQL/IvorySQL/pull/1730[#1730] +
+  当条件为假或未知时返回真。
+
+- `NANVL`：Feature https://github.com/IvorySQL/IvorySQL/pull/1593[#1593] +
+  当值为 `NaN` 时返回指定的替代值。
+
+- `RAWTOHEX`：Feature https://github.com/IvorySQL/IvorySQL/pull/1293[#1293] +
+  将值转换为十六进制文本。
+
+- `STRAGG`：Feature https://github.com/IvorySQL/IvorySQL/pull/1352[#1352] +
+  将多个字符串聚合为一个值。
+
+- `TO_BINARY_FLOAT`：Feature https://github.com/IvorySQL/IvorySQL/pull/1499[#1499] +
+  将支持的输入转换为 `BINARY_FLOAT`。
+
+- `TO_BINARY_DOUBLE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1499[#1499] +
+  将支持的输入转换为 `BINARY_DOUBLE`。
+
+- `TO_NUMBER` 输入解析：Feature https://github.com/IvorySQL/IvorySQL/pull/1704[#1704] +
+  未提供格式模型时，接受科学计数法及首尾空格。
+
+- `VSIZE`：Feature https://github.com/IvorySQL/IvorySQL/pull/1566[#1566] +
+  返回值的内部表示所占的字节数。
+
+- `SYS.V$SESSION`：Feature https://github.com/IvorySQL/IvorySQL/pull/1185[#1185] +
+  提供数据库会话信息。
+
+- `SYS.V$PROCESS`：Feature https://github.com/IvorySQL/IvorySQL/pull/1185[#1185] +
+  提供数据库后端进程信息。
+
+- `SYS.V$PARAMETER`：Feature https://github.com/IvorySQL/IvorySQL/pull/1185[#1185] +
+  提供数据库配置参数信息。
+
+- `SYS.ALL_CONS_COLUMNS`：Feature https://github.com/IvorySQL/IvorySQL/pull/1291[#1291] +
+  列出当前用户可见的约束列。
+
+- `SYS.USER_CONS_COLUMNS`：Feature https://github.com/IvorySQL/IvorySQL/pull/1289[#1289] +
+  列出当前用户拥有的约束列。
+
+- `SYS.DBA_CONS_COLUMNS`：Feature https://github.com/IvorySQL/IvorySQL/pull/1303[#1303] +
+  列出整个数据库中的约束列。
+
+- `SYS.ALL_TAB_COLUMNS`：Feature https://github.com/IvorySQL/IvorySQL/pull/1336[#1336] +
+  查看当前用户可见的表和视图的列信息。
+
+- psql 提示符中的 Oracle 模式标记：Feature https://github.com/IvorySQL/IvorySQL/pull/1383[#1383] +
+  使用 `%o` 在会话处于 Oracle 模式时显示 `[ORA]`，该标记会随会话模式切换而更新。
+
+- 保留 `ivorysql` 配置前缀：Feature https://github.com/IvorySQL/IvorySQL/pull/1196[#1196] +
+  对无法识别的 `ivorysql.*` 参数拒绝执行 `SET` 和 `RESET`。
+
+== 增强内容
+
+- 升级至 PG 19.0 内核：Feature https://github.com/IvorySQL/IvorySQL/pull/3084[#3084]、https://github.com/IvorySQL/IvorySQL/pull/3378[#3378] +
+  PostgreSQL 内核已升级至 19.0 版本。
+
+- PGNexus 全新适配 IvorySQL 6.0 +
+  PGNexus 作为面向多种场景的一站式知识与实验平台，现已支持 IvorySQL 6.0，提供零门槛的云端 AI 辅助实验体验。无需本地安装，通过在线沙盒即可一键构建环境。支持补丁应用、测试与验证，覆盖单机、流复制、逻辑复制及高可用集群等多种拓扑架构，开箱即用，帮助高校、企业和开发者高效协作，快速探索新版本特性。 +
+  https://pgnexus.ai[了解 PGNexus] +
+  https://pgnexus.ai/sandboxes[立即体验 IvorySQL 6.0 沙盒]
+
+- IvorySQL 6.0 http://trial.ivorysql.org/[在线体验]：Feature https://github.com/IvorySQL/ivorysql-wasm/pull/21[#21] +
+  现已提供交互式浏览器环境，用户可实时体验与评估 IvorySQL 6.0，无需安装。
+
+- CLA 自动签署与验证：https://cla.ivorysql.org[cla.ivorysql.org] +
+  自动检查拉取请求的贡献者许可协议（CLA）签署状态。贡献者可直接从拉取请求进入签署流程：使用 GitHub 账号登录并填写简短表单后，检查状态会自动更新。签署后的协议 PDF 副本会通过电子邮件发送。
+
+- 全平台打包 +
+  为 X86、ARM、MIPS 和龙芯架构提供多平台安装介质。
+
+- 容器化部署支持 +
+  支持通过 Docker Compose、Podman、Swarm、Helm 以及 IvorySQL 6.0 Operator 快速部署单机或高可用的 IvorySQL 6.0 集群。
+
+- 发布 IvorySQL Cloud 6.0（数据库全生命周期可视化管理平台） +
+  提供全托管的可视化控制平台，负责 IvorySQL 6.0 数据库订阅、端到端的全生命周期编排，并集成周边生态服务。
+
+- Ivy_duckdb 适配 IvorySQL 6.0 +
+  将 ivy_duckdb 更新至上游 pg_duckdb v1.2.2 和 DuckDB 2.0.1，并新增 PostgreSQL 19 支持。此次更新扩展了文件和数据类型支持，允许通过 DuckDB 执行 `INSERT INTO ... SELECT` 向 PostgreSQL 表写入数据，并提升事务及并行扫描的可靠性。
+
+- Ivy_mooncake 适配 IvorySQL 6.0 +
+  将 ivy_mooncake 更新至上游 pg_mooncake v0.3，并新增 PostgreSQL 19 支持。此次更新允许在 Ivy_moonlink 不可用时删除镜像表，并使现有会话能够在工作进程重启后重新连接。同时，将 ivy_moonlink 更新至上游 Moonlink v0.3，用于逻辑复制和基于 Iceberg 的恢复。
+
+== 组件
+
+支持 31 个扩展和工具：AGE、ddlx、pgagent、pgaudit、pgBackRest、pg_bigm、pgBouncer、pg_cron、pg_curl、PgDog、pg_hint_plan、pg_jieba、pg_partman、pg_profile、pg_readonly、pg_repack、PGroonga、pgRouting、pg_show_plans、pgsql-http、pg_stat_monitor、pg_textsearch、pg_track_settings、pgtt、plpgsql_check、PostGIS、redis_fdw、set_user、system_stats、wal2json、zhparser。
+
+== 缺陷修复
+
+=== Oracle 兼容性修复（PR https://github.com/IvorySQL/IvorySQL/pull/3515[#3515]）
+
+- 默认 `NUMBER` 文本输出省略小数部分无意义的零，并在 psql 中以科学计数法显示极小值。
+- 为 `BINARY_FLOAT` 和 `BINARY_DOUBLE` 使用 Oracle 风格的文本格式。
+- 在 `LIKE` 和 `NOT LIKE` 中保留 `CHAR` 尾部填充，省略 `ESCAPE` 时按字面含义处理反斜杠，校验显式转义序列，并正确解析 `BIGINT` 操作数。
+- 将使用未指定类型字符串的 `REGEXP_LIKE` 调用解析到 Oracle 实现，并在标志参数为 `NULL` 时应用默认选项。修正 `REGEXP_INSTR` 的匹配位置和捕获组位置。
+- 对空字符串、`NULL` 和省略的参数应用 Oracle `REPLACE` 规则。替换操作移除整个字符串时返回 `NULL`。
+- 对 `GREATEST` 和 `LEAST` 应用 Oracle 类型转换和 `NULL` 传播规则，包括规划器检查结果是否可能为 `NULL` 的场景。
+- 使 `SUBSTR` 从字符串末尾计算负位置，将零位置按一处理，并在位置越界或长度非正时返回 `NULL`。接受数值输入，并截断位置和长度参数的小数部分。
+- 保留传入 `LENGTHC` 的 `SMALLINT` 和 `BIGINT` 输入的十进制表示。
+- 使 `TO_BLOB` 接受二进制输入，包括 `HEXTORAW` 返回的值。
+- 支持在 Oracle `LISTAGG` 调用中使用 `DISTINCT`。
+- 即使启用 PostgreSQL 解析器，也拒绝 NLS 格式的 Oracle 时间戳输入中的无效月份。
+- 在发布行过滤器和虚拟生成列中识别扩展提供的 Oracle `LENGTH(text)` 和 `REPLACE(text, text, text)` 函数，不再依赖分配给它们的 OID。
+- 允许所有用户读取 `ALL_SEQUENCES`，并根据模式访问权限、序列所有权和序列权限过滤其行。
+- 在 `ALL_SOURCE`、`DBA_SOURCE` 和 `USER_SOURCE` 中显示包规范及有权限查看的包体，包括含 `%ROWTYPE` 声明的包。在 `DBA_SOURCE` 中显示完整的 `%ROWTYPE` 子程序定义，并在初始化时解析源码视图的排序规则。
+- 禁止对 `SYS.DUAL` 执行 `INSERT`、`UPDATE`、`DELETE` 和 `TRUNCATE`。
+- 在 `CREATE VIEW` 和 `CREATE OR REPLACE VIEW` 中接受 `NOFORCE` 作为 `NO FORCE` 的别名。
+- 支持使用带括号的 `ALTER TABLE ... MODIFY` 列表修改 `VISIBLE` 和 `INVISIBLE` 属性，并在修改会隐藏最后一个可见列时报错。
+- 在 Oracle 模式的 psql 中支持 `SET COLINVISIBLE`，用于在普通表描述中显示不可见列。
+- 禁止外部表包含不可见列，包括继承得到的列。
+- 保留存储的 Oracle 子程序体中 `IS` 或 `AS` 后的前导注释。
+- 在包规范和包体中支持 Oracle 风格的显式游标，并在游标打开时解析包游标参数。
+- 包体省略版本化属性时继承包规范的属性，显式指定的属性不匹配时则报错。
+- 允许在 Oracle `INSERT` 中使用不带 `AS` 的目标表别名，包括 `VALUES` 使用 PL/iSQL 记录的场景。
+- 允许通过 `CREATE OR REPLACE PROCEDURE` 首次添加 `OUT` 参数，同时保留过程的身份和授权。
+- 恢复备份时避免重复创建自动 `ROWID` 索引，并保留用户创建的索引。
+- 按角色名导出包所有者。保留 `NUMBER` 标识序列，从系统目录读取序列类型名，并支持通过 `pg_dump --mode=oracle` 选择默认 Oracle 连接端口。
+- 提供 `ivorysql_ora` 从 1.0 到 1.1 的升级，安装更新后的函数、操作符和数据字典视图。
+
+=== 其他修复
+
+- 修复并发 DDL 期间 Oracle FORCE VIEW 的失效处理，确保新建视图的定义可见，并移除过期的列依赖。底层复合类型变化时，刷新包记录变量缓存的行类型： PR https://github.com/IvorySQL/IvorySQL/pull/3378[#3378]
+- 修复 Oracle `ROWNUM` 和 `OUT` 参数回调的 LLVM JIT 执行问题，并修复扩大 CI 覆盖范围后暴露的 Oracle 回归问题： PR https://github.com/IvorySQL/IvorySQL/pull/2480[#2480]
+- 避免 `UTL_MATCH` 在比较相同字符串时执行二次复杂度的计算： PR https://github.com/IvorySQL/IvorySQL/pull/2202[#2202]
+- 修复 Oracle 模式中使用下标的 `UPDATE` 赋值，并避免该解析路径发生崩溃： PR https://github.com/IvorySQL/IvorySQL/pull/1693[#1693]
+- 将 Oracle 兼容 `TO_DATE` 的 `BIGINT` 重载标记为 `STABLE`，使规划器考虑会话设置，并拒绝基于这些重载创建表达式索引： PR https://github.com/IvorySQL/IvorySQL/pull/1706[#1706]
+- 重复调用 `DBMS_OUTPUT.ENABLE` 时保留未读行和部分输出： PR https://github.com/IvorySQL/IvorySQL/pull/1562[#1562]
+- `UTL_FILE.GET_LINE` 读取超过文件末尾时抛出 `NO_DATA_FOUND`： PR https://github.com/IvorySQL/IvorySQL/pull/1841[#1841]
+- 保留 `UTL_FILE.PUTF` 格式字符串中的多字节字符： PR https://github.com/IvorySQL/IvorySQL/pull/2094[#2094]
+- 包体编译后继续隐藏 PL/iSQL 包的私有成员： PR https://github.com/IvorySQL/IvorySQL/pull/1732[#1732]
+- 移除 Oracle 模式 psql 命令（如 `\sf` 和 `\ef`）整行参数末尾的分号： PR https://github.com/IvorySQL/IvorySQL/pull/1738[#1738]
+- 将 GitHub Actions 构建和回归测试任务固定在 Ubuntu 24.04 上运行： PR https://github.com/IvorySQL/IvorySQL/pull/2988[#2988]
+- 通过处理 `SPLIT PARTITION` 和 `MERGE PARTITIONS`，修复 Oracle `test_ddl_deparse` 模块在严格构建模式下的问题： PR https://github.com/IvorySQL/IvorySQL/pull/2130[#2130]
+- 在 Oracle `libpq_pipeline` 测试套件中注册缺失的 `protocol_version` 用例： PR https://github.com/IvorySQL/IvorySQL/pull/2124[#2124]
+- 修正 Oracle `test_ddl_deparse` 中 `ROWID`、列可见性和 `ALTER VIEW ... COMPILE` 的命令标签： PR https://github.com/IvorySQL/IvorySQL/pull/1578[#1578]
+
+== 源码仓库
+
+IvorySQL 的开发工作主要在以下四个代码仓库中进行：
+
+- IvorySQL 数据库源码：https://github.com/IvorySQL/IvorySQL
+- IvorySQL 官网：https://github.com/IvorySQL/Ivory-www
+- IvorySQL 文档：https://github.com/IvorySQL/IvorySQL_docs
+- IvorySQL Docker：https://github.com/IvorySQL/docker_library
+
+== 贡献者名单
+
+以下人员作为补丁作者、提交者、审阅者、测试者或问题报告者，为本次发布做出了贡献。英文名和用户名按字母顺序排列，中文姓名按拼音顺序排列。
+
+* 123123213weqw
+* 89799969
+* 920032148
+* ai-yang
+* Aias00
+* Amberwww-DBnotes
+* aoright
+* ASUKAAAAA1204
+* balckwell
+* bigplaice
+* Botao Li
+* btlqql
+* c2main
+* Cédric Villemain
+* chennaji9
+* coder999o
+* codezzzsleep
+* coo-moon
+* darshan-s-44
+* db-nikhil
+* dfx-123
+* digoal
+* DoubleCore
+* doufupiya
+* dxz0069
+* Dyu-young
+* elephone-184
+* elodiefb
+* enkilee
+* evanchaoli
+* Felix-Gong
+* flyingbeecd
+* goeason-world
+* Grant Zhou
+* haarse
+* Hanabi9248
+* hanjianqiao
+* henryzsx163
+* highgo-sunrk
+* himmel001
+* houzhongyu
+* huang-zirun
+* huier5635-cmd
+* Huyvux12
+* iambilotta
+* iloveeyjafjalla
+* im-mu-table
+* jayjay9191
+* jerome-peng
+* JerseyYee
+* jiangdaoli11
+* JiangJiaqi90
+* JINITAIMEI121
+* joejoy-oss
+* jokerzsd
+* killerwzb
+* leangjia
+* liketoochao
+* Linner1987
+* lispking
+* liujinyang-highgo
+* lsb666666
+* maoruiqi-hub
+* messere1
+* Metastarx
+* movead123
+* msdnchina
+* Muzzammil242
+* myzhen
+* nawei123
+* Nerdlet369
+* neu-hsc
+* NotHimmel
+* NUAAwqy
+* OreoYang
+* Oxalc Eguabil（xinger-dev）
+* peach-Li-y
+* pierreforstmann
+* pilichoumao
+* project-nju-learner
+* qqtq-dev
+* quentinliu
+* QuincyXiang
+* R0CKing666
+* Raja Sai Pranav
+* Rophy Tsai（rophy）
+* scmysxb-git
+* shawn0915
+* sixhui
+* sleep282
+* sportswang
+* sriray
+* Steven Niu
+* suige
+* suns32886-hash
+* tju-yxq
+* TNHTH
+* unbridled-41
+* unlawfulairf
+* v999dka
+* Vonng
+* wang jiabin（Jiabin Wang）
+* Wang1rrr
+* X-LightYear
+* xu090
+* Xuexin Li
+* xuhuicai
+* Yanghanrui666
+* Yasir Hussain Shah
+* yes7rose
+* youngkermit8-coder
+* yuanyl630
+* Yuky-499
+* yuluo-yx
+* yydawx
+* yyqdbngt
+* z20081120087
+* Z95-cmyk
+* zhang-632xin
+* zhang1939
+* zhaohai666
+* zhouxj52
+* zjncs
+* zourenli
+* ZQ051031
+* 曹泽阳（Zeyang Cao）
+* 陈永祺（Yongqi Chen）
+* 杜欣蔓（Xinman Du）
+* 高思贤（Sixian Gao）
+* 高雪玉（Xueyu Gao）
+* 葛林锋（Linfeng Ge）
+* 龚旺（0xlally）
+* 郭昊添（Haotian Guo）
+* 侯启明（Qiming Hou）
+* 胡凯翔（kaix-rbq）
+* 矫顺田（Shuntian Jiao）
+* 李木长（Muchang Li）
+* 李欣晨（Xinchen Li）
+* 李学辛（PointerL）
+* 梁翔宇（Xiangyu Liang）
+* 林赫俊（Hejun Lin）
+* 林涛（Tao Lin）
+* 刘书豪（Hayne01）
+* 刘晓辉（Xiaohui Liu）
+* 路翔宇（Xiangyu Lu）
+* 吕新杰（Xinjie LYU）
+* 马培翔（Peixiang Ma）
+* 牟海沛（Haipei Mou）
+* 潘振浩（Zhenhao Pan）
+* 乔梦妍（Mengyan Qiao）
+* 任傲轩（Aoxuan Ren）
+* 石卓妍（Zhuoyan Shi）
+* 隋戈（Ge Sui）
+* 陶郑（Zheng Tao）
+* 王诗焱（Shiyan Wang）
+* 王泽浩（Zehao Wang）
+* 王正林（3296442201）
+* 夏若涵（Ruohan Xia）
+* 许龄允（Lingyun Xu）
+* 杨笑语（Cornation）
+* 翟傲寒（Aohan Zhai）
+* 张航睿（feitiansiyan）
+* 张哲（Zhe Zhang）
+* 赵法威（Fawei Zhao）
+* 郑悦（Yue Zheng）
+
+== 变更记录
+
+https://github.com/IvorySQL/IvorySQL/compare/IvorySQL_5.6\...IvorySQL_6.0[完整变更记录：IvorySQL 5.6 → 6.0]
+
+== 许可证
+
+IvorySQL 采用 Apache-2.0 许可证。

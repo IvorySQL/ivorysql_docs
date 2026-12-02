@@ -23,7 +23,7 @@ git remote -v
 
 如果尚未配置 `upstream`，请先执行一次 `git remote add upstream https://github.com/IvorySQL/ivorysql_docs.git`。
 
-切换分支前，请先提交本地修改，或使用 `git stash` 临时保存。请选择 PR 要提交到的目标分支，例如 `master` 或 `v5.6`。将下文所有 `<target-branch>` 替换为实际分支名：
+切换分支前，请先提交本地修改，或使用 `git stash` 临时保存。请选择 PR 要提交到的目标分支，例如 `v6.0` 或 `v5.6`。将下文所有 `<target-branch>` 替换为实际分支名：
 
 ```sh
 git fetch upstream
@@ -115,7 +115,7 @@ antora -v
 
     然后耐心等待，当成功运行结束后，你就可以到../demo 中查看自己生成的网页了。
 
-检查之后，你就可以开始提交[PR](./CN/modules/ROOT/pages/master/contribution/contribution_guide.adoc)，感谢您对社区的贡献^ _ ^，我们会在审核过后，考虑是否更新网站。
+检查之后，你就可以开始提交[PR](./CN/modules/ROOT/pages/v6.0/contribution/contribution_guide.adoc)，感谢您对社区的贡献^ _ ^，我们会在审核过后，考虑是否更新网站。
 
 ## Autobuild
 
