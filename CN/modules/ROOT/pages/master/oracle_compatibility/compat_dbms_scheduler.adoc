@@ -1,10 +1,129 @@
+:sectnums:
+:sectnumlevels: 5
+
 = DBMS_SCHEDULER 包
 
-通过 Oracle 模式端口连接数据库后使用此包。
+== 目的
 
-== 检查调度表达式
+`DBMS_SCHEDULER` 用于创建、运行和管理数据库作业。作业可以直接指定执行内容，也可以引用程序和调度计划。
 
-`EVALUATE_CALENDAR_STRING` 通过第四个参数返回下一个匹配的时间。本示例将会话时区设为 UTC。表达式每天在 09:30:00 匹配一次，因此从 7 月 1 日中午开始搜索会返回 7 月 2 日 09:30:00。
+== 功能说明
+
+`DBMS_SCHEDULER` 由 `ivorysql_ora` 扩展提供。以下示例使用 IvorySQL 的 `psql` 连接 Oracle 兼容端口（默认 1521）。该端口会自动为会话启用 Oracle 兼容模式。单独一行的 `/` 用于提交匿名块。
+
+=== 接口
+
+[cols="2,3", options="header"]
+|===
+|过程 |说明
+
+|`CREATE_JOB`
+|直接指定 `job_type` 和 `job_action`，或同时指定 `program_name` 和 `schedule_name`。作业默认禁用。
+
+|`CREATE_PROGRAM`、`CREATE_SCHEDULE`
+|分别定义可复用的执行内容和调度计划。计划至少指定 `start_date` 或 `repeat_interval` 之一。
+
+|`DEFINE_PROGRAM_ARGUMENT`、`DROP_PROGRAM_ARGUMENT`、`SET_JOB_ARGUMENT_VALUE`
+|定义或删除程序的输入参数，并为作业设置参数值。作业参数可以按位置或名称设置。
+
+|`ENABLE`、`DISABLE`
+|启用或禁用作业或程序。要启用引用程序的作业，须先启用程序。
+
+|`RUN_JOB`、`STOP_JOB`
+|`RUN_JOB` 在当前会话同步执行作业，包括尚未启用的作业。`STOP_JOB` 向同一数据库中正在运行的作业发出取消请求。
+
+|`DROP_JOB`、`DROP_PROGRAM`、`DROP_SCHEDULE`
+|删除对应对象。删除作业后，其运行历史仍可查询。
+
+|`EVALUATE_CALENDAR_STRING`
+|以 `start_date` 为起点，通过 `next_run_date` 输出严格晚于 `return_date_after` 的下一次匹配时间。
+
+|`PURGE_LOG`
+|按保留天数清理已结束的运行记录，可指定单个作业。保留天数为 0 时清理选中的全部历史。
+|===
+
+- 对于直接定义的作业，`job_action` 接收完整的匿名块文本或存储过程名。
+- 未加双引号的作业名在视图中显示为大写。
+
+=== 兼容范围
+
+IvorySQL 实现了 Oracle `DBMS_SCHEDULER` 的库内定时作业子集，支持一次性和周期性作业。上表列出了已实现的过程。
+
+- **作业和参数**支持 `PLSQL_BLOCK` 和 `STORED_PROCEDURE`。程序参数限于存储过程的输入参数，可以定义默认值，也可以在作业上覆盖默认值。
+- **日历表达式**必须包含 `FREQ`，并支持 `INTERVAL`、`BYMONTH`、`BYMONTHDAY`、`BYDAY`、`BYDATE`、`BYHOUR`、`BYMINUTE` 和 `BYSECOND`。
+- **运行记录**支持查询和清理。`PURGE_LOG` 按名称筛选时一次只接受一个作业名。
+
+作业链、作业类、调度窗口、事件触发计划、外部可执行程序和远程作业不在本次兼容范围内。`job_class` 和 `auto_drop` 仅作为元数据保存。 https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/DBMS_SCHEDULER.html[Oracle DBMS_SCHEDULER 参考]
+
+=== 执行方式
+
+- **手动立即执行**。调用 `CALL DBMS_SCHEDULER.RUN_JOB('my_job');` 后，当前会话执行作业并等待结果。后台调度关闭时也可使用。`use_current_session` 默认为 `TRUE`。
+- **按计划后台执行**。用 `CALL DBMS_SCHEDULER.ENABLE('my_job');` 启用作业。目标数据库配置了后台调度时，调度器在作业到期后执行。省略 `repeat_interval` 时只调度一次。如果也省略 `start_date`，作业会在启用操作提交后尽快执行。
+
+Oracle 支持用 `RUN_JOB(..., use_current_session => FALSE)` 提交一次后台运行请求并立即返回。IvorySQL 当前对 `FALSE` 报错。
+
+=== 数据字典视图
+
+视图位于 `sys` 模式。`USER_SCHEDULER_*` 仅显示当前用户拥有的对象及其运行历史。`DBA_SCHEDULER_*` 显示当前数据库中所有所有者的数据，并提供 `OWNER` 列，查询需要相应权限。
+
+[cols="2,2,3", options="header"]
+|===
+|当前用户视图 |全库视图 |用途
+
+|`USER_SCHEDULER_JOBS`
+|`DBA_SCHEDULER_JOBS`
+|查看作业定义、启用状态、下次运行时间、运行次数和失败次数。
+
+|`USER_SCHEDULER_PROGRAMS`
+|`DBA_SCHEDULER_PROGRAMS`
+|查看程序类型、执行内容、参数数量和启用状态。
+
+|`USER_SCHEDULER_PROGRAM_ARGS`
+|`DBA_SCHEDULER_PROGRAM_ARGS`
+|查看程序参数的位置、名称、类型及默认值。
+
+|`USER_SCHEDULER_SCHEDULES`
+|`DBA_SCHEDULER_SCHEDULES`
+|查看调度计划的起止时间和重复规则。
+
+|`USER_SCHEDULER_JOB_ARGS`
+|`DBA_SCHEDULER_JOB_ARGS`
+|按位置查看在作业上显式设置的参数值。
+
+|`USER_SCHEDULER_JOB_RUN_DETAILS`
+|`DBA_SCHEDULER_JOB_RUN_DETAILS`
+|查看每次运行的计划时间、实际开始时间、耗时和错误信息。状态 `r`、`s`、`f` 分别表示运行中、成功和失败。
+|===
+
+=== 调度器 GUC 参数
+
+在 `postgresql.conf` 中设置以下参数。后台执行还要求预加载 `ivorysql_ora`。
+
+[cols="3,2,1,4", options="header"]
+|===
+|参数 |默认值 |生效方式 |用途
+
+|`ivorysql.scheduler` |`off` |重启 |启用后台调度器。
+|`ivorysql.scheduler_databases` |`''` |重载 |启用调度的数据库名单，以逗号分隔。空名单不调度任何数据库。
+|`ivorysql.scheduler_poll_interval` |5 秒 |重载 |数据库调度进程的轮询等待上限，范围为 1–600 秒。有作业即将到期时可提前唤醒。
+|`ivorysql.scheduler_max_job_workers` |4 |重启 |每个数据库可并行运行的后台作业进程上限，范围为 1–64，同时受实例的 `max_worker_processes` 限制。
+|`ivorysql.scheduler_job_timeout` |0 毫秒 |重载 |后台作业的执行超时，0 表示不限时。同步 `RUN_JOB` 使用调用会话的 `statement_timeout`。
+|`ivorysql.scheduler_max_failures` |0 |重载 |后台作业达到指定的连续失败次数后自动禁用。0 表示不设上限，`ENABLE` 会重置失败计数。
+|`ivorysql.scheduler_log_history` |30 天 |重载 |自动清理保留的运行历史天数。设为 0 时，清理会删除全部已结束的运行记录。
+|`ivorysql.scheduler_purge_schedule`
+a|`FREQ=DAILY;` +
+`BYHOUR=3;` +
+`BYMINUTE=0;` +
+`BYSECOND=0`
+|重载
+|自动清理运行历史的时间，默认每天 03:00。空字符串关闭自动清理。
+|===
+
+== 使用示例
+
+=== 计算日历表达式的下一次匹配时间
+
+使用 `EVALUATE_CALENDAR_STRING` 可以在不创建或启用作业的情况下检查重复表达式。该过程通过第四个参数返回下一次匹配的时间。下面的示例使用 UTC，从 7 月 1 日中午之后查找，每天 09:30 的下一次匹配为 7 月 2 日。
 
 [source,sql]
 ----
@@ -25,32 +144,107 @@ END;
 RESET TIME ZONE;
 ----
 
-== 在当前会话中手动运行作业
+NOTICE 输出 `2026-07-02 09:30:00`。示例结束后恢复会话时区。
 
-以下示例创建禁用状态的作业，供手动运行。`RUN_JOB` 在 `use_current_session => TRUE` 时同步执行，便于在删除作业前检查执行效果。查询返回一行，值为 `ran`。
+=== 在当前会话运行作业
+
+即使后台调度关闭，也可以用 `RUN_JOB` 立即执行。
 
 [source,sql]
 ----
-CREATE TABLE scheduler_demo_log (message VARCHAR2(30));
+CREATE TABLE scheduler_demo (note VARCHAR2(30));
 
 BEGIN
     DBMS_SCHEDULER.CREATE_JOB(
-        job_name => 'scheduler_demo_job',
-        job_type => 'PLSQL_BLOCK',
-        job_action => 'BEGIN INSERT INTO scheduler_demo_log VALUES (''ran''); END;',
-        enabled => FALSE,
-        auto_drop => FALSE);
-    DBMS_SCHEDULER.RUN_JOB('scheduler_demo_job', use_current_session => TRUE);
+        job_name   => 'demo_once',
+        job_type   => 'PLSQL_BLOCK',
+        job_action => 'BEGIN INSERT INTO scheduler_demo VALUES (''manual''); END;');
+    DBMS_SCHEDULER.RUN_JOB('demo_once');
 END;
 /
 
-SELECT message FROM scheduler_demo_log;
-
-BEGIN
-    DBMS_SCHEDULER.DROP_JOB('scheduler_demo_job');
-END;
-/
-DROP TABLE scheduler_demo_log;
+SELECT note FROM scheduler_demo;
+SELECT job_name, status FROM user_scheduler_job_run_details
+WHERE job_name = 'DEMO_ONCE' ORDER BY log_id;
 ----
 
-后台定时执行的配置见 xref:master/compatibility_features_design/dbms_scheduler_impl.adoc[DBMS_SCHEDULER 实现]。
+表中新增一行 `manual`，作业运行记录的状态为 `s`。
+
+=== 按计划在后台运行
+
+确认 `shared_preload_libraries` 中包含 `ivorysql_ora`，再按以下示例在 `postgresql.conf` 中为 `postgres` 数据库启用后台调度并重启实例。
+
+[source,ini]
+----
+ivorysql.scheduler = on
+ivorysql.scheduler_databases = 'postgres'
+----
+
+连接名单中的数据库，沿用前例的表。作业提交后，调度器按两秒间隔安排执行。待作业运行后查询成功记录。
+
+[source,sql]
+----
+BEGIN
+    DBMS_SCHEDULER.CREATE_JOB(
+        job_name        => 'demo_repeat',
+        job_type        => 'PLSQL_BLOCK',
+        job_action      => 'BEGIN INSERT INTO scheduler_demo VALUES (''background''); END;',
+        repeat_interval => 'FREQ=SECONDLY;INTERVAL=2',
+        enabled         => TRUE);
+END;
+/
+
+SELECT job_name, status FROM user_scheduler_job_run_details
+WHERE job_name = 'DEMO_REPEAT' AND status = 's' ORDER BY log_id;
+----
+
+验证后用 `CALL DBMS_SCHEDULER.DISABLE('demo_repeat');` 停止后续调度。
+
+=== 使用 PROGRAM 和 SCHEDULE 创建定时作业
+
+沿用前例的后台配置和 `scheduler_demo` 表。`PROGRAM` 指定要调用的存储过程和输入参数，`SCHEDULE` 指定每两秒运行一次。创建引用两者的作业后，先设置参数值，再启用作业。
+
+[source,sql]
+----
+CREATE OR REPLACE PROCEDURE scheduler_demo_write(p_note IN VARCHAR2) IS
+BEGIN
+    INSERT INTO scheduler_demo VALUES (p_note);
+END;
+/
+
+BEGIN
+    DBMS_SCHEDULER.CREATE_PROGRAM(
+        program_name        => 'demo_program',
+        program_type        => 'STORED_PROCEDURE',
+        program_action      => 'scheduler_demo_write',
+        number_of_arguments => 1);
+    DBMS_SCHEDULER.DEFINE_PROGRAM_ARGUMENT(
+        program_name      => 'demo_program',
+        argument_position => 1,
+        argument_name     => 'p_note',
+        argument_type     => 'VARCHAR2');
+    DBMS_SCHEDULER.ENABLE('demo_program');
+
+    DBMS_SCHEDULER.CREATE_SCHEDULE(
+        schedule_name   => 'demo_schedule',
+        repeat_interval => 'FREQ=SECONDLY;INTERVAL=2');
+    DBMS_SCHEDULER.CREATE_JOB(
+        job_name      => 'demo_named',
+        program_name  => 'demo_program',
+        schedule_name => 'demo_schedule');
+    DBMS_SCHEDULER.SET_JOB_ARGUMENT_VALUE('demo_named', 1, 'named schedule');
+    DBMS_SCHEDULER.ENABLE('demo_named');
+END;
+/
+----
+
+待作业运行后，以下查询应返回 `named schedule` 和状态为 `s` 的运行记录。
+
+[source,sql]
+----
+SELECT DISTINCT note FROM scheduler_demo WHERE note = 'named schedule';
+SELECT job_name, status FROM user_scheduler_job_run_details
+WHERE job_name = 'DEMO_NAMED' AND status = 's' ORDER BY log_id;
+----
+
+验证后用 `CALL DBMS_SCHEDULER.DISABLE('demo_named');` 停止后续调度。已有运行结束后，可先用 `DROP_JOB` 删除示例作业，再用 `DROP_PROGRAM` 和 `DROP_SCHEDULE` 删除程序和计划，最后删除存储过程和示例表。

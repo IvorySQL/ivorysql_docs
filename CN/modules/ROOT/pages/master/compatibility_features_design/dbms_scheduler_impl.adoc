@@ -1,9 +1,238 @@
-= DBMS_SCHEDULER 实现
+:sectnums:
+:sectnumlevels: 5
 
-此包使用 `sys` 模式下的表存储作业、程序、计划和执行记录。作业所有者可以通过 `sys.user_scheduler_jobs` 查看作业定义，通过 `sys.user_scheduler_job_run_details` 查看运行记录。
+= DBMS_SCHEDULER 实现说明
 
-`EVALUATE_CALENDAR_STRING` 根据时间戳和重复表达式计算下次运行时间。`RUN_JOB(..., use_current_session => TRUE)` 在调用方的后端进程中执行作业。启用后台调度前，可先评估调度表达式并同步运行作业。
+== 目的
 
-自动执行要求服务器启动时在 `shared_preload_libraries` 中加载 `ivorysql_ora`，并设置 `ivorysql.scheduler = on`。启动器在 `ivorysql.scheduler_databases` 指定的数据库中派发作业。包和目录定义见 `dbms_scheduler--1.0.sql`，启动器和作业进程分别实现在同一源码目录的 `scheduler_launcher.c` 和 `scheduler_worker.c` 中。
+`ivorysql_ora` 中的 `DBMS_SCHEDULER` 包提供作业管理、日历计算、同步执行和后台调度。配置和调用示例见 xref:master/oracle_compatibility/compat_dbms_scheduler.adoc[DBMS_SCHEDULER 包]。
 
-同步执行示例见 xref:master/oracle_compatibility/compat_dbms_scheduler.adoc[DBMS_SCHEDULER 用法]。
+== 实现说明
+
+=== 元数据设计
+
+PL/iSQL 包过程调用 `sys.ora_dbms_scheduler_*` C 函数，通过 SPI 访问当前数据库的 `sys` 模式。作业、程序和调度计划分别以所有者和对象名为主键，在同一所有者下共用命名空间。未加双引号的对象名转换为大写。
+
+字段类型以 Oracle 兼容模式实例的系统目录为准。安装 SQL 将带时区的时间字段声明为 `timestamptz`，在该模式下对应 `oratimestamptz`。
+
+包过程检查对象所有权，并负责维护作业对程序和计划的引用。强制删除被引用的程序或计划会禁用相关作业。基表不向 `PUBLIC` 授权，查询通过使用说明所列的字典视图进行。
+
+==== `scheduler_jobs`
+
+保存直接定义的作业或引用命名程序和计划的作业。表约束要求两种定义方式二选一。`job_id` 有唯一索引，已启用的作业按 `next_run_date` 建有部分索引。
+
+[cols="2,1,4", options="header"]
+|===
+|字段 |类型 |说明
+
+|`job_owner` |`name` |作业所有者角色，与 `job_name` 组成主键。
+|`job_name` |`name` |作业名。
+|`job_id` |`bigint` |作业唯一标识，由 `scheduler_job_id_seq` 生成。
+|`job_type` |`text` |直接定义的作业类型，取 `PLSQL_BLOCK` 或 `STORED_PROCEDURE`。
+|`job_action` |`text` |直接定义的作业执行文本或存储过程名。
+|`number_of_arguments` |`integer` |直接定义的作业参数数量，范围为 0–255，默认 0。命名程序作业的参数数量取自程序。
+|`program_owner` |`name` |引用的程序所有者角色。
+|`program_name` |`name` |引用的程序名。
+|`schedule_owner` |`name` |引用的计划所有者角色。
+|`schedule_name` |`name` |引用的计划名。
+|`start_date` |`oratimestamptz` |直接定义的作业开始时间。
+|`repeat_interval` |`text` |直接定义的作业重复规则。
+|`end_date` |`oratimestamptz` |直接定义的作业结束时间。
+|`next_run_date` |`oratimestamptz` |下一次计划运行时间。
+|`job_class` |`text` |为 Oracle 兼容保留的作业类参数。
+|`auto_drop` |`boolean` |为 Oracle 兼容保留的自动删除标志，默认 `TRUE`。
+|`comments` |`text` |作业备注。
+|`enabled` |`boolean` |作业是否参与后台调度，默认 `FALSE`。
+|`state` |`text` |作业状态，可取 `DISABLED`、`SCHEDULED`、`RUNNING`、`SUCCEEDED`、`FAILED`、`COMPLETED`。默认 `DISABLED`。
+|`run_count` |`bigint` |运行次数，初始为 0。
+|`failure_count` |`bigint` |失败计数，供后台连续失败上限判断。初始为 0。
+|`last_start_date` |`oratimestamptz` |最近一次计入统计的运行开始时间。
+|`last_end_date` |`oratimestamptz` |最近一次计入统计的运行结束时间。
+|===
+
+==== `scheduler_programs`
+
+保存可供多个作业引用的执行内容。
+
+[cols="2,1,4", options="header"]
+|===
+|字段 |类型 |说明
+
+|`program_owner` |`name` |程序所有者角色，与 `program_name` 组成主键。
+|`program_name` |`name` |程序名。
+|`program_type` |`text` |程序类型，取 `PLSQL_BLOCK` 或 `STORED_PROCEDURE`。
+|`program_action` |`text` |程序的执行文本或存储过程名。
+|`number_of_arguments` |`integer` |程序参数数量，范围为 0–255，默认 0。
+|`enabled` |`boolean` |程序是否可供作业执行，默认 `FALSE`。
+|`comments` |`text` |程序备注。
+|===
+
+==== `scheduler_program_args`
+
+保存程序参数定义。主键由程序所有者、程序名和参数位置组成。删除程序时级联删除参数。同一程序的非空参数名有唯一索引。
+
+[cols="2,1,4", options="header"]
+|===
+|字段 |类型 |说明
+
+|`program_owner` |`name` |所属程序的所有者角色。
+|`program_name` |`name` |所属程序名。
+|`argument_position` |`integer` |从 1 开始的参数位置，表允许 1–255，包还按程序声明的参数数量检查。
+|`argument_name` |`name` |可选的参数名。
+|`argument_type` |`text` |参数声明的 SQL 类型名。
+|`default_value` |`text` |参数默认值的文本表示。
+|`has_default` |`boolean` |是否定义了默认值，默认 `FALSE`。用于区分未设默认值和显式默认 `NULL`。
+|`out_argument` |`boolean` |输出参数标志，默认 `FALSE`。包只接受输入参数。
+|===
+
+==== `scheduler_schedules`
+
+保存可供多个作业引用的调度时间和重复规则。
+
+[cols="2,1,4", options="header"]
+|===
+|字段 |类型 |说明
+
+|`schedule_owner` |`name` |计划所有者角色，与 `schedule_name` 组成主键。
+|`schedule_name` |`name` |计划名。
+|`start_date` |`oratimestamptz` |计划开始时间和日历计算的起点。
+|`repeat_interval` |`text` |重复规则的日历表达式。
+|`end_date` |`oratimestamptz` |计划允许的最晚运行时间。
+|`comments` |`text` |计划备注。
+|===
+
+==== `scheduler_job_args`
+
+保存作业显式设置的参数值。主键由作业所有者、作业名和参数位置组成。删除作业时级联删除参数。
+
+[cols="2,1,4", options="header"]
+|===
+|字段 |类型 |说明
+
+|`job_owner` |`name` |所属作业的所有者角色。
+|`job_name` |`name` |所属作业名。
+|`argument_position` |`integer` |从 1 开始的参数位置，表允许 1–255。
+|`argument_value` |`text` |作业参数值的文本表示，可为 `NULL`。
+|===
+
+==== `scheduler_job_run_details`
+
+每次运行保存一条记录。该表通过作业所有者和作业名建立索引，并保留没有外键约束的作业标识，删除作业后仍可查询历史。
+
+[cols="2,1,4", options="header"]
+|===
+|字段 |类型 |说明
+
+|`log_id` |`bigint` |日志主键，由 `scheduler_log_id_seq` 生成。
+|`log_date` |`oratimestamptz` |日志创建时间，默认 `now()`，用于计算保留期限。
+|`job_owner` |`name` |运行时记录的作业所有者角色。
+|`job_name` |`name` |运行时记录的作业名。
+|`job_id` |`bigint` |本次运行对应的作业标识。
+|`status` |`text` |`r` 表示已领取或运行中，`s` 表示成功，`f` 表示失败。
+|`error_no` |`integer` |整数错误码。成功时记录 0，执行异常通常记录 PostgreSQL 编码后的 SQLSTATE。
+|`error_message` |`text` |失败或中断的诊断信息。
+|`req_start_date` |`oratimestamptz` |请求的开始时间，后台调度时为本次运行原定到期时间。
+|`actual_start_date` |`oratimestamptz` |记录的实际开始时间。
+|`worker_pid` |`integer` |执行本次运行的进程 PID，在字典视图中显示为 `SLAVE_PID`。
+|`worker_backend_start` |`oratimestamptz` |执行进程的启动时间。`STOP_JOB` 同时校验 PID 和启动时间，以识别 PID 复用。
+|`run_duration` |`pg_catalog.interval` |本次运行的耗时。
+|===
+
+=== GUC 参数设计
+
+`ivorysql_ora` 初始化时通过 `IvorysqlOraDefineGucs()` 注册 8 个调度器参数。`PGC_POSTMASTER` 参数在实例启动时生效，`PGC_SIGHUP` 参数可随配置重载生效。默认值与取值范围见使用文档。
+
+==== 实例主进程与启动器参数
+
+`ivorysql.scheduler`（`PGC_POSTMASTER`）::
+实例主进程预加载扩展时用它决定是否注册启动器。启用作业的会话后端也读取该参数，以便在后台调度未开启时发出提示。
+
+`ivorysql.scheduler_databases`（`PGC_SIGHUP`）::
+启动器按数据库名单启动或停止数据库调度进程。启用作业的会话后端也读取该参数，检查当前数据库是否在名单内。
+
+==== 数据库调度进程参数
+
+`ivorysql.scheduler_poll_interval`（`PGC_SIGHUP`）::
+设置调度循环的最长等待时间。作业或清理计划先到期时可提前唤醒。
+
+`ivorysql.scheduler_max_job_workers`（`PGC_POSTMASTER`）::
+决定每个数据库分配多少作业进程槽位，并限制并发派发数。
+
+`ivorysql.scheduler_log_history`（`PGC_SIGHUP`）::
+设置已结束运行记录的保留天数。0 表示在自动清理时删除全部已结束记录。
+
+`ivorysql.scheduler_purge_schedule`（`PGC_SIGHUP`）::
+用日历表达式计算下一次自动清理时间。空字符串关闭自动清理。表达式无效时记录日志并使用默认计划。
+
+==== 作业执行进程参数
+
+`ivorysql.scheduler_job_timeout`（`PGC_SIGHUP`）::
+在作业动作开始前设置超时，到期后取消当前执行。0 表示不限时。
+
+`ivorysql.scheduler_max_failures`（`PGC_SIGHUP`）::
+回写后台作业统计时检查连续失败次数，达到上限时禁用作业。0 表示不设上限。
+
+=== 三层后台进程架构
+
+调度器使用 PostgreSQL 后台工作进程。下图表示注册和派发关系。
+
+[listing]
+----
+实例级启动器        SchedulerLauncherMain
+└─ 数据库调度进程   SchedulerDatabaseWorkerMain
+   └─ 作业执行进程  SchedulerJobWorkerMain
+----
+
+==== 实例级启动器
+
+启动器会轮询进程状态。它不连接具体数据库。
+
+. 预加载 `ivorysql_ora` 且启用调度器时，实例注册一个启动器，待恢复完成后启动。
+. 每轮按 `ivorysql.scheduler_databases` 为名单内的数据库启动或管理调度进程，并停止已移出名单的进程。数据库调度进程自行退出后，启动器记录异常，待配置重载时重试。
+. 等待进程通知、配置重载信号或至多 10 秒的超时，再开始下一轮。
+
+==== 数据库调度进程
+
+每个数据库一个调度进程，采用轮询与事件唤醒相结合的方式。
+
+. 以初始化超级用户身份连接数据库，确认已安装 `ivorysql_ora`，启动后收尾历史遗留的运行记录。
+. 每轮按清理计划删除过期的已结束记录，再回收已退出的作业进程并处理尚未收尾的运行记录。
+. 有空闲作业进程名额时，按 `next_run_date` 选取已启用、已到期且状态不是 `RUNNING` 的作业。更新下次运行时间，将作业标记为 `RUNNING`，插入状态为 `r` 的日志。提交后，为本次运行启动作业执行进程。
+. 等待上限为 `ivorysql.scheduler_poll_interval`，默认 5 秒。有空闲名额时可以等到最近的作业到期时间，日志清理到期或收到唤醒信号也可以提前结束等待。`ENABLE` 成功提交后会尝试唤醒该进程。
+
+每库并发由 `ivorysql.scheduler_max_job_workers` 限制。同一作业的后台运行不会重叠，长时间运行期间错过的触发合并为一次后续运行。
+
+==== 作业执行进程
+
+每次派发启动一个作业执行进程。它以作业所有者身份连接目标数据库，在 Oracle 兼容模式下执行一次后退出，不进行轮询。
+
+. 在第一个事务中把进程 PID 及启动时间写入运行日志，并读取作业定义和参数。
+. 在第二个事务中通过 SPI 执行作业动作。`ivorysql.scheduler_job_timeout` 大于 0 时启用超时。成功时提交，失败时回滚。
+. 在独立事务中写入运行结果并更新作业统计，然后退出。
+
+== 相关文件与验证
+
+以下路径相对于 `contrib/ivorysql_ora/`。
+
+[cols="2,3", options="header"]
+|===
+|文件 |职责
+
+|`src/builtin_packages/dbms_scheduler/dbms_scheduler--1.0.sql`
+|包规范、包体、元数据表和数据字典视图。
+
+|`src/builtin_packages/dbms_scheduler/dbms_scheduler.c` 及同目录下的 `scheduler_calendar.c`
+|包过程的 C 实现，以及日历表达式的解析和下一次运行时间计算。
+
+|`src/builtin_packages/dbms_scheduler/scheduler_launcher.c` 及同目录下的 `scheduler_worker.c`
+|启动器、数据库调度进程和作业工作进程。
+
+|`src/guc/guc.c`
+|调度器参数定义、默认值和生效方式。
+
+|`sql/dbms_scheduler.sql`、`expected/dbms_scheduler.out`
+|SQL 回归用例及预期输出，覆盖接口、日历、同步运行、所有权和日志清理。
+
+|`t/001_dbms_scheduler.pl`
+|后台调度 TAP 测试，覆盖重复运行、防止重叠、超时、停止、重启恢复和自动清理。
+|===

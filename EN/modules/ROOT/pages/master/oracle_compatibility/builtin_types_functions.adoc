@@ -759,6 +759,9 @@ select * from t_regexp_like where regexp_like(value,'ABC','i');
 ```
 
 === `to_number` function
+
+Without a format model, scientific notation and surrounding ordinary spaces are supported. See xref:master/oracle_compatibility/to_number_scientific_notation.adoc[TO_NUMBER Support for Scientific Notation].
+
 function: is to change some processed strings arranged in a certain format back to a numeric format, support parameters: text/text, text test cases are as follows:
 Convert the string '-34,338,492' to numeric format:
 
@@ -1149,3 +1152,34 @@ ivorysql=# select sys_context('USERENV','DB_NAME');
 (1 row)
 
 ```
+=== `UTL_MATCH` package
+
+function: provides Oracle-compatible string matching and similarity computation. It contains four functions — `EDIT_DISTANCE`, `EDIT_DISTANCE_SIMILARITY`, `JARO_WINKLER`, and `JARO_WINKLER_SIMILARITY` — for spell checking, typo correction, and fuzzy matching or deduplication of short text such as names and addresses. Test cases are as follows:
+
+```
+SELECT UTL_MATCH.EDIT_DISTANCE('shackleford','shackelford');
+ edit_distance 
+---------------
+             2
+(1 row)
+
+SELECT UTL_MATCH.EDIT_DISTANCE_SIMILARITY('shackleford','shackelford');
+ edit_distance_similarity 
+--------------------------
+                       82
+(1 row)
+
+SELECT ROUND(UTL_MATCH.JARO_WINKLER('shackleford','shackelford'),4);
+  round  
+---------
+  0.9818
+(1 row)
+
+SELECT UTL_MATCH.JARO_WINKLER_SIMILARITY('shackleford','shackelford');
+ jaro_winkler_similarity 
+-------------------------
+                      98
+(1 row)
+```
+
+See xref:master/oracle_compatibility/compat_utl_match.adoc[UTL_MATCH package] for details.

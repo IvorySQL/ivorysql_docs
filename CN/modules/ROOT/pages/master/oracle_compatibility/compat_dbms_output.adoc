@@ -1,0 +1,105 @@
+:sectnums:
+:sectnumlevels: 5
+
+= DBMS_OUTPUT 包
+
+== 目的
+
+DBMS_OUTPUT 用于在匿名块、存储过程和函数中记录调试信息。信息先保存在当前会话的缓冲区中，再通过读取接口取出。
+
+== 功能说明
+
+DBMS_OUTPUT 由 `ivorysql_ora` 扩展提供。使用前应确认当前数据库已安装该扩展。以下示例使用 IvorySQL 的 psql 连接 Oracle 兼容端口（默认 1521，按实际配置修改）：
+
+[source,sh]
+----
+psql -h localhost -p 1521 -d postgres
+----
+
+通过 Oracle 兼容端口连接后，会话会自动进入 Oracle 兼容模式。
+
+=== 接口
+
+以下接口均以 `DBMS_OUTPUT.` 为前缀调用。
+
+[cols="2,3", options="header"]
+|===
+|接口
+|说明
+
+|`ENABLE(buffer_size INTEGER DEFAULT 20000)`
+|启用输出。默认容量为 20000 字节；小于 2000 的值按 2000 处理；传入 `NULL` 表示不设容量上限。
+
+|`DISABLE()`
+|禁用输出并清空缓冲区。禁用期间写入的信息会被忽略。
+
+|`PUT(a TEXT)`
+|追加文本，不结束当前行。
+
+|`PUT_LINE(a TEXT)`
+|追加文本并结束当前行。
+
+|`NEW_LINE()`
+|结束当前行；没有待写文本时生成空行。
+
+|`GET_LINE(line OUT TEXT, status OUT INTEGER)`
+|取出一行。`status` 为 0 表示成功，为 1 表示没有可读取的行。`line` 也支持 `VARCHAR2`。
+
+|`GET_LINES(lines OUT TEXT[], numlines IN OUT INTEGER)`
+|批量取出。`numlines` 输入期望行数，输出实际行数；`lines` 也支持 `VARCHAR2[]`。
+
+|===
+
+=== 使用要点
+
+- 先调用 `ENABLE`，再写入信息。`PUT` 写入的内容要经过 `NEW_LINE` 或 `PUT_LINE` 结束该行后才能读取。
+- `PUT_LINE` 将文本写入缓冲区。在 IvorySQL 的 `psql` 中，用顶层 `CALL` 调用 `GET_LINE` 或 `GET_LINES`，终端会将输出参数显示为结果列。`psql` 不支持 SQL*Plus 的 `SET SERVEROUTPUT ON`。
+- 在 PL/iSQL 块内读取时，将结果接收到局部变量中，再按需处理，例如用 `RAISE NOTICE` 打印。
+- 读写必须使用同一数据库连接。读取会移除已取出的行。缓冲区在提交和回滚后继续保留。
+- 重复调用 `ENABLE` 会保留未读行和 `PUT` 写入但尚未结束的文本，并更新容量限制。需要清空后重新开始时，先调用 `DISABLE`，再调用 `ENABLE`。`DISCARD ALL`、`DISCARD PACKAGE` 和断开连接也会清空缓冲区。`DISCARD PACKAGE` 仅在 Oracle 兼容模式可用。
+- 单行最多 32767 **字节**。超出行长时报 `ORU-10028`，超出缓冲区容量时报 `ORU-10027`；可通过缩短单行、及时读取或调整容量处理。
+
+== 使用示例
+
+以下示例可直接在 IvorySQL 的 `psql` 中执行。
+
+=== 写入并读取一行
+
+[source,sql]
+----
+CALL DBMS_OUTPUT.ENABLE();
+CALL DBMS_OUTPUT.PUT_LINE('Hello, IvorySQL!');
+CALL DBMS_OUTPUT.GET_LINE(NULL, NULL);
+----
+
+`GET_LINE` 的两个 `NULL` 是 `OUT` 参数的占位值。读取结果如下。
+
+[listing]
+----
+       line       | status
+------------------+--------
+ Hello, IvorySQL! |      0
+(1 row)
+----
+
+=== 拼接文本并批量读取
+
+[source,sql]
+----
+CALL DBMS_OUTPUT.ENABLE(NULL);
+CALL DBMS_OUTPUT.PUT('Task: ');
+CALL DBMS_OUTPUT.PUT('demo');
+CALL DBMS_OUTPUT.NEW_LINE();
+CALL DBMS_OUTPUT.PUT_LINE('Finished');
+CALL DBMS_OUTPUT.GET_LINES(NULL::text[], 10);
+----
+
+`NULL::text[]` 指定 `TEXT[]` 重载。本例请求最多 10 行，实际返回 2 行。若缓冲区还有未读行，可再次调用 `GET_LINES` 并指定每次最多读取的行数。
+
+[listing]
+----
+          lines          | numlines
+-------------------------+----------
+ {"Task: demo",Finished} |        2
+(1 row)
+----
