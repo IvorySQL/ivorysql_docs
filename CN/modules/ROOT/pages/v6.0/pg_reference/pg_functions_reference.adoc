@@ -1060,8 +1060,9 @@ h| 函数名称 h| has_table_privilege
 | 参数数据类型 | user, table, privilege或者table, privilege
 | 函数返回值数据类型 | boolean
 | 函数含义 | 特定user是否对特定table有特定权限当前user是否对特定table有特定权限此处的权限是指如下的组合： SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER，还可以带有WITH GRANT OPTION用来测试privilege是否带有grant option。当权限字符串有多个值(比如'insert, select')时,只要有任何一个权限是满足的，本函数会返回t有关对权限字符串的说明：权限字符串不区分大小写权限字符串的前后可以有一个或者多个空格（权限名字内部不能有空格）
-| 使用举例
-a| 
+|===
+
+.使用举例
 [source,sql]
 ----
 postgres=# select has_table_privilege('t1','  select,  insert ');
@@ -1116,7 +1117,6 @@ cwbase3=> insert into test1 values(6);
 ERROR:  permission denied for table test1
 cwbase3=>
 ----
-|===
 
 
 
@@ -1818,43 +1818,44 @@ h| 函数名称 h| format_type
 | 参数数据类型 | type_oid, typemod
 | 函数返回值数据类型 | Text
 | 函数含义 | 得到一个data type的SQL Name
-| 使用举例
-a| 
+|===
+
+.使用举例
 [source,sql]
 ----
 postgres=# select * from pg_type where typname='bool';
 -[ RECORD 1 ]--+---------
-oid            \| 16
-typname        \| bool
-typnamespace   \| 11
-typowner       \| 10
-typlen         \| 1
-typbyval       \| t
-typtype        \| b
-typcategory    \| B
-typispreferred \| t
-typisdefined   \| t
-typdelim       \| ,
-typrelid       \| 0
-typelem        \| 0
-typarray       \| 1000
-typinput       \| boolin
-typoutput      \| boolout
-typreceive     \| boolrecv
-typsend        \| boolsend
-typmodin       \| -
-typmodout      \| -
-typanalyze     \| -
-typalign       \| c
-typstorage     \| p
-typnotnull     \| f
-typbasetype    \| 0
-typtypmod      \| -1
-typndims       \| 0
-typcollation   \| 0
-typdefaultbin  \| 
-typdefault     \| 
-typacl         \| 
+oid            | 16
+typname        | bool
+typnamespace   | 11
+typowner       | 10
+typlen         | 1
+typbyval       | t
+typtype        | b
+typcategory    | B
+typispreferred | t
+typisdefined   | t
+typdelim       | ,
+typrelid       | 0
+typelem        | 0
+typarray       | 1000
+typinput       | boolin
+typoutput      | boolout
+typreceive     | boolrecv
+typsend        | boolsend
+typmodin       | -
+typmodout      | -
+typanalyze     | -
+typalign       | c
+typstorage     | p
+typnotnull     | f
+typbasetype    | 0
+typtypmod      | -1
+typndims       | 0
+typcollation   | 0
+typdefaultbin  |
+typdefault     |
+typacl         |
 
 postgres=#
 postgres=# select format_type(16,0);
@@ -1865,8 +1866,6 @@ postgres=# select format_type(16,0);
 
 postgres=#
 ----
-
-|===
 
 
 
