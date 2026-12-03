@@ -1,0 +1,30 @@
+= ivy_duckdb Use Cases and User Guide
+:sectnums:
+:sectnumlevels: 5
+
+Use `ivy_duckdb` for reporting, aggregations, and ad hoc analysis on existing IvorySQL row-store tables. Applications continue writing to those tables while analytics sessions can send supported queries to DuckDB. If you need a continuously synchronized Iceberg columnstore mirror, see the xref:htap/ivy_mooncake/user_guide.adoc[ivy_mooncake user guide].
+
+== Set up the extension
+
+Choose an https://github.com/IvorySQL/ivy_duckdb[ivy_duckdb build] that matches your IvorySQL version. After installing the extension files, add `pg_duckdb` to `shared_preload_libraries` in `postgresql.conf`, keep the existing entries, and restart the instance.
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_duckdb;
+----
+
+Create the extension in the database where you will run reports. To authorize an analytics role to use DuckDB, configure https://github.com/IvorySQL/ivy_duckdb/blob/main/docs/settings.md#duckdbpostgres_role[`duckdb.postgres_role`] as appropriate for your deployment and grant the role access to the required tables.
+
+== Verify DuckDB execution on a row-store query
+
+See the xref:realtime_query.adoc#oracle-mode[tested Oracle-mode example]. It runs `EXPLAIN (COSTS OFF)` for the same grouped query on `htap_ora_source` in one session. With `duckdb.force_execution` off, the plan shows `HashAggregate` and `Seq Scan`. With it on, the plan shows `Custom Scan (DuckDBScan)`.
+
+For timing, see the xref:realtime_query.adoc#oracle-query-timing[two-million-row comparison]. Before using the extension in production, compare results and performance on representative queries, especially those using Oracle-compatible types, implicit conversions, or specialized functions.
+
+== Manage analytics sessions
+
+* Start by enabling `duckdb.force_execution` in a dedicated analytics session, then reset the setting when finished.
+* For concurrent analytics sessions, review https://github.com/IvorySQL/ivy_duckdb/blob/main/docs/settings.md#resource-management[DuckDB memory and thread settings per connection].
+* If a query fails, record the SQL, data types, and plan. For a standard row-store query, turn off `duckdb.force_execution` and run the same SQL through IvorySQL for comparison.
+
+See the xref:htap/ivy_duckdb/design.adoc[ivy_duckdb technical design] for the execution path and compatibility boundaries.

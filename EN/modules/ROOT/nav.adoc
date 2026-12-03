@@ -65,6 +65,14 @@
 ** xref:oracle_compatibility/compat_to_binary_float_function.adoc[TO_BINARY_FLOAT Function]
 ** xref:oracle_compatibility/compat_to_binary_double_function.adoc[TO_BINARY_DOUBLE Function]
 ** xref:oracle_compatibility/compat_create_type_as_object.adoc[TYPE AS OBJECT]
+* Real-time Query Analytics
+** xref:realtime_query.adoc[Quick Start]
+** ivy_duckdb
+*** xref:htap/ivy_duckdb/user_guide.adoc[Use Cases and User Guide]
+*** xref:htap/ivy_duckdb/design.adoc[Technical Design]
+** ivy_mooncake
+*** xref:htap/ivy_mooncake/user_guide.adoc[Use Cases and User Guide]
+*** xref:htap/ivy_mooncake/design.adoc[Technical Design]
 * Containerization and Cloud Service
 ** Containerization
 *** xref:containerization/k8s_deployment.adoc[K8S deployment]

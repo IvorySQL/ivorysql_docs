@@ -1,0 +1,35 @@
+= ivy_mooncake 使用场景与指南
+:sectnums:
+:sectnumlevels: 5
+
+`ivy_mooncake` 适合需要持续查询最新业务数据的场景，例如交易看板和实时运营报表。应用写入 IvorySQL 行存表，报表查询对应的 Iceberg 列存镜像。选用这条路径时，需要为镜像分配存储并监控同步进度。
+
+== 准备扩展和逻辑复制
+
+选择与当前 IvorySQL 版本匹配的 https://github.com/IvorySQL/ivy_mooncake[ivy_mooncake 构建]，并安装它依赖的 `ivy_duckdb`。使用源码构建或部署镜像时，按同一发行版本的说明配置 `ivy_moonlink` 和镜像存储。
+
+在 `postgresql.conf` 中将 `pg_duckdb` 和 `pg_mooncake` 加入 `shared_preload_libraries`，保留已有的库，并将 `wal_level` 设为 `logical`。如果所选版本按项目源码安装指南加载 DuckDB 社区版 Mooncake 扩展，还需将 `duckdb.allow_community_extensions` 设为 `true`。重启后，在目标数据库创建扩展。
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+----
+
+== 创建镜像并验证增量同步
+
+参见快速上手中的 xref:realtime_query.adoc#pg-mode[PG 模式]和 xref:realtime_query.adoc#oracle-mode[Oracle 模式]实测示例。两组示例都先向带主键的源表写入数据，再调用 `mooncake.create_table` 创建 Iceberg 列存镜像。查询镜像确认初始记录，然后更新源表的一条记录并再次查询。
+
+PG 模式下的 `rows` 都为 2，金额合计从 `30` 变为 `35`。Oracle 模式下的 `rows` 都为 2，金额合计从 `30.50` 变为 `35.50`。如果客户端关闭了自动提交，请先提交源表更新，再等待镜像应用变更。
+
+== 检查同步
+
+镜像读取有时会晚于源表提交。如果结果迟迟未更新，先在源表确认该笔交易已提交，再检查 `ivy_moonlink` 工作进程、负责同步的逻辑复制槽和镜像存储。
+
+[source,sql]
+----
+SELECT slot_name, active, restart_lsn, confirmed_flush_lsn
+FROM pg_replication_slots
+WHERE slot_type = 'logical';
+----
+
+从结果中找到对应的复制槽。槽是否活跃和复制位置是否前进可帮助诊断摄取状态。镜像的实际新鲜度仍应通过查询已知变更来验证。数据链路和恢复边界参见 xref:htap/ivy_mooncake/design.adoc[ivy_mooncake 技术设计]。
