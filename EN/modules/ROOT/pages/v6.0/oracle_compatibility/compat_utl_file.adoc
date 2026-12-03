@@ -1,409 +1,582 @@
 :sectnums:
 :sectnumlevels: 5
 
-= UTL_FILE package
+= UTL_FILE Package
 
-== Purpose
+== Overview and Scope
 
-The `UTL_FILE` package reads and writes text files on the server from PL/iSQL. It also provides procedures to inspect, copy, remove, and rename files. `FOPEN` returns a `sys.ORA_UTL_FILE_FILE_TYPE` handle for subsequent read, write, and close operations.
+`UTL_FILE` provides PL/iSQL operations on files on the database server, including text input and output, file positioning, attribute queries, copying, deletion, and renaming. Files are accessed by the database server process, and paths refer to the server's file system rather than the client's file system.
 
-== Feature Description
+The examples use Linux, a UTF8 database, and the `psql` client supplied with IvorySQL, connected through the Oracle compatibility port. Oracle's full set of interfaces, exceptions, and boundary behaviors must not be assumed to apply to this implementation.
 
-=== Security prerequisites
+== Prerequisites
 
-`UTL_FILE` uses the `sys.utl_file_directory` table to restrict access to directories. Register a directory in this table before using file operations.
+=== Directory Registration and Permissions
+
+The `sys.utl_file_directory` table is created when `ivorysql_ora` is installed; applications do not need to create it again. Its two columns, `dirname name PRIMARY KEY` and `dir text`, store a directory alias and the corresponding directory path on the server.
+
+By default, `PUBLIC` has `SELECT` permission on this table but no write permissions. Directories can be registered by the table owner, a superuser, or a role explicitly granted the necessary table permissions; modifying directory registrations is not restricted to superusers. Registering a directory neither creates the operating system directory nor changes its permissions.
+
+Paths are resolved as follows:
+
+* `location` is first looked up as a directory alias in `dirname`. If no alias matches, it is treated as a path. Aliases are matched against their stored strings; all examples use lowercase aliases.
+* After the directory and `filename` are joined and the resulting path is normalized, the full file path is checked for a prefix consisting of a registered `dir` followed by a directory separator. Registering `dir` as a normalized absolute path is recommended.
+* This check permits access to subdirectories of a registered directory. Subdirectories must already exist but do not need separate registration; `filename` can also include subdirectory components. A sibling directory with a similar name does not gain access merely because its name shares a prefix.
+* After `..` components are normalized, the final path must still fall within a registered directory. The implementation checks path strings without resolving symbolic links through `realpath()`, so the registration table must not be regarded as a file system sandbox that isolates symbolic link targets.
+* Environment variables and `~` are not expanded. Actual read and write access also depends on the file system permissions of the operating system user running the database.
+
+The registration table does not provide a model for granting directory `READ` and `WRITE` permissions separately to each database user. Do not register the database data directory as a general application working directory; this document uses a separate example directory.
+
+=== File Handles
+
+In PL/iSQL, declare variables using the package type `UTL_FILE.FILE_TYPE`. Both `FOPEN` and `FOPEN_NCHAR` return this type. Do not create or reference `sys.ORA_UTL_FILE_FILE_TYPE`; that SQL type does not exist in the current installation.
+
+The package record contains `id INTEGER`, `datatype INTEGER`, and `byte_mode BOOLEAN`. These fields are for internal use. Applications should pass the entire record as a handle and should not modify or persist its fields to reconstruct a handle. A handle is valid only in the database session that created it. Each session can hold at most 50 open file handles at a time.
+
+`IS_OPEN` checks whether a handle is still present in the current session's open file table. `FCLOSE` closes a single handle; `FCLOSE_ALL()` closes all file handles in the current session. After either operation, `IS_OPEN` returns `FALSE`. Reading, writing, or closing an already closed handle raises `INVALID_FILEHANDLE`.
+
+=== Permissions for Newly Created Files
+
+When creating a new file, `FOPEN` and `FOPEN_NCHAR` temporarily apply `utl_file.umask`, whose default value is `'0077'`. Under the ordinary Linux permission model, new files typically have mode `0600` and are owned by the operating system user running the database. File system ACLs and other factors can also affect the final permissions. Opening an existing file does not change its permissions.
+
+The current setting validation requires superuser privileges and accepts one to four octal digits, such as `'77'`, `'077'`, and `'0077'`; values are not restricted to three or four digits. An explicit four-digit form is recommended. `FCOPY` creates its destination through a separate `fopen()` code path that does not temporarily apply `utl_file.umask`, so its file permissions must not be assumed to match those of a file created by `FOPEN`.
+
+== Interface Reference
+
+The following are the package's public interfaces. Entries with an explicit return type are functions; all other entries are procedures. String parameters use `VARCHAR2`, except that the output buffers of `GET_LINE` and `GET_LINE_NCHAR` and the input buffer of `PUT_LINE_NCHAR` use `TEXT`. All file handle parameters use `UTL_FILE.FILE_TYPE`.
+
+=== Opening, Closing, Flushing, and Positioning
+
+[cols="5,7",options="header"]
+|===
+|Interface |Description
+|`FOPEN(location, filename, open_mode, max_linesize DEFAULT 1024) RETURN UTL_FILE.FILE_TYPE`
+|Reads and writes text in the database character set. `max_linesize` is an `INTEGER` in the range 1–32767. Omitting it uses 1024; explicitly passing `NULL` raises an error.
+|`FOPEN_NCHAR(location, filename, open_mode, max_linesize DEFAULT 1024) RETURN UTL_FILE.FILE_TYPE`
+|Uses UTF8 as the file encoding, converting to and from the database character set during input and output. All other parameter rules are the same as for `FOPEN`.
+|`IS_OPEN(file) RETURN BOOLEAN`
+|Checks whether the handle is still open.
+|`FCLOSE(file IN OUT)`
+|Closes the file and releases the handle slot. The package body does not clear the fields in the caller's record, but the handle is no longer valid.
+|`FCLOSE_ALL()`
+|Closes all open files in the current session and releases all slots.
+|`FFLUSH(file)`
+|Calls the C standard library function `fflush()` to submit buffered writes from user space to the operating system. It does not call `fsync()` and does not guarantee that data has been persisted to physical storage.
+|`FGETPOS(file) RETURN INTEGER`
+|Returns the current byte offset from the beginning of the file, where the initial position is 0. The return type is a 32-bit `INTEGER`, so this interface is unsuitable for file offsets beyond its representable range.
+|`FSEEK(file IN OUT, absolute_offset DEFAULT NULL, relative_offset DEFAULT NULL)`
+|Both offset parameters are `INTEGER`. Absolute offsets are measured from the beginning of the file; relative offsets are measured from the current position. If both are non-null, the absolute offset takes precedence. If both are null, `INVALID_OFFSET` is raised.
+|===
+
+Open modes accept a single character and are case-insensitive:
+
+[cols="1,5",options="header"]
+|===
+|Mode |Behavior
+|`R` / `r` |Read only; the file must already exist.
+|`W` / `w` |Write only; an existing file is immediately truncated, and a missing file is created.
+|`A` / `a` |Append; a missing file is created. Even after a seek, subsequent writes remain subject to the operating system's append mode.
+|===
+
+Modes such as `rb`, `wb`, `ab`, and `r+` are not supported.
+
+The valid target range for `FSEEK` is `[0, file length]`, including the exact EOF position. A negative absolute offset, a relative move before the beginning of the file, or a move beyond EOF raises `INVALID_OFFSET`; the position is not automatically clamped to a file boundary. These out-of-range parameter errors leave the current position unchanged.
+
+Before seeking, the implementation flushes the stream and measures the file length. A seek can therefore target content already written through the current handle even if it has not been explicitly flushed. To return to the beginning of the file, call `FSEEK(f, 0)`; do not omit both offsets.
+
+=== Text Input and Output and Raw Byte Output
+
+[cols="5,7",options="header"]
+|===
+|Interface |Description
+|`GET_LINE(file, buffer OUT TEXT, len DEFAULT NULL)`
+|Reads a text fragment and removes any line terminator encountered. `len` is an `INTEGER` and, when non-null, must be in the range 1–32767. If omitted or `NULL`, it uses the `max_linesize` specified when the file was opened. Raises `NO_DATA_FOUND` when EOF is reached without reading any characters.
+|`GET_LINE_NCHAR(file, buffer OUT TEXT, len DEFAULT NULL)`
+|Uses the same reading implementation as `GET_LINE`; the actual file encoding is taken from the encoding saved when the handle was opened.
+|`PUT(file, buffer)`
+|Writes text without appending a newline. The input length for this call is checked in bytes after conversion to the file encoding.
+|`PUT_LINE(file, buffer, autoflush DEFAULT FALSE)`
+|Writes text and appends one line terminator. `autoflush` is a `BOOLEAN`; `TRUE` triggers a flush, and an explicit `NULL` is treated as `FALSE`.
+|`PUT_LINE_NCHAR(file, buffer TEXT)`
+|Writes text, appends a line terminator, and flushes the stream. The package body always passes `TRUE` for `autoflush`; this interface has no third parameter.
+|`NEW_LINE(file, lines DEFAULT 1)`
+|Writes `lines` line terminators. `lines` is an `INTEGER`; omitting it or passing `NULL` writes one terminator, while zero or a negative value writes nothing.
+|`PUTF(file, format, arg1 DEFAULT NULL, arg2 DEFAULT NULL, arg3 DEFAULT NULL, arg4 DEFAULT NULL, arg5 DEFAULT NULL)`
+|Writes formatted text without automatically appending a newline. Supports `%s`, `%%`, and the two-character sequence consisting of a backslash followed by `n` in the format string, as described below.
+|`PUT_RAW(file, buffer BYTEA, autoflush DEFAULT FALSE)`
+|Writes `BYTEA` data directly, without character set conversion or an appended newline. Flushes when `autoflush` is `TRUE`. The current implementation does not check the length of this write against `max_linesize`.
+|===
+
+==== Read Boundaries
+
+Each `GET_LINE` call reads at most `min(len, max_linesize)` bytes in the file encoding. If `len` is null, the limit is `max_linesize`. Encountering LF, CRLF, or a standalone CR ends the read, and the terminator is excluded from the returned value.
+
+* Reading an empty line returns a zero-length `TEXT` value. In the environment verified for this document, that value is not `NULL`. End a reading loop by catching `NO_DATA_FOUND`, rather than relying on `line IS NULL`.
+* If the final text fragment has no terminating newline, that fragment is returned first; the next read raises `NO_DATA_FOUND`. An empty file raises this exception on the first read.
+* A long line does not raise `READ_ERROR` merely because it exceeds the current read limit; it is returned across multiple calls. If the byte limit is reached just before the newline is consumed, the next call consumes that newline and returns an empty string. A verified example of this boundary appears below.
+* Lengths are measured in bytes, not characters. If the limit splits a multibyte character, such as a UTF8 character, character set validation can raise an encoding error. Avoid choosing a `len` so small that it splits multibyte characters.
+
+==== Write Lengths and Formatting
+
+In the current implementation, `max_linesize` is not a limit on the cumulative length of a logical line across calls:
+
+* `PUT`, `PUT_LINE`, and `PUT_LINE_NCHAR` each check the encoded byte length of the text argument for that call. The newline automatically appended by `PUT_LINE` or `PUT_LINE_NCHAR` is excluded from this check.
+* Lengths are not accumulated across consecutive `PUT` calls, and flushing does not reset any accumulated length. Multiple valid calls can therefore produce a line longer than `max_linesize`.
+* `PUTF` checks the total number of bytes produced by one call, including substituted arguments and generated newlines. A newline does not reset the count. Exceeding the limit raises `VALUE_ERROR`, and any portion already written may remain in the file.
+* `NEW_LINE` does not perform this length check, and `PUT_RAW` is also exempt from it.
+* The buffer arguments of `PUT`, `PUT_LINE`, `PUT_LINE_NCHAR`, and `PUT_RAW`, and the format string of `PUTF`, must not be explicitly `NULL`.
+
+Each `%s` in `PUTF` consumes the next of up to five arguments. An omitted or `NULL` argument produces no content; the sixth and subsequent `%s` directives also produce no content. `%%` writes one `%`. A backslash followed by `n` in the format string writes a newline; the same two characters inside a substituted argument are not interpreted again as a format directive. This is not a complete `printf()` implementation: `%d`, width, precision, and similar formats are not supported. The current implementation discards unknown two-character ASCII percent sequences such as `%d`, so applications should use only the explicitly supported directives.
+
+Text output writes `\n` through a C text stream. Files in the Linux examples in this document use LF line endings. Although `PUT_RAW` writes bytes directly, it still uses the text stream opened by `FOPEN`; this does not imply support for portable binary open modes.
+
+`FOPEN_NCHAR` selects UTF8 as the file encoding, but `GET_LINE_NCHAR` and `PUT_LINE_NCHAR` do not independently select an encoding. The package body does not check whether the handle's `datatype` matches the NCHAR or ordinary interface, so mixing them does not specifically raise `CHARSETMISMATCH`. Applications should nevertheless use the corresponding interfaces consistently.
+
+=== File Management
+
+[cols="5,7",options="header"]
+|===
+|Interface |Description
+|`FCOPY(location, filename, dest_dir, dest_file, start_line DEFAULT 1, end_line DEFAULT 2147483647)`
+|Copies text lines. Line numbers are `INTEGER`, start at 1, and include both endpoints. Omitted or explicitly `NULL` arguments use their respective defaults; nonpositive values raise an error. The destination is opened for writing, truncating any existing contents.
+|`FREMOVE(location, filename)`
+|Deletes the specified file using `unlink()`. Deleting a nonexistent file raises an error.
+|`FRENAME(src_location, src_filename, dest_location, dest_filename, overwrite DEFAULT FALSE)`
+|Renames or moves a file using `rename()`. `overwrite` is a `BOOLEAN`; an omitted or `NULL` value is treated as `FALSE`, in which case an existing destination raises `WRITE_ERROR`. `TRUE` permits replacing an existing destination, subject to operating system rules.
+|`FGETATTR(location, filename, fexists OUT BOOLEAN, file_length OUT NUMBER, block_size OUT INTEGER)`
+|Retrieves attributes using `stat()`. `file_length` is measured in bytes, and `block_size` is the `st_blksize` value returned by the system. Do not assume a fixed block size of 4096.
+|===
+
+`FCOPY` recognizes LF as the line separator, preserves the copied text, and performs no character set conversion. It is not suitable for copying binary data containing NUL bytes. If `start_line` exceeds the number of lines in the file or is greater than `end_line`, the destination is still created or truncated, and the result is empty. Do not use the same file as both source and destination. Before copying a source that is still being written, flush or close its write handle.
+
+Once the directory registration check passes, `FGETATTR` returns `FALSE, NULL, NULL` if `stat()` fails. This can mean either that the file does not exist or that its attributes cannot be retrieved because of permissions or another cause. Therefore, `fexists = FALSE` alone does not prove that the file is absent. Failure of the directory check still raises `INVALID_PATH`.
+
+== Runnable Examples
+
+=== Preparing the Example Directory and Connection
+
+Run the following examples in the order shown. On the server, create a separate directory as the operating system user running the database, then connect as a database user with write permission on the directory registration table. Port `1521` below is the Oracle compatibility port of the instance used for verification; adjust the port, database name, and user for other environments.
+
+[source,bash]
+----
+mkdir -p /tmp/ivorysql_utl_file_demo
+/home/highgo/6.0/inst/bin/psql -X -h 127.0.0.1 -p 1521 -U highgo -d postgres
+----
+
+Run the subsequent code in this `psql` session. Use `/` on a line by itself to terminate a PL/iSQL anonymous block. When connecting through the PostgreSQL compatibility port, setting only the server's `ivorysql.compatible_mode` does not ensure that the client correctly splits anonymous blocks; the `psql` parser must also be synchronized. These examples connect directly through the Oracle compatibility port.
 
 [source,sql]
 ----
-CREATE TABLE sys.utl_file_directory(
-    dirname name PRIMARY KEY,
-    dir TEXT
-);
-----
-
-* Unprivileged users have `SELECT` on `sys.utl_file_directory` only; adding or deleting registered directories requires superuser privileges. This corresponds to Oracle's `CREATE DIRECTORY` privilege, which is granted only to `SYS` and `SYSTEM` by default.
-* Register a directory before use, then reference it by its `dirname`:
-
-[source,sql]
-----
--- register the data directory as a directory object named 'data_directory'
-INSERT INTO sys.utl_file_directory(dirname, dir)
-VALUES ('data_directory', current_setting('data_directory'));
-----
-
-* The `location` parameter may be either a registered `dirname` or a raw path. Raw paths are canonicalized and must fall under one of the registered directories (prefix match); otherwise the operation fails with `INVALID_PATH`.
-* As in Oracle, **a subdirectory of an accessible directory is not automatically accessible**; it must be registered with a complete path of its own.
-* File permission mask: files created by `FOPEN` are subject to the `utl_file.umask` parameter (default `0077`). Only superusers can change it, and the value must be 3–4 octal digits:
-
-[source,sql]
-----
-SET utl_file.umask = '0022';
+\set ON_ERROR_STOP on
+SET client_min_messages = notice;
+SET standard_conforming_strings = on;
+SHOW ivorysql.compatible_mode;
+SHOW server_encoding;
 SHOW utl_file.umask;
+
+INSERT INTO sys.utl_file_directory(dirname, dir)
+VALUES ('utl_file_demo', '/tmp/ivorysql_utl_file_demo');
 ----
 
-=== Functions and procedures
+The queried values in the verification environment were `oracle`, `UTF8`, and `0077`, respectively. If a registration with the same name already exists, check its purpose first to avoid changing a directory used by another application.
 
-[cols="4,2,4",options="header"]
-|===
-|Call |Return type |Description
-|`FOPEN(location, filename, open_mode [, max_linesize])` |`ORA_UTL_FILE_FILE_TYPE` |Open a file for input or output. `open_mode` is one character: `R` (read), `W` (write, truncate), `A` (append). `max_linesize` defaults to 1024, range 1–32767
-|`FOPEN_NCHAR(location, filename, open_mode [, max_linesize])` |`ORA_UTL_FILE_FILE_TYPE` |Open a file in Unicode mode for input or output; the file is read and written in UTF-8 instead of the database character set. Same parameters as `FOPEN`
-|`IS_OPEN(file)` |`BOOLEAN` |Determine whether the file handle refers to a file that has been opened but not yet closed
-|`FCLOSE(file)` |— |Close an open file identified by a file handle
-|`FCLOSE_ALL` |— |Close all open file handles for the session; an emergency cleanup procedure, e.g. when a PL/iSQL program exits on an exception
-|`FFLUSH(file)` |— |Physically write all pending output to the file; useful when the file must be read while it is still open (e.g. debug messages)
-|`FGETPOS(file)` |`INTEGER` |Return the current relative offset position within the file, in bytes; `0` means the beginning of the file
-|`FSEEK(file [, absolute_offset [, relative_offset]])` |— |Adjust the file pointer forward or backward within the file by the number of bytes specified. `absolute_offset` is a byte position counted from the beginning of the file; `relative_offset` seeks forward (positive) or backward (negative) from the current position; with both omitted IvorySQL resets the position to 0
-|`GET_LINE(file, buffer OUT, [len])` |— |Read text up to, but not including, the line terminator, the end of file, or `len` bytes — whichever comes first — into `buffer`. `len` defaults to `max_linesize`; if both are given the lesser value takes precedence. Returns `NULL` at end of file
-|`GET_LINE_NCHAR(file, buffer OUT, [len])` |— |Read text in Unicode from a file opened by `FOPEN_NCHAR`
-|`NEW_LINE(file [, lines])` |— |Write one or more operating system-specific line terminators (default 1). Separate from `PUT` because the line terminator is a platform-specific character sequence
-|`PUT(file, buffer)` |— |Write the string in `buffer` to the file without appending a line terminator; use `NEW_LINE` or `PUT_LINE` to terminate the line
-|`PUTF(file, format [, arg1..arg5])` |— |A `PUT` with formatting, like a limited `printf()`. `%s` in `format` is replaced by `arg1`–`arg5` in order, `\n` by the platform line terminator, `%%` by a literal `%` (IvorySQL extension). If there are more `%s` formatters than arguments, an empty string is substituted
-|`PUT_LINE(file, buffer [, autoflush])` |— |Write the line to the file and append the platform-specific line terminator; `autoflush = TRUE` flushes the buffer to disk after the write
-|`PUT_LINE_NCHAR(file, buffer)` |— |Write a Unicode line to a file opened by `FOPEN_NCHAR`; appends the line terminator
-|`PUT_RAW(file, buffer [, autoflush])` |— |Write a `BYTEA` value (the counterpart of Oracle `RAW`) to the file without appending a line terminator; `autoflush = TRUE` flushes after writing
-|`FCOPY(src_location, src_filename, dest_location, dest_file [, start_line [, end_line]])` |— |Copy a contiguous portion of a file to a newly created file. By default the whole file is copied; `start_line` (default 1) and `end_line` (default: end of file) select a portion from the source file. The source is opened in read mode, the destination in write mode
-|`FREMOVE(location, filename)` |— |Delete a disk file, assuming sufficient privileges; the operating system verifies file and directory permissions
-|`FRENAME(src_location, src_filename, dest_location, dest_filename [, overwrite])` |— |Rename a file to a new name, similar to the UNIX `mv` function. `overwrite` defaults to `FALSE`; if the destination exists and `overwrite` is `FALSE`, `WRITE_ERROR` is raised
-|`FGETATTR(location, filename, fexists OUT, file_length OUT, block_size OUT)` |— |Read and return the attributes of a disk file: existence, length in bytes (`NULL` if the file does not exist), and file system block size (`NULL` if the file does not exist)
-|===
+Each functional example below creates and deletes its own files; the only shared prerequisite is the directory registration above. Expected output lists only `NOTICE` messages, omitting the `psql` line-number prefixes and command completion tags.
 
-Not yet implemented compared with Oracle: `GET_RAW`, `PUT_NCHAR`, `PUTF_NCHAR`, and the byte (`rb`/`wb`/`ab`) open modes.
-
-The file handle type corresponds field-by-field to Oracle's private `FILE_TYPE` record; its contents should not be referenced or changed by the user:
-
-[source,sql]
-----
-CREATE TYPE sys.ORA_UTL_FILE_FILE_TYPE AS(id INTEGER, datatype INTEGER, byte_mode BOOLEAN);
-----
-
-=== Syntax
-
-`UTL_FILE` subprograms are typically called from PL/iSQL anonymous blocks:
+=== Writing, Appending, Formatting, and Reading Text Line by Line
 
 [source,sql]
 ----
 DECLARE
-    f     sys.ora_utl_file_file_type;
-    line  TEXT;
-BEGIN
-    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'W');
-
-    UTL_FILE.PUT_LINE(f, 'abc');
-    UTL_FILE.PUT_LINE(f, '-----');
-    UTL_FILE.FCLOSE(f);
-
-    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'R');
-    UTL_FILE.GET_LINE(f, line);
-    WHILE line IS NOT NULL LOOP
-        RAISE NOTICE '>>%<<', line;
-        UTL_FILE.GET_LINE(f, line);
-    END LOOP;
-    UTL_FILE.FCLOSE(f);
-END;
-/
-----
-
-In Oracle compatibility mode (`ivorysql.compatible_mode = oracle`) the package can be used directly. As in Oracle, the file location and file name are supplied as separate strings so the location can be checked against the registry; together they must represent a legal filename on the system.
-
-=== Open modes
-
-Following Oracle's `FOPEN` definition:
-
-[cols="2,4,4",options="header"]
-|===
-|Mode |Description |Notes
-|`R` |Read text |The file must exist
-|`W` |Write text, truncating |Creates the file if it does not exist, otherwise empties it
-|`A` |Append text |Writes are added at the end of the file; a missing file is created, which matches Oracle's note that append mode creates the file in write mode
-|===
-
-The mode is case-insensitive (`'r'`, `'w'`, `'a'` are accepted); any other value raises `INVALID_MODE`. Oracle additionally supports the byte modes `rb`, `wb`, and `ab`; these are not yet supported by IvorySQL.
-
-=== Operational notes
-
-The following rules are inherited from Oracle's *Operational Notes* and *Rules and Limits* for `UTL_FILE`:
-
-* **Bytes returned by GET_LINE** are the lesser of: the `GET_LINE` `len` parameter, the number of bytes until the next line terminator, and the `max_linesize` specified by `FOPEN`. The line terminator itself is not read into the buffer, so reading blank lines returns empty strings.
-* **max_linesize** must be in the range 1–32767; if unspecified, a default value of 1024 is supplied. The `GET_LINE` `len` parameter follows the same range; when `max_linesize` and `len` differ, the lesser value takes precedence.
-* **Character sets**: files opened by `FOPEN` are expected to be encoded in the database character set, files opened by `FOPEN_NCHAR` in UTF-8. Reading a file in an unexpected character set gives indeterminate results.
-* **Sequential `PUT` output** should not exceed the line limit between flushes; exceeding `max_linesize` raises `VALUE_ERROR` ("buffer is too short").
-* **Open-file limit**: a session can have at most 50 files open simultaneously (same as Oracle). Beyond that, `FOPEN` fails with a "program limit exceeded" error.
-* Operating system-specific parameters (e.g. environment variables) cannot be used in the file location or file name parameters.
-
-== Syntax Examples
-
-Writing and reading a file line by line:
-
-[source,sql]
-----
-DECLARE
-    f    sys.ora_utl_file_file_type;
+    f UTL_FILE.FILE_TYPE;
     line TEXT;
-    i    INTEGER;
+    n INTEGER := 0;
 BEGIN
-    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'W');
-
+    f := UTL_FILE.FOPEN('utl_file_demo', 'text.txt', 'W');
     UTL_FILE.PUT_LINE(f, 'abc');
-    UTL_FILE.PUT_LINE(f, '123'::numeric);
     UTL_FILE.NEW_LINE(f, 2);
     UTL_FILE.PUT(f, 'a');
     UTL_FILE.PUT(f, 'b');
     UTL_FILE.NEW_LINE(f);
-    UTL_FILE.PUTF(f, '[1=%s, 2=%s]', 'one', 'two');
-    UTL_FILE.NEW_LINE(f);
+    UTL_FILE.PUTF(f, 'name=%s; ratio=100%%\n', 'IvorySQL');
     UTL_FILE.FCLOSE(f);
 
-    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'R');
-    i := 1;
-    UTL_FILE.GET_LINE(f, line);
-    WHILE line IS NOT NULL LOOP
-        RAISE NOTICE '[%] >>%<<', i, line;
-        UTL_FILE.GET_LINE(f, line);
-        i := i + 1;
+    f := UTL_FILE.FOPEN('utl_file_demo', 'text.txt', 'A');
+    UTL_FILE.PUT_LINE(f, 'tail');
+    UTL_FILE.FCLOSE(f);
+
+    f := UTL_FILE.FOPEN('utl_file_demo', 'text.txt', 'R');
+    LOOP
+        BEGIN
+            UTL_FILE.GET_LINE(f, line);
+        EXCEPTION WHEN NO_DATA_FOUND THEN
+            EXIT;
+        END;
+        n := n + 1;
+        RAISE NOTICE '[%] >>%<<', n, line;
     END LOOP;
     UTL_FILE.FCLOSE(f);
-
-    EXCEPTION
-        WHEN OTHERS THEN
-            RAISE NOTICE 'exception: %', sqlerrm;
-            UTL_FILE.FCLOSE_ALL();
+    RAISE NOTICE 'is_open = %', UTL_FILE.IS_OPEN(f);
+    UTL_FILE.FREMOVE('utl_file_demo', 'text.txt');
+EXCEPTION WHEN OTHERS THEN
+    UTL_FILE.FCLOSE_ALL();
+    RAISE;
 END;
 /
 ----
 
-Output:
+The output includes two empty-line records:
 
 [source,text]
 ----
 NOTICE:  [1] >>abc<<
-NOTICE:  [2] >>123<<
+NOTICE:  [2] >><<
 NOTICE:  [3] >><<
 NOTICE:  [4] >>ab<<
-NOTICE:  [5] >>[1=one, 2=two]<<
+NOTICE:  [5] >>name=IvorySQL; ratio=100%<<
+NOTICE:  [6] >>tail<<
+NOTICE:  is_open = f
 ----
 
-The classic `PUTF` example from the Oracle documentation writes `Hello, world!\nI come from Zork with greetings for all earthlings.`:
+=== Length Limits and the Newline Boundary
+
+This example writes two consecutive three-byte strings, demonstrating that write lengths are not accumulated across `PUT` calls. Although the read specifies `len = 32767`, the handle's `max_linesize = 3` still limits each read to three bytes.
 
 [source,sql]
 ----
 DECLARE
-    my_world VARCHAR2 := 'Zork';
-    f        sys.ora_utl_file_file_type;
-BEGIN
-    f := UTL_FILE.FOPEN('data_directory', 'zork.txt', 'W');
-    UTL_FILE.PUTF(f, 'Hello, world!\nI come from %s with %s.\n',
-                  my_world,
-                  'greetings for all earthlings');
-    UTL_FILE.FCLOSE(f);
-END;
-/
-----
-
-File attributes, copy, remove, and rename:
-
-[source,sql]
-----
-DECLARE
-    fexists     BOOLEAN;
-    file_length NUMBER;
-    block_size  INTEGER;
-BEGIN
-    UTL_FILE.FCOPY('data_directory', 'regress.txt', 'data_directory', 'regress2.txt');
-    UTL_FILE.FGETATTR('data_directory', 'regress2.txt', fexists, file_length, block_size);
-    RAISE NOTICE 'fexists = %, file_length = %, block_size = %', fexists, file_length, block_size;
-
-    UTL_FILE.FREMOVE('data_directory', 'regress2.txt');
-    UTL_FILE.FGETATTR('data_directory', 'regress2.txt', fexists, file_length, block_size);
-    RAISE NOTICE 'fexists = %', fexists;
-
-    UTL_FILE.FRENAME('data_directory', 'regress.txt', 'data_directory', 'regress2.txt', TRUE);
-END;
-/
-----
-
-Output:
-
-[source,text]
-----
-NOTICE:  fexists = t, file_length = 24, block_size = 4096
-NOTICE:  fexists = f
-----
-
-The max_linesize/len precedence example from the Oracle documentation — `GET_LINE`'s `len` request exceeds `FOPEN`'s `max_linesize`, so the number of bytes returned is bounded by the smaller value:
-
-[source,sql]
-----
-DECLARE
-    v1 TEXT;
-    f1 sys.ora_utl_file_file_type;
-BEGIN
-    -- MAX_LINESIZE (256) is less than GET_LINE's length request (32767),
-    -- so the number of bytes returned will be 256 or less if a line terminator is seen.
-    f1 := UTL_FILE.FOPEN('data_directory', 'u12345.tmp', 'R', 256);
-    UTL_FILE.GET_LINE(f1, v1, 32767);
-    UTL_FILE.FCLOSE(f1);
-
-    -- FOPEN's MAX_LINESIZE defaults to 1024,
-    -- so the number of bytes returned will be 1024 or less if a line terminator is seen.
-    f1 := UTL_FILE.FOPEN('data_directory', 'u12345.tmp', 'R');
-    UTL_FILE.GET_LINE(f1, v1, 32767);
-    UTL_FILE.FCLOSE(f1);
-
-    -- GET_LINE doesn't specify a number of bytes, so it defaults to
-    -- FOPEN's MAX_LINESIZE, which in turn defaults to 1024.
-    f1 := UTL_FILE.FOPEN('data_directory', 'u12345.tmp', 'R');
-    UTL_FILE.GET_LINE(f1, v1);
-    UTL_FILE.FCLOSE(f1);
-END;
-/
-----
-
-`FFLUSH`, `FSEEK`, and `FGETPOS` work together for write-then-reread scenarios: writes become visible to other handles only after `FFLUSH`, and `FSEEK` can jump to a saved offset:
-
-[source,sql]
-----
-DECLARE
-    f       sys.ora_utl_file_file_type;
-    f1      sys.ora_utl_file_file_type;
-    line    TEXT;
-    line2_pos INTEGER;
-BEGIN
-    f  := UTL_FILE.FOPEN('data_directory', 'regressflush.txt', 'W');
-    f1 := UTL_FILE.FOPEN('data_directory', 'regressflush.txt', 'R');
-
-    FOR i IN 1..5 LOOP
-        UTL_FILE.PUT_LINE(f, 'line ' || i::text);
-    END LOOP;
-
-    UTL_FILE.FFLUSH(f);            -- make buffered writes visible
-
-    UTL_FILE.FSEEK(f1);            -- reset read position to 0
-    UTL_FILE.GET_LINE(f1, line);
-    line2_pos := UTL_FILE.FGETPOS(f1);  -- remember the offset of line 2
-
-    WHILE line IS NOT NULL LOOP
-        RAISE NOTICE '>>%<<', line;
-        UTL_FILE.GET_LINE(f1, line);
-    END LOOP;
-
-    UTL_FILE.FSEEK(f1, line2_pos, NULL); -- jump back to line 2 (absolute)
-    UTL_FILE.GET_LINE(f1, line);
-    RAISE NOTICE '>>%<<', line;
-
-    UTL_FILE.FSEEK(f1, NULL, -7);        -- move back one record (relative)
-    UTL_FILE.GET_LINE(f1, line);
-    RAISE NOTICE '>>%<<', line;
-
-    UTL_FILE.FCLOSE_ALL();
-END;
-/
-----
-
-`FSEEK` makes it possible to read previous lines without first closing and reopening the file — you must know the number of bytes by which to navigate. If the beginning of the file is reached before the requested number of bytes, the file pointer is placed at the beginning of the file; if the end of the file is reached first, `INVALID_OFFSET` is raised.
-
-== Exceptions
-
-`UTL_FILE` raises Oracle-style exceptions, which can be caught with `WHEN OTHERS` and inspected via `SQLERRM`. The exception set follows Oracle's *UTL_FILE Exceptions* table:
-
-[cols="3,5",options="header"]
-|===
-|Exception |Description
-|`INVALID_PATH` |File location is invalid
-|`INVALID_MODE` |The `open_mode` parameter in `FOPEN` is invalid
-|`INVALID_FILEHANDLE` |File handle is invalid
-|`INVALID_OPERATION` |File could not be opened or operated on as requested, e.g. reading from a handle opened in `W`/`A` mode
-|`READ_ERROR` |Destination buffer too small, or an operating system error occurred during the read operation
-|`WRITE_ERROR` |An operating system error occurred during the write operation; also raised when `FRENAME` finds the destination file exists and `overwrite` is `FALSE`
-|`INTERNAL_ERROR` |Unspecified PL/iSQL error
-|`CHARSETMISMATCH` |A file is opened using `FOPEN_NCHAR`, but later I/O operations use nonchar functions such as `PUTF` or `GET_LINE`
-|`FILE_OPEN` |The requested operation failed because the file is open
-|`INVALID_MAXLINESIZE` |The `max_linesize` value for `FOPEN()` is invalid; it should be within the range 1 to 32767
-|`INVALID_FILENAME` |The `filename` parameter is invalid
-|`ACCESS_DENIED` |Permission to access the file location is denied
-|`INVALID_OFFSET` |`absolute_offset < 0`, or an offset causes a seek past the end of the file
-|`DELETE_FAILED` |The requested file delete operation failed
-|`RENAME_FAILED` |The requested file rename operation failed
-|`NO_DATA_FOUND` |Predefined exception; see the note on end-of-file behavior below
-|`VALUE_ERROR` |Predefined exception; raised when written data exceeds `max_linesize`
-|===
-
-Procedures in `UTL_FILE` can also raise other predefined PL/iSQL exceptions.
-
-End-of-file behavior: when `GET_LINE` reads past the end of the file, Oracle raises `NO_DATA_FOUND`. IvorySQL instead logs the condition at `LOG` level (`no data found`) and returns `NULL`, so the `WHILE line IS NOT NULL` loop pattern works naturally:
-
-[source,sql]
-----
-DECLARE
-    f    sys.ora_utl_file_file_type;
+    f UTL_FILE.FILE_TYPE;
     line TEXT;
 BEGIN
-    f := UTL_FILE.FOPEN('data_directory', 'regress.txt', 'R');
-    UTL_FILE.GET_LINE(f, line);
-    WHILE line IS NOT NULL LOOP
-        RAISE NOTICE '>>%<<', line;
-        UTL_FILE.GET_LINE(f, line);
-    END LOOP;
+    f := UTL_FILE.FOPEN('utl_file_demo', 'length.txt', 'W', 3);
+    UTL_FILE.PUT(f, 'abc');
+    UTL_FILE.PUT(f, 'def');
+    UTL_FILE.NEW_LINE(f);
     UTL_FILE.FCLOSE(f);
+
+    f := UTL_FILE.FOPEN('utl_file_demo', 'length.txt', 'R', 3);
+    FOR i IN 1..3 LOOP
+        UTL_FILE.GET_LINE(f, line, 32767);
+        RAISE NOTICE '[%] text=[%], bytes=%, pos=%',
+            i, line, octet_length(line), UTL_FILE.FGETPOS(f);
+    END LOOP;
+    BEGIN
+        UTL_FILE.GET_LINE(f, line);
+    EXCEPTION WHEN NO_DATA_FOUND THEN
+        RAISE NOTICE 'EOF: SQLSTATE=%, SQLERRM=%', SQLSTATE, SQLERRM;
+    END;
+    UTL_FILE.FCLOSE(f);
+    UTL_FILE.FREMOVE('utl_file_demo', 'length.txt');
+EXCEPTION WHEN OTHERS THEN
+    UTL_FILE.FCLOSE_ALL();
+    RAISE;
 END;
 /
 ----
 
-Error handling example:
+Output on Linux:
+
+[source,text]
+----
+NOTICE:  [1] text=[abc], bytes=3, pos=3
+NOTICE:  [2] text=[def], bytes=3, pos=6
+NOTICE:  [3] text=[], bytes=0, pos=7
+NOTICE:  EOF: SQLSTATE=P0002, SQLERRM=no data found
+----
+
+=== Flushing and Seeking with Absolute and Relative Offsets
 
 [source,sql]
 ----
 DECLARE
-    f sys.ora_utl_file_file_type;
+    writer UTL_FILE.FILE_TYPE;
+    reader UTL_FILE.FILE_TYPE;
+    line TEXT;
+    second_pos INTEGER;
 BEGIN
-    -- 'wrong_directory' is not registered, raises INVALID_PATH
-    f := UTL_FILE.FOPEN('wrong_directory', 'regress.txt', 'A', 1024);
+    writer := UTL_FILE.FOPEN('utl_file_demo', 'seek.txt', 'W');
+    reader := UTL_FILE.FOPEN('utl_file_demo', 'seek.txt', 'R');
+    UTL_FILE.PUT_LINE(writer, 'one');
+    UTL_FILE.PUT_LINE(writer, 'two');
+    UTL_FILE.FFLUSH(writer);
+
+    UTL_FILE.FSEEK(reader, 0);
+    UTL_FILE.GET_LINE(reader, line);
+    second_pos := UTL_FILE.FGETPOS(reader);
+    RAISE NOTICE 'first=%, second_pos=%', line, second_pos;
+
+    UTL_FILE.FSEEK(reader, second_pos);
+    UTL_FILE.GET_LINE(reader, line);
+    RAISE NOTICE 'absolute=%', line;
+
+    UTL_FILE.FSEEK(reader, NULL, -4);
+    UTL_FILE.GET_LINE(reader, line);
+    RAISE NOTICE 'relative=%', line;
+
+    UTL_FILE.FCLOSE_ALL();
+    RAISE NOTICE 'writer_open=%, reader_open=%',
+        UTL_FILE.IS_OPEN(writer), UTL_FILE.IS_OPEN(reader);
+    UTL_FILE.FREMOVE('utl_file_demo', 'seek.txt');
+EXCEPTION WHEN OTHERS THEN
+    UTL_FILE.FCLOSE_ALL();
+    RAISE;
+END;
+/
+----
+
+Here, `-4` corresponds to the four bytes occupied by `two` followed by one LF on Linux. Applications should seek using the actual byte length of a record, not its character count.
+
+[source,text]
+----
+NOTICE:  first=one, second_pos=4
+NOTICE:  absolute=two
+NOTICE:  relative=two
+NOTICE:  writer_open=f, reader_open=f
+----
+
+=== Querying Attributes, Copying Lines, Renaming, and Deleting
+
+[source,sql]
+----
+DECLARE
+    f UTL_FILE.FILE_TYPE;
+    ex BOOLEAN;
+    sz NUMBER;
+    bs INTEGER;
+BEGIN
+    f := UTL_FILE.FOPEN('utl_file_demo', 'source.txt', 'W');
+    UTL_FILE.PUT_LINE(f, 'alpha');
+    UTL_FILE.PUT_LINE(f, 'beta');
+    UTL_FILE.PUT_LINE(f, 'gamma');
+    UTL_FILE.FCLOSE(f);
+
+    UTL_FILE.FCOPY('utl_file_demo', 'source.txt',
+                   'utl_file_demo', 'copy.txt', 2, 3);
+    UTL_FILE.FGETATTR('utl_file_demo', 'copy.txt', ex, sz, bs);
+    RAISE NOTICE 'copy: exists=%, bytes=%', ex, sz;
+
+    UTL_FILE.FRENAME('utl_file_demo', 'copy.txt',
+                     'utl_file_demo', 'renamed.txt', TRUE);
+    UTL_FILE.FGETATTR('utl_file_demo', 'renamed.txt', ex, sz, bs);
+    RAISE NOTICE 'renamed: exists=%, bytes=%', ex, sz;
+
+    UTL_FILE.FREMOVE('utl_file_demo', 'renamed.txt');
+    UTL_FILE.FGETATTR('utl_file_demo', 'renamed.txt', ex, sz, bs);
+    RAISE NOTICE 'removed: exists=%, length_null=%, block_null=%',
+        ex, sz IS NULL, bs IS NULL;
+    UTL_FILE.FREMOVE('utl_file_demo', 'source.txt');
+EXCEPTION WHEN OTHERS THEN
+    UTL_FILE.FCLOSE_ALL();
+    RAISE;
+END;
+/
+----
+
+On Linux, the copied content consists of the lines `beta` and `gamma`, each followed by LF, for a total of 11 bytes:
+
+[source,text]
+----
+NOTICE:  copy: exists=t, bytes=11
+NOTICE:  renamed: exists=t, bytes=11
+NOTICE:  removed: exists=f, length_null=t, block_null=t
+----
+
+=== Reading and Writing UTF8 Files
+
+[source,sql]
+----
+DECLARE
+    f UTL_FILE.FILE_TYPE;
+    line TEXT;
+BEGIN
+    f := UTL_FILE.FOPEN_NCHAR('utl_file_demo', 'utf8.txt', 'W');
+    UTL_FILE.PUT_LINE_NCHAR(f, '你好，IvorySQL');
+    UTL_FILE.FCLOSE(f);
+
+    f := UTL_FILE.FOPEN_NCHAR('utl_file_demo', 'utf8.txt', 'R');
+    UTL_FILE.GET_LINE_NCHAR(f, line);
+    RAISE NOTICE 'text=%, bytes=%', line, octet_length(line);
+    UTL_FILE.FCLOSE(f);
+    UTL_FILE.FREMOVE('utl_file_demo', 'utf8.txt');
+EXCEPTION WHEN OTHERS THEN
+    UTL_FILE.FCLOSE_ALL();
+    RAISE;
+END;
+/
+----
+
+Output in a UTF8 database:
+
+[source,text]
+----
+NOTICE:  text=你好，IvorySQL, bytes=17
+----
+
+=== Writing BYTEA Data
+
+This example writes five bytes, `41 42 0a 43 44`, representing `AB`, LF, and `CD`, with no final newline. Since the content is valid text, it can be verified using `GET_LINE`; arbitrary binary content should not be read through a text interface.
+
+[source,sql]
+----
+DECLARE
+    f UTL_FILE.FILE_TYPE;
+    line TEXT;
+BEGIN
+    f := UTL_FILE.FOPEN('utl_file_demo', 'raw.dat', 'W');
+    UTL_FILE.PUT_RAW(f, decode('41420a4344', 'hex'), TRUE);
+    UTL_FILE.FCLOSE(f);
+
+    f := UTL_FILE.FOPEN('utl_file_demo', 'raw.dat', 'R');
+    UTL_FILE.GET_LINE(f, line);
+    RAISE NOTICE 'first=%', line;
+    UTL_FILE.GET_LINE(f, line);
+    RAISE NOTICE 'last=%', line;
+    BEGIN
+        UTL_FILE.GET_LINE(f, line);
+    EXCEPTION WHEN NO_DATA_FOUND THEN
+        RAISE NOTICE 'EOF';
+    END;
+    UTL_FILE.FCLOSE(f);
+    UTL_FILE.FREMOVE('utl_file_demo', 'raw.dat');
+EXCEPTION WHEN OTHERS THEN
+    UTL_FILE.FCLOSE_ALL();
+    RAISE;
 END;
 /
 ----
 
 [source,text]
 ----
-ERROR:  INVALID_PATH
-DETAIL:  File location is invalid.
-HINT:  locality is not found in sys.utl_file_directory table
+NOTICE:  first=AB
+NOTICE:  last=CD
+NOTICE:  EOF
 ----
 
-== Differences from Oracle
+=== Catching Invalid Seek Parameters
 
-The API is aligned with Oracle, with the following known differences:
-
-[cols="2,4",options="header"]
-|===
-|Area |IvorySQL behavior
-|Directory objects |Uses the `sys.utl_file_directory` table instead of Oracle's `CREATE DIRECTORY`/`ALL_DIRECTORIES`. A raw path under a registered directory is also accepted
-|End of file |`GET_LINE` returns `NULL` at EOF; Oracle raises `NO_DATA_FOUND`
-|Byte modes |`rb`/`wb`/`ab` open modes are not supported; `INVALID_MODE` is raised. The `byte_mode` field exists in the handle type for future use
-|Missing subprograms |`GET_RAW`, `PUT_NCHAR`, `PUTF_NCHAR` are not yet implemented
-|`FSEEK` with both offsets `NULL` |Resets the file position to 0; Oracle raises `INVALID_OFFSET`
-|`PUTF` format strings |`%%` is supported as a literal `%` (an IvorySQL extension); unmatched `%s` formatters are replaced by an empty string, same as Oracle
-|`FCLOSE_ALL` and `IS_OPEN` |After `FCLOSE_ALL`, `IS_OPEN` returns `FALSE` in IvorySQL; Oracle keeps reporting `TRUE` for the untouched handle
-|Exception set |Exceptions not specifically detected by the implementation (`ACCESS_DENIED`, `DELETE_FAILED`, `RENAME_FAILED`, `FILE_OPEN`, `CHARSETMISMATCH`, `INVALID_FILENAME`, `INTERNAL_ERROR`) surface as the closest Oracle exception, typically `INVALID_PATH`/`INVALID_OPERATION`/`READ_ERROR`/`WRITE_ERROR` with the operating system error text as `DETAIL`
-|File ownership |On UNIX, files created by `FOPEN` are owned by the user running the database server, as in Oracle; their permissions are masked by `utl_file.umask`
-|===
-
-== Transaction and session lifecycle
-
-File handles survive `COMMIT` but are automatically closed when the transaction rolls back or the session terminates, so buffered data is not silently lost:
+`INVALID_OFFSET` is an error message, not an exception variable declared in the package. After catching an error with `WHEN OTHERS`, inspect `SQLSTATE` and `SQLERRM` and rethrow any unexpected error.
 
 [source,sql]
 ----
+DECLARE
+    f UTL_FILE.FILE_TYPE;
 BEGIN
-    f := UTL_FILE.FOPEN('data_directory','regress.txt','A',1024);
-    RAISE NOTICE 'is_open = %', UTL_FILE.IS_OPEN(f);   -- t
-    COMMIT;
-    RAISE NOTICE 'is_open = %', UTL_FILE.IS_OPEN(f);   -- t
-    ROLLBACK;
-    RAISE NOTICE 'is_open = %', UTL_FILE.IS_OPEN(f);   -- f
+    f := UTL_FILE.FOPEN('utl_file_demo', 'offset.txt', 'W');
+    UTL_FILE.PUT(f, 'abc');
+    UTL_FILE.FCLOSE(f);
+    f := UTL_FILE.FOPEN('utl_file_demo', 'offset.txt', 'R');
+    BEGIN
+        UTL_FILE.FSEEK(f);
+    EXCEPTION WHEN OTHERS THEN
+        IF SQLSTATE <> 'P0001' OR SQLERRM <> 'INVALID_OFFSET' THEN
+            RAISE;
+        END IF;
+        RAISE NOTICE 'error=%, pos=%', SQLERRM, UTL_FILE.FGETPOS(f);
+    END;
+    UTL_FILE.FCLOSE(f);
+    UTL_FILE.FREMOVE('utl_file_demo', 'offset.txt');
+EXCEPTION WHEN OTHERS THEN
+    UTL_FILE.FCLOSE_ALL();
+    RAISE;
 END;
 /
 ----
 
-== Implementation notes
+[source,text]
+----
+NOTICE:  error=INVALID_OFFSET, pos=0
+----
 
-For the security model, handle management, and internal design, see xref:v6.0/compatibility_features_design/utl_file_impl.adoc[UTL_FILE implementation design].
+=== Commit, Rollback, and File Contents
+
+Handles remain usable across transaction commits. When a top-level transaction rolls back or aborts because of an unhandled error, the resource cleanup callback closes all open files in the current session. A subtransaction rollback caused by catching an error in an inner exception block does not trigger this session-wide closure. A file cleanup callback is also registered for normal backend exit, but it must not be treated as a durability guarantee in the event of a process crash.
+
+File operations do not participate in database transaction rollback. Closing a stream may submit previously buffered writes to the operating system, so `ROLLBACK` does not undo written content, restore truncated files, or reverse deletion and renaming.
+
+Run the following anonymous block directly at the top level in a session with autocommit enabled. Do not wrap it in an explicit transaction or add an exception handler to the block that executes `COMMIT` and `ROLLBACK`.
+
+[source,sql]
+----
+DECLARE
+    f UTL_FILE.FILE_TYPE;
+    line TEXT;
+BEGIN
+    f := UTL_FILE.FOPEN('utl_file_demo', 'transaction.txt', 'W');
+    UTL_FILE.PUT_LINE(f, 'kept');
+    COMMIT;
+    RAISE NOTICE 'after commit: open=%', UTL_FILE.IS_OPEN(f);
+    ROLLBACK;
+    RAISE NOTICE 'after rollback: open=%', UTL_FILE.IS_OPEN(f);
+
+    f := UTL_FILE.FOPEN('utl_file_demo', 'transaction.txt', 'R');
+    UTL_FILE.GET_LINE(f, line);
+    RAISE NOTICE 'content=%', line;
+    UTL_FILE.FCLOSE(f);
+    UTL_FILE.FREMOVE('utl_file_demo', 'transaction.txt');
+END;
+/
+----
+
+[source,text]
+----
+NOTICE:  after commit: open=t
+NOTICE:  after rollback: open=f
+NOTICE:  content=kept
+----
+
+=== Removing the Directory Registration
+
+After completing the examples, remove the registration created in this section. Each example has already deleted its own files. If execution was interrupted, close the files first, then inspect the separate example directory for any remaining files.
+
+[source,sql]
+----
+DELETE FROM sys.utl_file_directory
+WHERE dirname = 'utl_file_demo'
+  AND dir = '/tmp/ivorysql_utl_file_demo';
+----
+
+Once the directory is empty, remove it on the server:
+
+[source,bash]
+----
+rmdir /tmp/ivorysql_utl_file_demo
+----
+
+== Errors and Compatibility Boundaries
+
+The current C implementation uses the following error messages. Except for `NO_DATA_FOUND`, the uppercase names in this table are reported using the generic `raise_exception` SQLSTATE `P0001`; they do not imply that the package declares an exception with the same name.
+
+[cols="3,2,7",options="header"]
+|===
+|Error Message or Condition |SQLSTATE |Typical Cause
+|`INVALID_PATH` |`P0001` |The full path is outside the registered directories, or the operating system reports a missing file, denied access, a path component that is not a directory, or a similar error.
+|`INVALID_MODE` |`P0001` |The open mode is not an allowed single-character mode, for example `rb`.
+|`INVALID_MAXLINESIZE` |`P0001` |`max_linesize` or a non-null `GET_LINE.len` is outside the range 1–32767.
+|`INVALID_FILEHANDLE` |`P0001` |The handle has no valid slot in the current session, for example when reading after closing it.
+|`INVALID_OPERATION` |`P0001` |Reading from a write-only handle, writing to a read-only handle, or another operating system failure not mapped to a path error.
+|`INVALID_OFFSET` |`P0001` |Both seek offsets are null, or the target offset is outside the valid range.
+|`READ_ERROR` |`P0001` |An underlying read failure not mapped to `INVALID_OPERATION`; this should not simply be interpreted as a text line exceeding the length limit.
+|`WRITE_ERROR` |`P0001` |An underlying write, flush, or close failure; or a rename destination that already exists when overwriting is disabled.
+|`VALUE_ERROR` |`P0001` |A single text write subject to length checking exceeds its byte budget, with the detail `buffer is too short`. Do not assume that the predefined `WHEN VALUE_ERROR` handler catches it.
+|`NO_DATA_FOUND` / `no data found` |`P0002` |A read obtains no characters because of EOF. This can be caught with `WHEN NO_DATA_FOUND`.
+|`null value not allowed` |`22004` |A required argument is `NULL`, such as an explicitly null `max_linesize` or write buffer.
+|`program limit exceeded` |`54000` |An attempt to obtain a 51st simultaneously open file handle.
+|===
+
+Other possible errors include `22023` parameter errors, such as nonpositive line numbers in `FCOPY`, character set conversion or validation errors, and database object permission errors. When diagnosing a failure, examine `SQLSTATE`, `SQLERRM`, and the `DETAIL` returned by the server together.
+
+The current package does not declare dedicated exceptions such as `ACCESS_DENIED`, `DELETE_FAILED`, `RENAME_FAILED`, `FILE_OPEN`, `CHARSETMISMATCH`, `INVALID_FILENAME`, and `INTERNAL_ERROR`, which appear in Oracle documentation. They must not be listed as implemented package exceptions. Deletion and renaming failures are generally mapped to `INVALID_PATH` or `INVALID_OPERATION` according to the underlying error.
+
+Public subprograms not yet provided include `GET_RAW`, `PUT_NCHAR`, and `PUTF_NCHAR`. Byte open modes are also unavailable. When migrating code, pay particular attention to directory authorization, per-call versus cumulative lengths, mixing NCHAR and ordinary interfaces, handle state after closing, and the fact that file operations are not undone by transaction rollback.
+
+== Verification Basis
+
+Verification was performed on 2026-12-03. The instance reported its version as `PostgreSQL 19.0 (IvorySQL 6.0)`, and the installed `ivorysql_ora` extension version was `1.1`. All executable SQL examples above were extracted from the document and run through the instance's Oracle compatibility port with `ON_ERROR_STOP` enabled, and the listed output was checked.
+
+The corresponding source files are:
+
+* `contrib/ivorysql_ora/src/builtin_packages/utl_file/utl_file--1.0.sql`: package types, public signatures, defaults, wrapper procedures, and initial directory table permissions.
+* `contrib/ivorysql_ora/src/builtin_packages/utl_file/utl_file.c`: path checks, file slots, input and output, positioning, error mapping, and resource cleanup.
+* `contrib/ivorysql_ora/src/ivorysql_ora.c`: registration of the `utl_file.umask` setting.
+* `contrib/ivorysql_ora/sql/utl_file.sql` and `contrib/ivorysql_ora/sql/utl_file_putf.sql`: existing regression cases used as verification references; the examples in this document were also run separately against the running instance.
+
+Additional checks covered subdirectory access; rejection of sibling directories and paths outside registered directories; EOF on an empty file; invalid modes; explicit `NULL` arguments; lower and upper length limits; truncated multibyte characters; mixing ordinary and NCHAR interfaces; seek boundaries; misuse of read-only and write-only handles; repeated closing; the 50-handle limit; and the length behavior of `PUT_RAW`.
