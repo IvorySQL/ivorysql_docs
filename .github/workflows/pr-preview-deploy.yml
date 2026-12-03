@@ -156,6 +156,7 @@ jobs:
         with:
           publish-dir: ${{ runner.temp }}/docs-preview
           deploy-message: "Deploy preview for PR #${{ env.PR_NUMBER }}"
+          # PR HTML and JavaScript are contributor-controlled. Keep them on a draft preview alias.
           production-deploy: false
           enable-pull-request-comment: false
           enable-commit-comment: false
@@ -188,16 +189,27 @@ jobs:
             const base = new URL(process.env.DEPLOY_URL);
             const chinese = new URL('/cn/', base);
             const english = new URL('/en/', base);
-            await github.rest.issues.createComment({
+            const marker = '<!-- ivorysql-docs-preview -->';
+            const body = [
+              marker,
+              '🚀 **IvorySQL-Docs Preview Ready**',
+              '',
+              `- **Chinese Preview:** [${chinese}](${chinese})`,
+              `- **English Preview:** [${english}](${english})`,
+            ].join('\n');
+            const comments = await github.paginate(github.rest.issues.listComments, {
               ...context.repo,
               issue_number: number,
-              body: [
-                '🚀 **IvorySQL-Docs Preview Ready**',
-                '',
-                `- **Chinese Preview:** [${chinese}](${chinese})`,
-                `- **English Preview:** [${english}](${english})`,
-              ].join('\n'),
+              per_page: 100,
             });
+            const previewComment = comments.find(comment =>
+              comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(marker)
+            );
+            if (previewComment) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: previewComment.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: number, body });
+            }
 
             try {
               await github.rest.repos.createCommitStatus({
