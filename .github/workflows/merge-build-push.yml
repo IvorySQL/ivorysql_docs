@@ -179,8 +179,12 @@ jobs:
             del(.antora.extensions[] | select(. == "@antora/lunr-extension" or .require == "@antora/lunr-extension"))
           ' "$playbook"
 
+          # Dot leaders can wrap onto pages already reserved for the book body.
+          pdf_theme="$(yq -er '.asciidoc.attributes."pdf-theme"' antora-assembler.yml)"
+          yq -i '.toc."dot-leader".content = ""' "$pdf_theme"
           COMPONENT_VERSION="$version@$component" BUILD_DIR="$RUNNER_TEMP/assembler" yq -i '
             .component_versions = strenv(COMPONENT_VERSION) |
+            .asciidoc.attributes."toc-max-pagenum-digits" = 4 |
             .build.dir = strenv(BUILD_DIR) |
             .build.command = "asciidoctor-pdf --failure-level ERROR"
           ' antora-assembler.yml
