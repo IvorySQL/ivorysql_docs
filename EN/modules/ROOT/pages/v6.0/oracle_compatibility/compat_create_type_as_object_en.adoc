@@ -345,4 +345,4 @@ DROP TYPE counter_obj;
 DROP TABLE address_holder;
 DROP TABLE address_objects;
 DROP TYPE address_obj;
-
+```
