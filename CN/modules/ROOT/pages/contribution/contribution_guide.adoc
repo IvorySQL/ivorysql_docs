@@ -108,15 +108,16 @@ IvorySQL 源码托管在 GitHub：<https://github.com/IvorySQL>。
 
 === 签署 CLA
 
-在提交代码或文档贡献之前，为了确保代码合法合规，个人或企业贡献者需要签署贡献者许可协议（CLA）。签署 CLA 是 IvorySQL 社区接受贡献的必要条件，以确保您的贡献被合法分发。请根据下列链接下载 CLA 进行签署并将签署后的 CLA 发送至 cla@ivorysql.org。
+代码和文档贡献者需要签署贡献者许可协议（CLA）。
 
-* https://ivorysql.org/pdf/individual_cla.pdf[个人贡献者]
-* https://ivorysql.org/pdf/corporate_cla.pdf[企业贡献者]
+以个人身份在 GitHub 贡献时，请先提交拉取请求（PR），再按 PR 中的 CLA 检查提示进入 https://cla.ivorysql.org[IvorySQL CLA 在线签署页面]。使用提交 PR 的 GitHub 账号登录并填写表单，即可在线完成签署。签署后，PR 的 CLA 检查会自动更新，签署的协议 PDF 副本会通过邮件发送。
+
+企业贡献者请下载并签署 https://ivorysql.org/pdf/corporate_cla.pdf[企业贡献者 CLA]，将签署后的文件发送至 mailto:cla@ivorysql.org[cla@ivorysql.org]。
 
 [TIP]
-如果您通过 AtomGit 平台进行贡献，系统会自动协助您完成 CLA 签署流程，无需手动下载和发送文件。
+通过 AtomGit 提交贡献时，请按平台提示完成 CLA 签署。
 
-未签署 CLA 的 Pull Request 将无法进入评审阶段。
+需要 CLA 检查的 PR 须通过检查后才能进入评审。
 
 
 == **通用贡献流程**

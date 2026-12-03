@@ -108,15 +108,16 @@ IvorySQL source code is hosted on GitHub: <https://github.com/IvorySQL>.
 
 === Sign the CLA
 
-Before submitting code or documentation contributions, to ensure code legality and compliance, individual or corporate contributors need to sign the Contributor License Agreement (CLA). Signing the CLA is a necessary condition for the IvorySQL community to accept contributions, ensuring your contributions are legally distributed. Please download the CLA according to the following links, sign it, and send the signed CLA to cla@ivorysql.org.
+Code and documentation contributors must sign the Contributor License Agreement (CLA).
 
-* https://ivorysql.org/pdf/individual_cla.pdf[Individual Contributor]
-* https://ivorysql.org/pdf/corporate_cla.pdf[Corporate Contributor]
+If you contribute as an individual on GitHub, open a pull request and follow its CLA check prompt to the https://cla.ivorysql.org[IvorySQL CLA signing page]. Sign in with the GitHub account you used to open the PR and complete the online form. After you sign, the CLA check updates automatically and you receive a PDF copy of the signed agreement by email.
+
+Corporate contributors should download and sign the https://ivorysql.org/pdf/corporate_cla.pdf[Corporate Contributor CLA] and email the signed file to mailto:cla@ivorysql.org[cla@ivorysql.org].
 
 [TIP]
-If you contribute via the AtomGit platform, the system will automatically assist you in completing the CLA signing process, without the need to manually download and send files.
+When contributing through AtomGit, follow that platform's CLA signing prompts.
 
-Pull Requests from contributors who have not signed the CLA will not be able to enter the review stage.
+A pull request that requires a CLA check must pass it before review.
 
 
 == **Common Contribution Process**
