@@ -46,7 +46,7 @@ jobs:
       - name: Modify Antora Playbooks for Local PR Build
         working-directory: ./ivory-doc-builder
         env:
-          DETECTED_VERSION: 'master'
+          DETECTED_VERSION: 'v6.0'
           START_PAGE_COMPONENT_NAME: "ivorysql-doc"
           START_PAGE_FILE_PATH: "welcome.adoc"
         run: |

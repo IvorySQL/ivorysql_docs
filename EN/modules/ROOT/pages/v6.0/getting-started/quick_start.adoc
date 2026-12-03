@@ -1,0 +1,165 @@
+
+:sectnums:
+:sectnumlevels: 5
+
+:imagesdir: ./_images
+= **Quick Start**
+
+NOTE: The 6.0 package names, repository URLs, and example paths below follow the 5.0 format and must be checked against the actual release before use.
+
+== Environmental requirements
+
+** Hardware 
+|====
+|Parameter|Minimum|Recommended
+|CPU|4 cores|16 cores
+|RAM|4GB|64GB
+|Storage|800MB,HDD|5GB+,SSD or NvMe
+|Network|Gigabit network|10G network
+|====
+
+** Software
+
++
+
+Currently, IvorySQL supports but is not limited to linux(CentOS 8.X/CentOS Stream 9/Ubuntu). 
+
+[[quick-installation]]
+== Quick installation 
+....
+  The operating system used for the quick start is CentOS Stream 9.
+....
+=== yum installation
+
+** Pre-requirements
+
++
+
+Before getting started, please create an user and grant it root privileges. All the installation steps will be performed by this user. Here we just name it 'ivorysql'.
+https://www.ionos.com/help/server-cloud-infrastructure/server-administration/creating-a-sudo-enabled-user[How to create a sudo user]
+
+** installation
+
++
+
+Create or edit IvorySQL yum repository configuration  /etc/yum.repos.d/ivorysql.repo
+```
+vim /etc/yum.repos.d/ivorysql.repo
+[ivorysql6]
+name=IvorySQL Server 6 $releasever - $basearch
+baseurl=https://yum.highgo.com/dists/ivorysql-rpms/6/redhat/rhel-$releasever-$basearch
+enabled=1
+gpgcheck=0
+```
+After saving and exiting, you can install IvorySQL 6 with the following steps
+```
+$ sudo dnf install -y ivorysql6-6.0
+```
+
+[[setting-environment-variables]]
+** Setting environment variables
+
++
+
+Add below contents in ~/.bash_profile file and source to make it effective:
+```
+PATH=/usr/ivory-6/bin:$PATH
+export PATH
+PGDATA=/usr/ivory-6/data
+export PGDATA
+```
+```
+$ source ~/.bash_profile
+```
+
+** Initializing database
+
+```
+$ initdb -D /usr/ivory-6/data
+```
+....
+  The -D option specifies the directory where the database cluster should be stored. This is the only information required by initdb, but you can avoid writing it by setting the PGDATA environment variable, which can be convenient since the database server can find the database directory later by the same variable. 
+
+  For more options, refer to initdb --help.
+....
+
+** Starting IvorySQL service
+
+```
+$ pg_ctl -D /usr/ivory-6/data -l ivory.log start
+```
+
+  The -D option specifies the file system location of the database configuration files. If this option is omitted, the environment variable PGDATA in <<setting-environment-variables>> is used. -l option appends the server log output to filename. If the file does not exist, it is created.
+
+  For more options, refer to pg_ctl --help.
+
+
+Confirm it’s successfully started:
+```
+$ ps -ef | grep postgres
+ivorysql  3214     1  0 20:35 ?        00:00:00 /usr/ivory-6/bin/postgres -D /usr/ivory-6/data
+ivorysql  3215  3214  0 20:35 ?        00:00:00 postgres: checkpointer 
+ivorysql  3216  3214  0 20:35 ?        00:00:00 postgres: background writer 
+ivorysql  3218  3214  0 20:35 ?        00:00:00 postgres: walwriter 
+ivorysql  3219  3214  0 20:35 ?        00:00:00 postgres: autovacuum launcher 
+ivorysql  3220  3214  0 20:35 ?        00:00:00 postgres: logical replication launcher 
+ivorysql  3238  1551  0 20:35 pts/0    00:00:00 grep --color=auto postgres
+```
+
+=== Running IvorySQL in docker
+
+** Get IvorySQL image from Docker Hub
+```
+$ docker pull ivorysql/ivorysql:6.0-ubi8
+```
+
+TIP: Users in China can also pull from the IvorySQL community Harbor registry for faster downloads, e.g. `docker pull registry.highgo.com/ivorysql/ivorysql:6.0-ubi8`.
+
+** Running IvorySQL
+```
+$ docker run --name ivorysql -p 5434:5432 -e IVORYSQL_PASSWORD=your_password -d ivorysql/ivorysql:6.0-ubi8
+```
+
+** Check if the IvorySQL container is running successfully
+```
+$ docker ps | grep ivorysql
+CONTAINER ID   IMAGE               COMMAND                   CREATED          STATUS          PORTS                              NAMES
+6faa2d0ed705   ivorysql/ivorysql:6.0-ubi8   "docker-entrypoint.s…"   50 seconds ago   Up 49 seconds   5866/tcp, 0.0.0.0:5434->5432/tcp   ivorysql
+```
+
+== Connecting to IvorySQL
+
+Connect to IvorySQL via psql:
+```
+$ psql -d <database>
+psql (18.0)
+Type "help" for help.
+
+ivorysql=#
+```
+....
+  The -d option specifies the name of the database to connect to. ivorysql is the default database of IvorySQL. However,IvorySQL of lower versions need the users themselves to connect to postgres database at the first connection and then create the ivorysql database.The latest IvorySQL can do all these for users.
+
+  For more options, refer to psql --help.
+....
+
+=== Connect to each compatibility mode
+
+A cluster initialized with `initdb -m oracle` has two listeners. By default, port 5432 starts sessions in PostgreSQL compatibility mode and port 1521 starts sessions in Oracle compatibility mode. Use the Oracle port for Oracle SQL or PL/iSQL examples.
+
+[source,shell]
+----
+# Expected mode is pg
+psql -X -p 5432 -d ivorysql -c 'SHOW ivorysql.compatible_mode'
+
+# Expected mode is oracle
+psql -X -p 1521 -d ivorysql -c 'SHOW ivorysql.compatible_mode'
+----
+
+Use the configured `port` and `ivorysql.port` values if the server uses custom ports. A cluster initialized with `initdb -m pg` provides only the PostgreSQL listener.
+
+TIP: The Docker example above maps the PostgreSQL listener to host port 5434. Connect with `psql -d ivorysql -U ivorysql -h 127.0.0.1 -p 5434`. To reach an Oracle-mode container's Oracle listener from the host, publish the Oracle port as well.
+
+Now you can start your journey of IvorySQL! Enjoy! 
+
+To explore additional installation methods, please refer to the xref:v6.0/installation_guide.adoc[Installation].

@@ -1,0 +1,115 @@
+:sectnums:
+:sectnumlevels: 5
+
+= UTL_MATCH 包
+
+== 目的
+
+`UTL_MATCH` 包用于计算两个字符串的编辑距离和相似度，包含 `EDIT_DISTANCE`、`EDIT_DISTANCE_SIMILARITY`、`JARO_WINKLER` 和 `JARO_WINKLER_SIMILARITY` 四个函数。
+
+== 功能说明
+
+=== 函数一览
+
+[cols="4,2,4",options="header"]
+|===
+|函数 |返回类型 |说明
+|`EDIT_DISTANCE(s1, s2)` |`INTEGER` |将 s1 转换为 s2 所需的最少编辑次数（插入、删除、替换一个字符各记 1 次）
+|`EDIT_DISTANCE_SIMILARITY(s1, s2)` |`INTEGER` |基于编辑距离的相似度分数，范围 0–100，0 表示完全不同，100 表示完全相同
+|`JARO_WINKLER(s1, s2)` |`BINARY_DOUBLE` |Jaro-Winkler 相似度，范围 0–1
+|`JARO_WINKLER_SIMILARITY(s1, s2)` |`INTEGER` |`JARO_WINKLER` 结果乘以 100 并四舍五入，范围 0–100
+|===
+
+=== 调用方式
+
+[source,sql]
+----
+SELECT UTL_MATCH.EDIT_DISTANCE(s1, s2)              FROM dual;
+SELECT UTL_MATCH.EDIT_DISTANCE_SIMILARITY(s1, s2)   FROM dual;
+SELECT UTL_MATCH.JARO_WINKLER(s1, s2)               FROM dual;
+SELECT UTL_MATCH.JARO_WINKLER_SIMILARITY(s1, s2)    FROM dual;
+----
+
+`s1`、`s2` 为待比较的字符串（`VARCHAR2`）。在 Oracle 兼容模式（`ivorysql.compatible_mode = oracle`）下可直接使用。
+
+== 语法示例
+
+`EDIT_DISTANCE_SIMILARITY` 按编辑距离给出 0–100 的整数分数：
+
+[source,sql]
+----
+-- 完全不同的字符串，返回 0
+SELECT UTL_MATCH.EDIT_DISTANCE_SIMILARITY('123456', '456789') AS similarity FROM dual;
+
+-- 仅一个字符不同，返回 83
+SELECT UTL_MATCH.EDIT_DISTANCE_SIMILARITY('123456', '123956') AS similarity FROM dual;
+
+-- 完全相同的字符串，返回 100
+SELECT UTL_MATCH.EDIT_DISTANCE_SIMILARITY('123456', '123456') AS similarity FROM dual;
+----
+
+`JARO_WINKLER_SIMILARITY` 计算 Jaro-Winkler 相似度：
+
+[source,sql]
+----
+-- 完全不同的字符串，返回 0
+SELECT UTL_MATCH.JARO_WINKLER_SIMILARITY('123456', '456789') AS similarity FROM dual;
+
+-- 仅一个字符不同，返回 92
+SELECT UTL_MATCH.JARO_WINKLER_SIMILARITY('123456', '123956') AS similarity FROM dual;
+
+-- 完全相同的字符串，返回 100
+SELECT UTL_MATCH.JARO_WINKLER_SIMILARITY('123456', '123456') AS similarity FROM dual;
+----
+
+以下示例比较几组字符串：
+
+[cols="5,2",options="header"]
+|===
+|调用 |结果
+|`EDIT_DISTANCE('shackleford', 'shackelford')` |`2`
+|`EDIT_DISTANCE_SIMILARITY('shackleford', 'shackelford')` |`82`
+|`JARO_WINKLER('shackleford', 'shackelford')` |`0.9818`
+|`JARO_WINKLER_SIMILARITY('shackleford', 'shackelford')` |`98`
+|`EDIT_DISTANCE('kitten', 'sitting')` |`3`
+|`EDIT_DISTANCE_SIMILARITY('kitten', 'sitting')` |`57`
+|`JARO_WINKLER_SIMILARITY('MARTHA', 'MARHTA')` |`96`
+|`JARO_WINKLER_SIMILARITY('DWAYNE', 'DUANE')` |`84`
+|`JARO_WINKLER_SIMILARITY('DIXON', 'DICKSONX')` |`81`
+|`JARO_WINKLER_SIMILARITY('JELLYFISH', 'SMELLYFISH')` |`90`
+|===
+
+[source,sql]
+----
+SELECT UTL_MATCH.EDIT_DISTANCE('shackleford', 'shackelford') AS edit_distance,
+       UTL_MATCH.EDIT_DISTANCE_SIMILARITY('shackleford', 'shackelford') AS similarity,
+       ROUND(UTL_MATCH.JARO_WINKLER('shackleford', 'shackelford'), 4) AS jaro_winkler,
+       UTL_MATCH.JARO_WINKLER_SIMILARITY('shackleford', 'shackelford') AS jw_similarity
+  FROM dual;
+----
+
+== 匹配规则
+
+* 大小写敏感：`EDIT_DISTANCE('abc', 'ABC')` 返回 `3`，与 Oracle 一致。
+* 空格作为普通字符参与计算：`EDIT_DISTANCE('a b', 'ab')` 返回 `1`。
+* 按字节比较，而非按字符比较（与 Oracle 一致）。例如 UTF-8 编码下 `EDIT_DISTANCE('中文测试', '中文测A')` 返回 `3`（最后一个多字节字符与 `A` 的 3 个字节完全不同：1 次替换加 2 次删除），`EDIT_DISTANCE_SIMILARITY('中文测试', '中文测A')` 返回 `75`（分母取字节长度 12）。
+* 输入长度上限为 32767 字节（`VARCHAR2` 上限），与 Oracle 相同。IvorySQL 的实现不经过 PostgreSQL `fuzzystrmatch` 扩展，因此不受其 `levenshtein` 函数 255 字节长度限制的约束。
+
+== NULL 与空字符串
+
+`UTL_MATCH` 的 NULL 处理按函数分别处理 NULL：
+
+[cols="4,3",options="header"]
+|===
+|函数 |任一参数为 NULL 时的返回值
+|`EDIT_DISTANCE(s1, s2)` |`-1`
+|`EDIT_DISTANCE_SIMILARITY(s1, s2)` |一个为 NULL 返回 `0`；两个都为 NULL 返回 `100`
+|`JARO_WINKLER(s1, s2)` |`0`
+|`JARO_WINKLER_SIMILARITY(s1, s2)` |`0`
+|===
+
+Oracle 中空字符串即 `NULL`。IvorySQL 默认开启空字符串转 `NULL`（`ivorysql.enable_emptystring_to_NULL = on`），此时 `''` 的行为与 `NULL` 相同；关闭该参数后可以观察空字符串本身的算法行为，例如 `EDIT_DISTANCE('', '')` 返回 `0`，`EDIT_DISTANCE_SIMILARITY('', '')` 返回 `100`。
+
+== 实现说明
+
+算法细节与内部实现见 xref:v6.0/compatibility_features_design/utl_match_impl.adoc[UTL_MATCH 实现设计]。

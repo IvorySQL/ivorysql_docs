@@ -8,4 +8,4 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
-    base_branches: ["master", "v5.0", "v4.6", "v1.17"]
+    base_branches: ["master", "v6.0", "v5.0", "v4.6", "v1.17"]
