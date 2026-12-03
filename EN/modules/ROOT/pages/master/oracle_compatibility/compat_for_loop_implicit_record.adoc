@@ -27,16 +27,9 @@ Implicit creation applies to a single undeclared name; it does not convert an ex
 
 == Examples
 
-=== Connect and Prepare Data
+=== Prepare Data
 
-Use a running IvorySQL instance with PL/iSQL available and an account permitted to create tables and packages. Connect psql through the Oracle compatibility port so that the client submits PL/iSQL blocks using `/`. The following command assumes an installation under `/usr/ivory-6/` and the default Oracle port, 1521. Adjust the host, port, user, and database for your environment.
-
-[source,bash]
-----
-/usr/ivory-6/bin/psql -h 127.0.0.1 -p 1521 -U ivorysql -d postgres
-----
-
-Confirm that the compatibility mode is oracle, then create the shared table and data used by all examples. Run the examples in order in the same session.
+Run the examples in order in the same psql session in Oracle compatibility mode. Confirm that the mode is oracle, then create the shared table and data.
 
 [source,sql]
 ----

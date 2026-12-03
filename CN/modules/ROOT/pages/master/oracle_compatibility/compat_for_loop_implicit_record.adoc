@@ -27,16 +27,9 @@ END LOOP;
 
 == 使用示例
 
-=== 连接与准备数据
+=== 准备数据
 
-使用已启动、提供 PL/iSQL 的 IvorySQL 实例，连接用户需具备建表和创建包的权限。通过 Oracle 兼容端口建立 psql 会话，以便客户端使用 `/` 提交 PL/iSQL 块。以下以 `/usr/ivory-6/` 安装目录、默认 Oracle 端口 1521 为例；按实际环境替换主机、端口、用户和数据库。
-
-[source,bash]
-----
-/usr/ivory-6/bin/psql -h 127.0.0.1 -p 1521 -U ivorysql -d postgres
-----
-
-确认兼容模式为 oracle，然后创建后续所有示例共用的表和数据。各示例按顺序在同一个会话中执行。
+在 Oracle 兼容模式的 psql 会话中按顺序执行以下示例。先确认兼容模式为 oracle，再创建示例共用的表和数据。
 
 [source,sql]
 ----
