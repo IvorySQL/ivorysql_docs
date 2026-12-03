@@ -51,6 +51,20 @@ ALTER INDEX idx_emp_email UNUSABLE;
 -- 装载前禁用索引维护
 ALTER INDEX idx_emp_email UNUSABLE;
 
+-- 创建暂存表
+CREATE TABLE staging_emp (
+      id    int,
+      email text
+);
+
+-- 插入测试数据
+INSERT INTO staging_emp (id, email) VALUES
+      (1, 'alice@example.com'),
+      (2, 'bob@example.com'),
+      (3, 'carol@example.com'),
+      (4, 'david@example.com'),
+      (5, 'eva@example.com');
+
 -- 批量装载数据（跳过索引维护开销）
 INSERT INTO emp SELECT * FROM staging_emp;
 

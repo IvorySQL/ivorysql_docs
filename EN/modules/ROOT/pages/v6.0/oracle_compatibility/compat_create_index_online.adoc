@@ -88,9 +88,6 @@ JOIN pg_class c ON c.oid = i.indexrelid
 WHERE c.relname LIKE '%idx_part_online%'
 ORDER BY c.relname;
 -- Expected: idx_part_online (parent) and both partition child indexes have indisvalid = t
-
--- Partitioned table ONLINE + TABLESPACE
-CREATE INDEX idx_part_online_tbs ON tbl_ci_part (region) ONLINE TABLESPACE pg_default;
 ----
 
 === CONCURRENTLY and ONLINE Are Mutually Exclusive
