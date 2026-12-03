@@ -179,9 +179,9 @@ jobs:
             del(.antora.extensions[] | select(. == "@antora/lunr-extension" or .require == "@antora/lunr-extension"))
           ' "$playbook"
 
-          # Dot leaders can wrap onto pages already reserved for the book body.
+          # Keep the dots small enough to fit the line height of every TOC level.
           pdf_theme="$(yq -er '.asciidoc.attributes."pdf-theme"' antora-assembler.yml)"
-          yq -i '.toc."dot-leader".content = ""' "$pdf_theme"
+          yq -i '.toc."dot-leader"."font-size" = 10' "$pdf_theme"
           COMPONENT_VERSION="$version@$component" BUILD_DIR="$RUNNER_TEMP/assembler" yq -i '
             .component_versions = strenv(COMPONENT_VERSION) |
             .asciidoc.attributes."toc-max-pagenum-digits" = 4 |
