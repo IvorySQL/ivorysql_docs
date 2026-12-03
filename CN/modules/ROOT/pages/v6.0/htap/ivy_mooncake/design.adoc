@@ -1,0 +1,25 @@
+= ivy_mooncake 技术设计
+:sectnums:
+:sectnumlevels: 5
+
+`ivy_mooncake` 是 `pg_mooncake` 在 IvorySQL 上的适配。它在事务行存表之外维护 Apache Iceberg 列存镜像，分析查询通过 `ivy_duckdb` 使用 DuckDB 执行。
+
+== 数据链路
+
+[literal]
+----
+业务写入 -> IvorySQL 行存表 -> WAL 逻辑复制 -> ivy_moonlink -> Iceberg 列存镜像
+分析查询 -> pg_mooncake / ivy_duckdb -> Iceberg 列存镜像
+----
+
+用 `mooncake.create_table` 为源表创建镜像。摄取过程先复制已有数据，再通过逻辑复制处理源表提交的变更。业务应用继续向原表执行插入、更新和删除，分析 SQL 访问镜像表。DuckDB 通过 https://github.com/IvorySQL/ivy_duckdb_mooncake[ivy_duckdb_mooncake] 读取镜像数据。查询如何进入 DuckDB，见 xref:v6.0/htap/ivy_duckdb/design.adoc[ivy_duckdb 技术设计]。
+
+== 数据可见性
+
+源表提交、变更摄取、镜像查询可见和 Iceberg 数据持久化是不同阶段。查询某条刚提交的记录前，应考虑同步延迟。首次建立镜像时，先验证初始数据齐全，再验证后续变更。只有在相关数据已经作为 Iceberg 快照发布，且外部引擎使用兼容的目录和存储配置时，才适合通过外部引擎读取该数据。
+
+== 存储与恢复
+
+行存表、逻辑复制所需的 WAL 和列存镜像都占用空间。部署时应一起监控源实例的 WAL 保留量、复制槽进度及镜像存储容量。摄取中断时，先恢复 `ivy_moonlink` 和存储访问，再验证复制位置与镜像数据是否继续更新。工作进程重启后的会话重连和 Iceberg 恢复支持见 xref:v6.0/release_notes.adoc[IvorySQL 6.0 发行说明]。
+
+安装前提和验证步骤见 xref:v6.0/htap/ivy_mooncake/user_guide.adoc[ivy_mooncake 使用指南]。组件实现见 https://github.com/IvorySQL/ivy_mooncake[ivy_mooncake] 和 https://github.com/IvorySQL/ivy_moonlink[ivy_moonlink] 项目。

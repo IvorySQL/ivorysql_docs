@@ -67,6 +67,14 @@
 ** xref:v6.0/oracle_compatibility/compat_to_binary_float_function.adoc[二进制浮点转换函数]
 ** xref:v6.0/oracle_compatibility/compat_to_binary_double_function.adoc[双精度浮点转换函数]
 ** xref:v6.0/oracle_compatibility/compat_create_type_as_object.adoc[类型对象]
+* 实时查询分析
+** xref:v6.0/realtime_query.adoc[快速上手]
+** ivy_duckdb
+*** xref:v6.0/htap/ivy_duckdb/user_guide.adoc[使用场景与指南]
+*** xref:v6.0/htap/ivy_duckdb/design.adoc[技术设计]
+** ivy_mooncake
+*** xref:v6.0/htap/ivy_mooncake/user_guide.adoc[使用场景与指南]
+*** xref:v6.0/htap/ivy_mooncake/design.adoc[技术设计]
 * 容器化与云服务
 ** 容器化指南
 *** xref:v6.0/containerization/k8s_deployment.adoc[K8S部署]

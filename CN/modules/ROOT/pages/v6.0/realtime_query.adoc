@@ -1,0 +1,96 @@
+= 实时查询分析快速上手
+:sectnums:
+:sectnumlevels: 5
+
+IvorySQL 提供两种实时分析路径。`ivy_duckdb` 使用 DuckDB 直接分析现有行存表。`ivy_mooncake` 使用 `ivy_moonlink` 将事务表同步到 Apache Iceberg 列存镜像，再用 DuckDB 执行分析查询。
+
+本页用同一张 `trades` 表演示两种路径。请在测试数据库中运行示例。
+
+== 准备环境
+
+旧版文档提供了预装 `pg_duckdb` 和 `pg_mooncake` 的 `0.1` 预览镜像，可在本机体验这两个扩展。
+
+[source,bash]
+----
+docker run --name ivy_mooncake \
+  -e IVORYSQL_PASSWORD=password \
+  -p 127.0.0.1:5432:5432 -p 127.0.0.1:1521:1521 \
+  -v ivy_mooncake_data:/var/lib/ivorysql/data \
+  -v ivy_mooncake_warehouse:/tmp/moonlink_iceberg \
+  registry.highgo.com/mooncake/ivy_mooncake:0.1
+----
+
+在 IvorySQL 6.0 环境安装或部署扩展时，参见 xref:v6.0/htap/ivy_duckdb/user_guide.adoc[ivy_duckdb 使用指南]、xref:v6.0/htap/ivy_mooncake/user_guide.adoc[ivy_mooncake 使用指南]和 xref:v6.0/release_notes.adoc[IvorySQL 6.0 发行说明]。
+
+[[trades-example]]
+== 创建示例表
+
+[source,sql]
+----
+CREATE TABLE trades (
+  id bigint PRIMARY KEY,
+  symbol text,
+  time timestamp,
+  price real
+);
+----
+
+== 准备列存镜像（可选）
+
+体验 `ivy_mooncake` 时，请先在已配置逻辑复制的实例上创建镜像，再插入示例数据。`CASCADE` 会一并创建所需的 `pg_duckdb` 扩展。只体验 `ivy_duckdb` 时，可以直接跳到<<trades-data,插入示例数据>>。
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+
+CALL mooncake.create_table('trades_iceberg', 'trades');
+----
+
+[[trades-data]]
+== 插入示例数据
+
+[source,sql]
+----
+INSERT INTO trades VALUES
+  (1, 'AMD',  '2024-06-05 10:00:00', 119),
+  (2, 'AMZN', '2024-06-05 10:05:00', 207),
+  (3, 'AAPL', '2024-06-05 10:10:00', 155),
+  (4, 'AMZN', '2024-06-05 10:15:00', 151);
+----
+
+== 用 ivy_duckdb 分析行存表
+
+安装并预加载 `pg_duckdb` 后，在当前数据库创建扩展。在分析会话里启用 DuckDB 执行，直接查询 `trades`。
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_duckdb;
+
+SET duckdb.force_execution = true;
+
+SELECT count(*) AS trade_count, avg(price) AS average_price
+FROM trades
+WHERE symbol = 'AMZN';
+
+RESET duckdb.force_execution;
+----
+
+查询结果是两笔交易，平均价格为 179。执行计划的检查方式见 xref:v6.0/htap/ivy_duckdb/user_guide.adoc[ivy_duckdb 使用指南]。
+
+== 用 ivy_mooncake 分析列存镜像
+
+如果已创建 `trades_iceberg`，等待变更同步后，在镜像上运行同样的查询。
+
+[source,sql]
+----
+SELECT count(*) AS trade_count, avg(price) AS average_price
+FROM trades_iceberg
+WHERE symbol = 'AMZN';
+----
+
+镜像应用示例变更后，也会返回两笔交易，平均价格为 179。后续交易仍写入 `trades`，提交的变更由 `ivy_moonlink` 同步。如何验证增量同步见 xref:v6.0/htap/ivy_mooncake/user_guide.adoc[ivy_mooncake 使用指南]。
+
+== 旧版资料
+
+* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E6%8A%80%E6%9C%AF%E7%99%BD%E7%9A%AE%E4%B9%A6-v1.0beta1.docx[ivy_mooncake 技术白皮书（V1.0 beta1）]
+* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E7%94%A8%E6%88%B7%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C-v1.0beta1.docx[ivy_mooncake 用户使用手册（V1.0 beta1）]

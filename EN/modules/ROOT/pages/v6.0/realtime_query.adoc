@@ -1,0 +1,96 @@
+= Real-time Query Analytics Quick Start
+:sectnums:
+:sectnumlevels: 5
+
+IvorySQL offers two paths for real-time analytics. `ivy_duckdb` uses DuckDB to analyze existing IvorySQL row-store tables. `ivy_mooncake` uses `ivy_moonlink` to replicate transactional tables into Apache Iceberg columnstore mirrors, then uses DuckDB to run analytical queries.
+
+This guide uses the same `trades` table for both paths. Run the examples in a test database.
+
+== Set up a test environment
+
+The earlier documentation provides a `0.1` preview image with `pg_duckdb` and `pg_mooncake` already installed. You can use it to try both extensions locally.
+
+[source,bash]
+----
+docker run --name ivy_mooncake \
+  -e IVORYSQL_PASSWORD=password \
+  -p 127.0.0.1:5432:5432 -p 127.0.0.1:1521:1521 \
+  -v ivy_mooncake_data:/var/lib/ivorysql/data \
+  -v ivy_mooncake_warehouse:/tmp/moonlink_iceberg \
+  registry.highgo.com/mooncake/ivy_mooncake:0.1
+----
+
+To install or deploy the extensions on IvorySQL 6.0, see the xref:v6.0/htap/ivy_duckdb/user_guide.adoc[ivy_duckdb user guide], the xref:v6.0/htap/ivy_mooncake/user_guide.adoc[ivy_mooncake user guide], and the xref:v6.0/release_notes.adoc[IvorySQL 6.0 release notes].
+
+[[trades-example]]
+== Create the sample table
+
+[source,sql]
+----
+CREATE TABLE trades (
+  id bigint PRIMARY KEY,
+  symbol text,
+  time timestamp,
+  price real
+);
+----
+
+== Set up the columnstore mirror (optional)
+
+To try `ivy_mooncake`, create the mirror on an instance configured for logical replication before inserting the sample data. `CASCADE` also creates the required `pg_duckdb` extension. To try `ivy_duckdb` on its own, skip to <<trades-data,Insert the sample data>>.
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+
+CALL mooncake.create_table('trades_iceberg', 'trades');
+----
+
+[[trades-data]]
+== Insert the sample data
+
+[source,sql]
+----
+INSERT INTO trades VALUES
+  (1, 'AMD',  '2024-06-05 10:00:00', 119),
+  (2, 'AMZN', '2024-06-05 10:05:00', 207),
+  (3, 'AAPL', '2024-06-05 10:10:00', 155),
+  (4, 'AMZN', '2024-06-05 10:15:00', 151);
+----
+
+== Analyze the row-store table with ivy_duckdb
+
+After installing and preloading `pg_duckdb`, create the extension in the current database. Enable DuckDB execution in your analytics session and query `trades` directly.
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_duckdb;
+
+SET duckdb.force_execution = true;
+
+SELECT count(*) AS trade_count, avg(price) AS average_price
+FROM trades
+WHERE symbol = 'AMZN';
+
+RESET duckdb.force_execution;
+----
+
+The query returns two trades with an average price of 179. For instructions on checking the execution plan, see the xref:v6.0/htap/ivy_duckdb/user_guide.adoc[ivy_duckdb user guide].
+
+== Analyze the columnstore mirror with ivy_mooncake
+
+If you created `trades_iceberg`, wait for replication to apply the inserts, then run the same query against the mirror.
+
+[source,sql]
+----
+SELECT count(*) AS trade_count, avg(price) AS average_price
+FROM trades_iceberg
+WHERE symbol = 'AMZN';
+----
+
+After the mirror applies the sample inserts, it also returns two trades with an average price of 179. Continue writing trades to `trades`. `ivy_moonlink` replicates the committed changes. See the xref:v6.0/htap/ivy_mooncake/user_guide.adoc[ivy_mooncake user guide] to verify incremental replication.
+
+== Earlier documentation
+
+* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/EN/modules/ROOT/attachments/ivy_mooncake-technical-whitepaper-v1.0beta1.docx[ivy_mooncake Technical White Paper (V1.0 beta1)]
+* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/EN/modules/ROOT/attachments/ivy_mooncake-user-manual-v1.0beta1.docx[ivy_mooncake User Manual (V1.0 beta1)]

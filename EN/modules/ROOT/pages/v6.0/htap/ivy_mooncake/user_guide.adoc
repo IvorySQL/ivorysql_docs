@@ -1,0 +1,54 @@
+= ivy_mooncake Use Cases and User Guide
+:sectnums:
+:sectnumlevels: 5
+
+Use `ivy_mooncake` for workloads such as trading dashboards and operational reports that continuously query recent business data. Applications write to IvorySQL row-store tables and reports query the corresponding Iceberg columnstore mirrors. Plan storage for the mirrors and monitor replication progress.
+
+== Set up the extensions and logical replication
+
+Choose an https://github.com/IvorySQL/ivy_mooncake[ivy_mooncake build] that matches your IvorySQL version and install its `ivy_duckdb` dependency. Follow the instructions for the same release to configure `ivy_moonlink` and mirror storage, whether building from source or deploying an image.
+
+In `postgresql.conf`, add `pg_duckdb` and `pg_mooncake` to `shared_preload_libraries`, keep the existing entries, and set `wal_level` to `logical`. If you installed from source and your release loads the DuckDB community Mooncake extension, set `duckdb.allow_community_extensions` to `true` as described in the project's installation guide. Restart the instance and create the extension in the target database.
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+----
+
+== Create a mirror and verify incremental replication
+
+In a test database, create the xref:v6.0/realtime_query.adoc#trades-example[sample table] with its primary key. Keep `trades` empty while creating `trades_iceberg`.
+
+[source,sql]
+----
+CALL mooncake.create_table('trades_iceberg', 'trades');
+----
+
+xref:v6.0/realtime_query.adoc#trades-data[Insert the sample data] and commit it, then wait for the mirror to apply the changes. This query should return two AMZN trades.
+
+[source,sql]
+----
+SELECT count(*) AS trade_count, avg(price) AS average_price
+FROM trades_iceberg
+WHERE symbol = 'AMZN';
+----
+
+Insert a third AMZN trade into the source. If autocommit is disabled in your client, commit the transaction before repeating the mirror query above. The count increases from 2 to 3 once the mirror applies the change.
+
+[source,sql]
+----
+INSERT INTO trades VALUES (5, 'AMZN', '2024-06-05 10:20:00', 180);
+----
+
+== Check replication
+
+A mirror can take time to reflect a commit on the source. If the result remains stale, confirm the source commit and check the `ivy_moonlink` worker, the logical replication slot used for ingestion, and mirror storage.
+
+[source,sql]
+----
+SELECT slot_name, active, restart_lsn, confirmed_flush_lsn
+FROM pg_replication_slots
+WHERE slot_type = 'logical';
+----
+
+Identify the relevant slot in the result. Its activity and advancing replication positions help diagnose ingestion. Verify what users can actually see in the mirror by querying for a known change. See the xref:v6.0/htap/ivy_mooncake/design.adoc[ivy_mooncake technical design] for the data path and recovery behavior.
