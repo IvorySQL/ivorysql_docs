@@ -1,10 +1,11 @@
 name: Build , Push to web, Deploy Antora Docs
 
 on:
-  pull_request_target:
-    types:
-      - closed
-  create:
+  push:
+    branches:
+      - master
+      - 'v[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
     inputs:
       source_branch:
@@ -14,23 +15,16 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'create' || github.event.pull_request.merged == true
     permissions:
       contents: write
       pull-requests: write
 
     steps:
-      - name: PR was merged
-        if: github.event.pull_request.number != ''
-        run: |
-          echo "PR #${{ github.event.pull_request.number }} was merged into ${{ github.event.pull_request.base.ref }}."
-          echo "Head commit was: ${{ github.event.pull_request.head.sha }}"
-          
       - name: Checkout Documentation Repository (ivorysql_doc)
         uses: actions/checkout@v4
         with:
           path: ivorysql_doc
-          ref: ${{ inputs.source_branch || github.ref }}
+          ref: ${{ inputs.source_branch || github.sha }}
 
       - name: Checkout Doc Builder Repository (doc_builder)
         uses: actions/checkout@v4
@@ -107,10 +101,10 @@ jobs:
             fi
           done
 
-      - name: Pin PDF assembler to merged PR branch
+      - name: Pin PDF assembler to source branch
         working-directory: ./ivory-doc-builder
         env:
-          MERGED_BRANCH: ${{ inputs.source_branch || github.event.pull_request.base.ref || github.ref_name }}
+          MERGED_BRANCH: ${{ inputs.source_branch || github.ref_name }}
           COMPONENT_NAME: ivorysql-doc
         run: |
           if [[ -z "${MERGED_BRANCH}" ]]; then
@@ -136,7 +130,7 @@ jobs:
         working-directory: ./www_publish_target
         env:
           LATEST_VERSION: ${{ steps.latest_version_step.outputs.version }}
-          MERGED_PR_BASE: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          MERGED_PR_BASE: ${{ inputs.source_branch || github.ref_name }}
         run: |
           set -euo pipefail
 
@@ -201,7 +195,7 @@ jobs:
       - name: Copy English PDF export into web repo
         working-directory: ./ivory-doc-builder
         env:
-          MERGED_BRANCH: ${{ inputs.source_branch || github.event.pull_request.base.ref || github.ref_name }}
+          MERGED_BRANCH: ${{ inputs.source_branch || github.ref_name }}
           COMPONENT_NAME: ivorysql-doc
         run: |
           set -euo pipefail
@@ -234,7 +228,7 @@ jobs:
       - name: Copy Chinese PDF export into web repo
         working-directory: ./ivory-doc-builder
         env:
-          MERGED_BRANCH: ${{ inputs.source_branch || github.event.pull_request.base.ref || github.ref_name }}
+          MERGED_BRANCH: ${{ inputs.source_branch || github.ref_name }}
           COMPONENT_NAME: ivorysql-doc
         run: |
           set -euo pipefail
