@@ -391,46 +391,46 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 * zjncs
 * zourenli
 * ZQ051031
-* 曹泽阳（Zeyang Cao）
-* 陈永祺（Yongqi Chen）
-* 杜欣蔓（Xinman Du）
-* 高思贤（Sixian Gao）
-* 高雪玉（Xueyu Gao）
-* 葛林锋（Linfeng Ge）
-* 龚旺（0xlally）
-* 郭昊添（Haotian Guo）
-* 侯启明（Qiming Hou）
-* 胡凯翔（kaix-rbq）
-* 矫顺田（Shuntian Jiao）
-* 李木长（Muchang Li）
-* 李欣晨（Xinchen Li）
-* 李学辛（PointerL）
-* 梁翔宇（Xiangyu Liang）
-* 林赫俊（Hejun Lin）
-* 林涛（Tao Lin）
-* 刘书豪（Hayne01）
-* 刘晓辉（Xiaohui Liu）
-* 路翔宇（Xiangyu Lu）
-* 吕新杰（Xinjie LYU）
-* 马培翔（Peixiang Ma）
-* 牟海沛（Haipei Mou）
-* 潘振浩（Zhenhao Pan）
-* 乔梦妍（Mengyan Qiao）
-* 任傲轩（Aoxuan Ren）
-* 石卓妍（Zhuoyan Shi）
-* 隋戈（Ge Sui）
-* 陶郑（Zheng Tao）
-* 王诗焱（Shiyan Wang）
-* 王泽浩（Zehao Wang）
-* 王正林（3296442201）
-* 夏若涵（Ruohan Xia）
-* 许龄允（Lingyun Xu）
-* 杨笑语（Cornation）
-* 翟傲寒（Aohan Zhai）
-* 张航睿（feitiansiyan）
-* 张哲（Zhe Zhang）
-* 赵法威（Fawei Zhao）
-* 郑悦（Yue Zheng）
+* 曹泽阳
+* 陈永祺
+* 杜欣蔓
+* 高思贤
+* 高雪玉
+* 葛林锋
+* 龚旺
+* 郭昊添
+* 侯启明
+* 胡凯翔
+* 矫顺田
+* 李木长
+* 李欣晨
+* 李学辛
+* 梁翔宇
+* 林赫俊
+* 林涛
+* 刘书豪
+* 刘晓辉
+* 路翔宇
+* 吕新杰
+* 马培翔
+* 牟海沛
+* 潘振浩
+* 乔梦妍
+* 任傲轩
+* 石卓妍
+* 隋戈
+* 陶郑
+* 王诗焱
+* 王泽浩
+* 王正林
+* 夏若涵
+* 许龄允
+* 杨笑语
+* 翟傲寒
+* 张航睿
+* 张哲
+* 赵法威
+* 郑悦
 
 == 变更记录
 
