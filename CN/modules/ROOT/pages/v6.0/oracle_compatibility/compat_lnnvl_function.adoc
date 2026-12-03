@@ -99,7 +99,7 @@ SELECT count(*) FROM lnnvl_test;                         -- 期望：5
 
 -- 2 + 3 = 5，条件与其 LNNVL 覆盖全表，无行丢失
 -- 若改用 NOT，两者之和会小于总行数
-SELECT count(*) FROM lnnvl_test WHERE NOT (v >= 0.2);    -- 期望：2，合计仅 4
+SELECT count(*) FROM lnnvl_test WHERE NOT (v >= 0.2);    -- 期望：1
 ----
 
 === NOT IN 遇含 NULL 的子查询
