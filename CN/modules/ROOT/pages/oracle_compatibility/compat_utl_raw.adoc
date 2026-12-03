@@ -1,0 +1,67 @@
+:sectnums:
+:sectnumlevels: 5
+:note-caption: 注意
+
+= UTL_RAW 包
+
+== 目的
+
+`UTL_RAW.CAST_TO_RAW` 将 `VARCHAR2` 文本转换为 `RAW`，保留文本在当前数据库编码中的字节。
+
+== 功能说明
+
+需要将文本的原始字节写入 `RAW` 列，或传给接收 `RAW` 参数的函数时，可以使用 `CAST_TO_RAW`。
+
+`UTL_RAW` 由 `ivorysql_ora` 扩展提供。以下示例使用 IvorySQL 的 `psql` 连接 Oracle 兼容端口（默认 1521），该端口会自动为会话启用 Oracle 兼容模式。
+
+=== 接口
+
+[source,sql]
+----
+FUNCTION CAST_TO_RAW(c IN VARCHAR2) RETURN RAW;
+----
+
+输入 `NULL` 时返回 `NULL`。空字符串由 `ivorysql.enable_emptystring_to_NULL` 控制。该参数为默认值 `on` 时返回 `NULL`，设为 `off` 时返回零字节的 `RAW`。
+
+=== 兼容范围
+
+==== 函数
+
+IvorySQL 当前只实现了 Oracle `UTL_RAW` 中的 `CAST_TO_RAW` 函数。原版包还提供 `CAST_TO_VARCHAR2`、`CONVERT`、`BIT_AND` 和 `CONCAT` 等函数。 https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/UTL_RAW.html[Oracle UTL_RAW 参考]
+
+==== 常量
+
+Oracle 的二进制数值转换函数用以下常量指定多字节数值的字节顺序。
+
+- `BIG_ENDIAN`（1）表示大端序，最高有效字节在前。
+- `LITTLE_ENDIAN`（2）表示小端序，最低有效字节在前。
+- `MACHINE_ENDIAN`（3）表示使用数据库服务器的本机字节序。
+
+IvorySQL 保留了这三个常量。`CAST_TO_RAW` 按原顺序返回文本字节。
+
+[NOTE]
+====
+这些常量可在 PL/iSQL 中引用。直接在 SQL 的 `SELECT` 中引用会报无效标识符。
+====
+
+== 使用示例
+
+=== 转换 ASCII 文本
+
+[source,sql]
+----
+SELECT UTL_RAW.CAST_TO_RAW('ABC') AS raw_value,
+       RAWTOHEX(UTL_RAW.CAST_TO_RAW('ABC')) AS hex_value;
+----
+
+默认十六进制显示格式下，`raw_value` 为 `\x414243`。`hex_value` 为 `414243`，是 xref:oracle_builtin_functions/rawtohex.adoc[RAWTOHEX] 返回的十六进制文本。
+
+=== 转换多字节文本
+
+[source,sql]
+----
+SELECT pg_catalog.getdatabaseencoding() AS db_encoding,
+       pg_catalog.encode(UTL_RAW.CAST_TO_RAW('你好'), 'hex') AS raw_hex;
+----
+
+数据库编码为 `UTF8` 时，`raw_hex` 为 `e4bda0e5a5bd`。其他数据库编码下，结果反映该编码中的字节。

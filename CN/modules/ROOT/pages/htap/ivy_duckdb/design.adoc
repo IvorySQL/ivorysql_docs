@@ -1,0 +1,26 @@
+= ivy_duckdb 技术设计
+:sectnums:
+:sectnumlevels: 5
+
+`ivy_duckdb` 是 `pg_duckdb` 在 IvorySQL 上的适配。它把 DuckDB 的向量化执行引擎嵌入 IvorySQL，支持直接分析原有行存表。
+
+== 查询执行路径
+
+[literal]
+----
+SQL 客户端 -> IvorySQL -> pg_duckdb / DuckDB -> 扫描 IvorySQL 行存表
+----
+
+客户端使用原有数据库连接提交 SQL。对仅访问 IvorySQL 表的查询，`duckdb.force_execution` 控制是否尝试交给 DuckDB 执行。使用 DuckDB 专属能力的查询也可以由该扩展处理。DuckDB 执行支持的扫描、过滤和聚合，再通过 IvorySQL 连接返回结果。业务仍可使用原来的表、索引和写入接口。
+
+== SQL 与类型边界
+
+执行过程中，扩展需要在 IvorySQL 和 DuckDB 之间传递查询、列类型和结果。`ivy_duckdb` 包含面向 IvorySQL Oracle 兼容类型的适配。具体能否执行仍取决于 SQL 所用的操作符、函数、数据类型和安装的扩展版本。
+
+验证时可以对同一条 SQL 分别记录 IvorySQL 和 DuckDB 路径的 `EXPLAIN`、结果和耗时。日期时间、数值精度和隐式转换适合纳入对照用例。
+
+== 资源和数据读取
+
+DuckDB 查询在实例内运行，会与事务业务共享 CPU、内存和 I/O。DuckDB 的内存与线程参数按使用 DuckDB 的连接生效，因此并发分析时需要按连接数评估资源。直接分析原表时，查询读取原表数据。需要持续维护列存副本时，见 xref:htap/ivy_mooncake/design.adoc[ivy_mooncake 技术设计]。
+
+配置项及版本说明见 https://github.com/IvorySQL/ivy_duckdb[ivy_duckdb 项目]和 https://github.com/IvorySQL/ivy_duckdb/blob/main/docs/settings.md[DuckDB 配置参考]。

@@ -1,0 +1,193 @@
+= 实时查询分析
+:sectnums:
+:sectnumlevels: 5
+
+== 概述
+
+`ivy_mooncake` 是 https://github.com/Mooncake-Labs/pg_mooncake[pg_mooncake] 的 IvorySQL 发行版。这个 PostgreSQL 扩展为事务表创建 Apache Iceberg 列存镜像，支持低延迟的分析（OLAP）查询，面向亚秒级数据新鲜度。
+
+* *实时摄取*：`ivy_moonlink` 将源表已提交的 `INSERT`、`UPDATE` 和 `DELETE` 同步到镜像，支持流式和批量写入。
+* *快速分析*：由 DuckDB 加速。本页用 Oracle 模式下的实测对比说明如何检查执行计划和查询耗时。
+* *PostgreSQL 原生*：可以用查询普通 PostgreSQL 表的方式查询列存镜像。
+* *Iceberg 原生*：兼容的查询引擎可以通过相应的目录和存储配置访问已发布的 Iceberg 数据。
+
+== 文档下载
+
+* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E6%8A%80%E6%9C%AF%E7%99%BD%E7%9A%AE%E4%B9%A6-v1.0beta1.docx[ivy_mooncake 技术白皮书（V1.0 beta1）]
+* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E7%94%A8%E6%88%B7%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C-v1.0beta1.docx[ivy_mooncake 用户使用手册（V1.0 beta1）]
+
+== 安装
+
+=== 使用 Docker 运行（预览版）
+
+`ivy_mooncake:0.3` 基于 IvorySQL 6.0（PostgreSQL 19.0），预装 `pg_duckdb` 和 `pg_mooncake`。在终端输入测试密码并启动容器。
+
+[source,bash]
+----
+read -rsp 'IvorySQL 测试密码：' IVORYSQL_PASSWORD
+printf '\n'
+export IVORYSQL_PASSWORD
+docker run -d --name ivy_mooncake_10 \
+  -e IVORYSQL_PASSWORD \
+  registry.highgo.com/mooncake/ivy_mooncake:0.3
+unset IVORYSQL_PASSWORD
+
+docker exec -it ivy_mooncake_10 bash
+----
+
+如果容器已在运行，直接执行 `docker exec -it ivy_mooncake_10 bash`。后续 `psql` 命令均在容器内运行。
+
+如需独立安装或配置扩展，参见 xref:htap/ivy_duckdb/user_guide.adoc[ivy_duckdb 使用指南]和 xref:htap/ivy_mooncake/user_guide.adoc[ivy_mooncake 使用指南]。
+
+== 快速开始
+
+以下示例在同一个测试容器中验证 PG 与 Oracle 模式的镜像同步，并比较 Oracle 模式下 DuckDB 开关前后的执行路径。每组示例使用独立的表名，首次执行时这些表应尚未创建。
+
+[[pg-mode]]
+=== PG 模式验证镜像同步
+
+在容器内连接 `5432`。
+
+[source,bash]
+----
+psql -X -p 5432 -U ivorysql -d postgres -v ON_ERROR_STOP=1
+----
+
+[source,sql]
+----
+SELECT version();
+SHOW ivorysql.compatible_mode;
+
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+
+SELECT extname, extversion
+FROM pg_extension
+WHERE extname IN ('pg_duckdb', 'pg_mooncake')
+ORDER BY extname;
+
+CREATE TABLE htap_test_source (id integer PRIMARY KEY, amount integer);
+INSERT INTO htap_test_source VALUES (1, 10), (2, 20);
+
+CALL mooncake.create_table('htap_test_mirror', 'htap_test_source');
+SELECT COUNT(*) AS rows, SUM(amount) AS total FROM htap_test_mirror;
+
+UPDATE htap_test_source SET amount = 25 WHERE id = 2;
+SELECT COUNT(*) AS rows, SUM(amount) AS total FROM htap_test_mirror;
+----
+
+`ivorysql.compatible_mode` 应返回 `pg`。实测扩展版本为 `pg_duckdb 1.2.2` 和 `pg_mooncake 0.3.0`。两次镜像查询的 `rows` 值均为 2，金额合计从 `30` 变为 `35`。若镜像尚未应用变更，等待同步后再查询。
+
+[[oracle-mode]]
+=== Oracle 模式验证镜像和 DuckDB 执行计划
+
+在 `psql` 中输入 `\q` 返回容器终端，再连接 `1521`。
+
+[source,bash]
+----
+psql -X -p 1521 -U ivorysql -d postgres -v ON_ERROR_STOP=1
+----
+
+[source,sql]
+----
+SHOW ivorysql.compatible_mode;
+SELECT CAST(42 AS NUMBER(10,0)) FROM dual;
+
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+
+CREATE TABLE htap_ora_source (
+    id NUMBER(10,0) PRIMARY KEY,
+    amount NUMBER(10,2),
+    channel VARCHAR2(12)
+);
+
+INSERT INTO htap_ora_source VALUES (1, 10.50, 'online');
+INSERT INTO htap_ora_source VALUES (2, 20.00, 'store');
+
+SET duckdb.force_execution = off;
+EXPLAIN (COSTS OFF)
+SELECT channel, SUM(amount) FROM htap_ora_source GROUP BY channel;
+
+SET duckdb.force_execution = on;
+EXPLAIN (COSTS OFF)
+SELECT channel, SUM(amount) FROM htap_ora_source GROUP BY channel;
+
+SELECT channel, SUM(amount)
+FROM htap_ora_source
+GROUP BY channel
+ORDER BY channel;
+
+RESET duckdb.force_execution;
+
+CALL mooncake.create_table('htap_ora_mirror', 'htap_ora_source');
+SELECT COUNT(*) AS rows, SUM(amount) AS total FROM htap_ora_mirror;
+
+UPDATE htap_ora_source SET amount = 25.00 WHERE id = 2;
+SELECT COUNT(*) AS rows, SUM(amount) AS total FROM htap_ora_mirror;
+----
+
+`ivorysql.compatible_mode` 应返回 `oracle`。关闭强制执行时，本例的计划显示 `HashAggregate` 和 `Seq Scan`。开启后显示 `Custom Scan (DuckDBScan)`。两次镜像查询的 `rows` 值均为 2，金额合计从 `30.50` 变为 `35.50`。
+
+`duckdb.force_execution` 控制当前会话中符合条件的查询是否强制交给 DuckDB。设为 `off` 时，普通表查询走默认规划流程。Mooncake 镜像表由 DuckDB 扫描插件读取。
+
+[[oracle-query-timing]]
+=== 用 200 万行数据对比查询耗时
+
+继续使用 Oracle 模式。在同一张业务原表上按区域统计去重客户数。
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+
+CREATE TABLE htap_bench_orders (
+    region_id INT,
+    customer_id INT,
+    amount NUMBER(10,2)
+);
+
+INSERT INTO htap_bench_orders
+SELECT MOD(n, 32), MOD(n, 180013), MOD(n, 10000) / 100.0
+FROM pg_catalog.generate_series(1, 2000000) AS g(n);
+
+ANALYZE htap_bench_orders;
+----
+
+在 `psql` 中开启 `\timing`，记录两次 `SELECT` 后的 `Time`。可交替执行多轮，取每种设置的中位耗时。
+
+[source,sql]
+----
+\timing on
+
+SET duckdb.force_execution = off;
+
+SELECT region_id, COUNT(DISTINCT customer_id) AS unique_customers
+FROM htap_bench_orders
+GROUP BY region_id
+ORDER BY region_id;
+
+SET duckdb.force_execution = on;
+
+SELECT region_id, COUNT(DISTINCT customer_id) AS unique_customers
+FROM htap_bench_orders
+GROUP BY region_id
+ORDER BY region_id;
+
+EXPLAIN (COSTS OFF)
+SELECT region_id, COUNT(DISTINCT customer_id) AS unique_customers
+FROM htap_bench_orders
+GROUP BY region_id
+ORDER BY region_id;
+
+RESET duckdb.force_execution;
+\timing off
+----
+
+在本地 `linux/amd64` 测试容器中，每种设置各执行三次。两种设置返回的 32 组结果一致。
+
+[cols="1,2,1",options="header"]
+|===
+| `duckdb.force_execution` | 三次查询耗时 | 中位耗时
+| `off` | 2.23 秒、1.83 秒、1.71 秒 | 1.83 秒
+| `on` | 0.52 秒、0.30 秒、0.45 秒 | 0.45 秒
+|===
+
+本次查询开启 DuckDB 强制执行后约加速 *4.1 倍*。用 `EXPLAIN` 中的 `Custom Scan (DuckDBScan)` 确认执行路径，用 `SELECT` 的实测耗时比较性能。

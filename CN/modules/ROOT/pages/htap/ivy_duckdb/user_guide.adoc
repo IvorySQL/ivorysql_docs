@@ -1,0 +1,30 @@
+= ivy_duckdb 使用场景与指南
+:sectnums:
+:sectnumlevels: 5
+
+`ivy_duckdb` 适合直接在 IvorySQL 行存表上运行报表、分组聚合和临时分析。业务继续向原表写入，分析会话可以把支持的查询交给 DuckDB 执行。如果需要维护一份可持续同步的 Iceberg 列存镜像，参见 xref:htap/ivy_mooncake/user_guide.adoc[ivy_mooncake 使用指南]。
+
+== 准备扩展
+
+选择与当前 IvorySQL 版本匹配的 https://github.com/IvorySQL/ivy_duckdb[ivy_duckdb 构建]。安装文件后，在 `postgresql.conf` 的 `shared_preload_libraries` 中加入 `pg_duckdb`，保留已有的库，再重启实例。
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_duckdb;
+----
+
+扩展在数据库级创建。请在运行报告的目标数据库中执行此命令。若分析角色需要使用 DuckDB，请按部署要求配置 https://github.com/IvorySQL/ivy_duckdb/blob/main/docs/settings.md#duckdbpostgres_role[`duckdb.postgres_role`]，并授予访问相关表所需的权限。
+
+== 确认原表查询使用 DuckDB
+
+参见 xref:realtime_query.adoc#oracle-mode[Oracle 模式的实测示例]。它在同一个会话中对 `htap_ora_source` 的分组查询分别运行 `EXPLAIN (COSTS OFF)`。`duckdb.force_execution` 关闭时显示 `HashAggregate` 和 `Seq Scan`，开启时显示 `Custom Scan (DuckDBScan)`。
+
+如需比较耗时，参见 xref:realtime_query.adoc#oracle-query-timing[200 万行查询对比]。在生产中使用代表性 SQL 验证结果和性能，尤其是包含 Oracle 兼容类型、隐式转换或专用函数的查询。
+
+== 管理分析会话
+
+* 建议先在专用会话中启用 `duckdb.force_execution`，完成分析后还原会话设置。
+* 并发分析时，检查 https://github.com/IvorySQL/ivy_duckdb/blob/main/docs/settings.md#resource-management[每个连接的 DuckDB 内存和线程配置]。
+* 查询报错时，记录 SQL、数据类型和执行计划。对于普通行存查询，可以关闭 `duckdb.force_execution`，用 IvorySQL 执行同一条 SQL 作为对照。
+
+执行链路和兼容边界参见 xref:htap/ivy_duckdb/design.adoc[ivy_duckdb 技术设计]。
