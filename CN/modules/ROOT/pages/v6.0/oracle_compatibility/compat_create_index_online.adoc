@@ -86,9 +86,6 @@ JOIN pg_class c ON c.oid = i.indexrelid
 WHERE c.relname LIKE '%idx_part_online%'
 ORDER BY c.relname;
 -- 期望：idx_part_online（父）及两个分区子索引 indisvalid = t
-
--- 分区表 ONLINE + TABLESPACE
-CREATE INDEX idx_part_online_tbs ON tbl_ci_part (region) ONLINE TABLESPACE pg_default;
 ----
 
 === CONCURRENTLY 与 ONLINE 互斥

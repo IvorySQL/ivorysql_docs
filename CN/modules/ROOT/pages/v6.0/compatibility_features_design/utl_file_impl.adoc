@@ -5,121 +5,153 @@
 
 == 目的
 
-IvorySQL 实现 Oracle 的 `UTL_FILE` 包，提供服务端文本文件 I/O 能力，支持文件的打开、关闭、读写、刷新、位置定位、属性查询以及复制、删除和重命名。其公开 API、打开模式、行长限制、最多 50 个同时打开文件的上限以及异常命名均与 Oracle 保持一致。用户示例见 xref:v6.0/oracle_compatibility/compat_utl_file.adoc[UTL_FILE 包]。
+IvorySQL 的 `UTL_FILE` 包提供服务端文件的打开、关闭、读写、刷新、定位、属性查询、复制、删除和重命名功能。它提供部分 Oracle 兼容接口，具体使用及兼容性边界见 link:compat_utl_file.adoc[UTL_FILE 包]。
 
-实现同时补齐了 PostgreSQL 内置文件函数不具备的两层安全机制：
-
-* `sys.utl_file_directory` 注册表，以白名单方式限定可访问目录，对应 Oracle 的目录对象；
-* `utl_file.umask` GUC 参数，控制 `FOPEN` 创建文件的权限掩码。
+文件由数据库服务进程访问。`sys.utl_file_directory` 登记允许访问的目录，`utl_file.umask` 控制 `FOPEN` 新建文件的权限掩码。
 
 == 实现说明
 
 === 代码组织与调用关系
 
+下表路径均相对于 `contrib/ivorysql_ora/`。
+
 [cols="3,3",options="header"]
 |===
 |源码路径 |职责
-|`contrib/ivorysql_ora/src/builtin_packages/utl_file/utl_file--1.0.sql` |注册 C 入口 `sys.ora_utl_file_*`、复合类型（`ORA_UTL_FILE_FILE_TYPE`、`ora_utl_file_fgetattr_result`）、`sys.utl_file_directory` 表，以及 `UTL_FILE` 包说明与包体
-|`contrib/ivorysql_ora/src/builtin_packages/utl_file/utl_file.c` |C 实现：路径安全检查、句柄槽位管理、基于 stdio 的 I/O、umask GUC 钩子
-|`contrib/ivorysql_ora/sql/utl_file.sql` |回归用例
-|`contrib/ivorysql_ora/expected/utl_file.out` |预期结果
-|`Makefile`、`meson.build`、`ivorysql_ora_merge_sqls` |新目录的构建集成与 SQL 合并
-|`src/ivorysql_ora.c` |在 `_PG_init` 中声明 `utl_file.umask` 自定义 GUC
+|`src/builtin_packages/utl_file/utl_file--1.0.sql` |定义 `sys.ora_utl_file_*` 底层函数、`ora_utl_file_fgetattr_result` 复合类型、目录表和 `UTL_FILE` 包。
+|`src/builtin_packages/utl_file/utl_file.c` |实现路径检查、句柄槽位、stdio I/O、资源清理及 umask 钩子。
+|`sql/utl_file.sql`、`sql/utl_file_putf.sql` 及 `expected/` 下同名 `.out` 文件 |包接口、句柄生命周期和多字节格式化写入的回归用例及预期结果。
+|`Makefile`、`meson.build`、`ivorysql_ora_merge_sqls`、`gensql.pl` |编译共享库，并依据 SQL 路径清单和版本生成扩展安装脚本。
+|`src/ivorysql_ora.c` |在 `_PG_init()` 中注册 `utl_file.umask`。
 |===
+
+主要调用关系如下（省略参数检查和错误分支）：
 
 [source,text]
 ----
-UTL_FILE.FOPEN(location, filename, open_mode, max_linesize)
-    → 包体: file.id := sys.ora_utl_file_fopen(location, filename, open_mode, max_linesize)
-    → ora_utl_file_fopen() → get_safe_path() → fopen() → reserve_slot()
+UTL_FILE.FOPEN(...)
+    → sys.ora_utl_file_fopen(...)
+    → get_safe_path() → 临时切换 umask → fopen() → 恢复 umask → reserve_slot()
 UTL_FILE.PUT_LINE(file, buffer, autoflush)
     → sys.ora_utl_file_put_line(file.id, buffer, autoflush)
-    → ora_utl_file_put_line() → get_file_handle_from_slot() → fprintf()/fflush()
+    → do_put() → do_write() → 编码转换、长度检查、fwrite()
+    → put_lines() → fputc('\n') → 按 autoflush 决定是否 fflush()
 UTL_FILE.GET_LINE(file, buffer, len)
     → sys.ora_utl_file_get_line(file.id, len)
-    → ora_utl_file_get_line() → get_line()（文件末尾返回 NULL）
+    → get_line() → fgetc()/ungetc() → 编码校验和转换
+    → 返回 TEXT；若因 EOF 未读到任何字符，则抛出 NO_DATA_FOUND
 ----
 
-包体中的 `UTL_FILE.*` 子程序只是薄封装：拆开复合文件句柄，把数字槽位 id 转发给 `sys.ora_utl_file_*` C 入口。`FOPEN_NCHAR`/`GET_LINE_NCHAR`/`PUT_LINE_NCHAR` 显式传入编码名 `UTF8`；不带编码参数的 `FOPEN` 使用数据库编码。
+公开句柄是包内记录 `UTL_FILE.FILE_TYPE`，包含 `id`、`datatype` 和 `byte_mode`；不存在 `sys.ora_utl_file_file_type` SQL 类型。包体将 `file.id` 转交底层函数，后者通过 C 入口或 SQL 包装重载完成操作。
+
+`FOPEN` 使用数据库编码，`FOPEN_NCHAR` 在打开时显式传入 `'UTF8'`。实际编码保存在 C 槽位中，`GET_LINE_NCHAR`、`PUT_LINE_NCHAR` 不重新设置编码，也不检查记录的 `datatype`。`PUT_LINE_NCHAR` 固定启用刷新；当前没有实现字节打开模式。
 
 === 安全模型
 
 ==== 目录注册表
 
-访问被限制在注册于 `sys.utl_file_directory (dirname name PRIMARY KEY, dir TEXT)` 的目录内。先 `REVOKE ALL ... FROM PUBLIC` 再 `GRANT SELECT TO PUBLIC`，即只有超级用户能维护注册表，普通用户只读可见。
+安装脚本创建 `sys.utl_file_directory(dirname name PRIMARY KEY, dir TEXT)`，撤销 `PUBLIC` 的全部权限后授予 `SELECT`。表所有者、超级用户或获得相应表权限的角色可以维护登记。该表不提供按用户分别授予目录 `READ`/`WRITE` 的权限模型。
 
-所有把 `location` + `filename` 拼接为文件系统路径的操作都要经过 `get_safe_path()`：
+需要文件路径的操作均经过 `get_safe_path()`；复制和重命名分别检查源、目标路径：
 
-. `safe_named_location()` 按 `dirname` 精确等值查找（有意不用 `LIKE`，避免 `_`/`%` 的特殊语义），命中则替换为注册路径。
-. 拼出完整路径后先做 `canonicalize_path()` 规范化。
-. `check_secure_locality()` 通过缓存的 SPI 查询，用带显式 `/` 处理的前缀比较验证规范化后的路径位于某个已注册目录之内：
+. `safe_named_location()` 按 `dirname` 等值查找别名，命中非空路径时替换，否则将 `location` 当作路径。
+. 拼接目录、`/` 和 `filename`，调用 `canonicalize_path()` 规范化。
+. `check_secure_locality()` 执行 SPI 查询，检查完整路径是否位于某个登记目录之下。
+
+内部查询如下，`$1` 由 C 层绑定，不是可独立执行的无参数 SQL：
 
 [source,text]
 ----
 SELECT 1 FROM sys.utl_file_directory
-  WHERE CASE WHEN substring(dir from '.$') = '/' THEN
+WHERE CASE WHEN substring(dir from '.$') = '/' THEN
     substring($1, 1, length(dir)) = dir
-  ELSE
+ELSE
     substring($1, 1, length(dir) + 1) = dir || '/'
-  END
+END
 ----
 
-没有任何注册目录命中时报 `INVALID_PATH`（`errdetail: File location is invalid.`，`errhint: locality is not found in sys.utl_file_directory table`）。由于检查在规范化后的完整路径上进行，`..` 之类的路径穿越在匹配前已被解析成真实路径，无法把写入范围偷渡到注册目录之外。
+等值比较避免 `_`、`%` 的通配语义，分隔符检查避免误匹配同名前缀的同级目录。SPI 缓存查询计划，每次仍查询登记表；无匹配行时抛出 `INVALID_PATH`。
+
+检查允许访问子目录，但只规范化路径字符串，不解析符号链接，不能视为文件系统沙箱。删除登记影响后续打开，已经打开的句柄不重新检查目录表。
 
 ==== utl_file.umask
 
-`FOPEN` 创建的文件权限为 `fopen()` 的默认模式套用 `utl_file.umask` 掩码（默认 `0077`）。实现上在 `fopen()` 调用前后用 `umask()` 保存/恢复进程级掩码，不影响进程中的其他操作。
+`utl_file.umask` 是默认值为 `'0077'` 的字符串 GUC，声明为 `PGC_USERSET`，修改权限由 check 钩子限制：
 
-该 GUC 以字符串类型声明，并挂载 check/assign 钩子：
+* check 钩子在正常处理模式且处于事务状态时要求超级用户；校验最多四位八进制数字，并将转换后的整数放入 `extra`。
+* assign 钩子从 `extra` 取整数，赋给内部掩码变量。
 
-* check 钩子拒绝非八进制数字；在正常处理模式下要求超级用户，否则报 `ERCODE_INSUFFICIENT_PRIVILEGE`；
-* assign 钩子把字符串转成整数供 `FOPEN` 使用。
+`FOPEN`/`FOPEN_NCHAR` 在 `fopen()` 前保存并设置进程掩码，返回后恢复；已有文件权限不变。`FCOPY` 没有这段掩码切换，最终权限由后端原掩码及文件系统规则决定。
 
 === 句柄管理
 
-句柄存放在 50 个固定槽位（`MAX_SLOTS`，与 Oracle 10g 一致）中，槽位记录 `FILE*`、`max_linesize` 和编码。`FOPEN` 分配槽位并把数字 id 存入复合文件句柄；超过上限时报 `ERRCODE_PROGRAM_LIMIT_EXCEEDED`。
+每个后端使用 50 个静态槽位，保存 `FILE *`、`max_linesize`、编码和 `uint32 id`。0 表示空闲槽位，id 由计数器生成，不能跨会话使用。
 
-实现有意不使用 PostgreSQL 的 `AllocateFile`：它会在事务提交/中止时自动关闭文件，而 Oracle 兼容的句柄必须在 `COMMIT` 后继续存活。因此改用：
+`FOPEN` 在 `fopen()` 之后分配槽位，耗尽时报 `54000 / program limit exceeded`，但文件可能已经创建或截断。`FCLOSE` 释放槽位并关闭流；`FCLOSE_ALL` 关闭全部槽位。关闭后旧句柄的 `IS_OPEN` 返回 `FALSE`。
 
-* `ResourceOwner` 释放回调，在事务中止或会话结束时关闭句柄；
-* `before_shmem_exit` 钩子做最终兜底，即使后端异常退出也能刷缓冲并关闭文件。
+为使句柄在 `COMMIT` 后仍可使用，实现未采用事务结束时自动关闭流的 `AllocateFile`。首次成功打开后注册两类回调：
 
-由此得到文档所述的生命周期：`IS_OPEN` 在 `COMMIT` 后仍为 `TRUE`，`ROLLBACK` 后变为 `FALSE`，会话退出后所有句柄消失。`FCLOSE_ALL` 关闭本会话持有的全部槽位。
+* 资源释放回调只在 `RESOURCE_RELEASE_AFTER_LOCKS`、`isTopLevel = TRUE` 且 `isCommit = FALSE` 时关闭当前会话全部槽位，包括此前已提交事务留下的句柄。提交和内部异常块的子事务回滚不会触发这一关闭。
+* `before_shmem_exit` 回调在正常退出流程中关闭文件，但不保证崩溃、立即退出或 `SIGKILL` 时也能运行。
+
+关闭流可能刷新缓冲数据。文件操作不参与数据库事务回滚，`ROLLBACK` 不会恢复被截断的文件，也不会撤销写入、删除或重命名。
 
 === I/O 行为与异常
 
-* 全部文本 I/O 走 stdio，并在打开时记录编码，`GET_LINE`/`PUT_LINE` 由此在数据库编码与文件编码之间转换。
-* `GET_LINE` 的返回量取 `len`、到下一行终止符的距离、`max_linesize` 三者的最小值——即 Oracle Operational Notes 的规则；行终止符本身不存入缓冲区，读空行得到空字符串。
-* `GET_LINE` 每次最多读取 `max_linesize` 字节（`len` 参数可临时调低）；读到文件末尾时以 `LOG` 级别记录 `no data found` 并返回 `NULL`，调用方可以直接用 `WHILE line IS NOT NULL` 循环。`NO_DATA_FOUND` 因此体现在服务器日志中，而不是作为错误抛出。
-* `PUTF` 实现 Oracle 的受限 `printf()` 格式：`\n` 替换为平台行终止符，`%s` 依次消耗参数（多余的格式符与 `NULL` 参数都渲染为空字符串），`%%` 为 IvorySQL 扩展、输出字面量 `%`。`CHECK_LENGTH` 守卫在累计输出超过 `max_linesize` 时立即抛出 `VALUE_ERROR`（"buffer is too short"）。
-* `FSEEK` 支持绝对偏移（`SEEK_SET`，先 `rewind`）与相对偏移（`SEEK_CUR`，可为负）；两个参数都为 `NULL` 时位置重置为 0。非法组合报 `INVALID_OFFSET`。
-* `FFLUSH` 显式对流执行 `fflush()`，这是让缓冲写入对并发打开的读句柄可见的关键。
-* `FGETATTR` 通过复合类型返回 `(fexists, file_length, block_size)`；`file_length` 以 `numeric` 承载以对应 Oracle 的 `NUMBER`。
-* `FCOPY` 支持按行区间复制（`start_line` 必须为正）；`FRENAME` 在 `overwrite = TRUE` 之前拒绝覆盖目标文件（`WRITE_ERROR: Destination file already exists`）。
+* `GET_LINE` 逐字节读取并识别 LF、CRLF、CR，校验编码后转换到数据库编码。单次上限为 `min(len, max_linesize)`；`len` 为空时使用 `max_linesize`，有效长度范围为 1～32767。
+* 空行返回零长度文本；因 EOF 没有读到任何字符时，入口抛出 `ERROR / P0002 / no data found`，应捕获 `NO_DATA_FOUND` 结束循环。达到字节上限时未消费的换行留待下次读取，可能得到空字符串；截断多字节字符则可能报编码错误。
+* `PUT`、`PUT_LINE` 按单次参数转换后的字节数检查长度，不跨调用累计；`PUT_LINE` 追加的换行不计入检查。`NEW_LINE` 不执行该长度检查，`PUT_RAW` 直接写 `BYTEA`，不转换编码，也不受 `max_linesize` 检查约束。
+* `PUTF` 按文件编码扫描完整字符，支持 `%s`、`%%` 和反斜杠加 `n`。单次输出按字节累计并包含换行，超限报 `VALUE_ERROR`，已写出的前缀可能保留；多字节扫描和边界由 `utl_file_putf` 回归覆盖。
+* `FSEEK` 要求至少一个偏移，绝对偏移优先。刷新并测量文件长度、恢复原位置后，检查目标在 `[0, 文件长度]` 内，再用 `SEEK_SET` 定位；参数越界报 `INVALID_OFFSET`。`FGETPOS` 返回 32 位 `INTEGER`。
+* `FFLUSH` 调用 `fflush()` 将 stdio 缓冲交给操作系统，不调用 `fsync()`，不能保证物理介质持久化。
+* `FGETATTR` 通过复合类型返回属性，长度由 `st_size` 转换为 numeric，块大小取 `st_blksize`。`stat()` 失败统一返回 `FALSE, NULL, NULL`，不只代表文件不存在。
+* `FCOPY` 用 `fgets()`、`strlen()` 和 `fwrite()` 按 LF 分行复制，目标先创建或截断，不适合含 NUL 的数据。`FREMOVE` 调用 `unlink()`；`FRENAME` 禁止覆盖时先检查目标，再调用 `rename()`，不提供并发下的原子“不覆盖”保证。
 
-Oracle 兼容异常（`INVALID_FILEHANDLE`、`INVALID_MAXLINESIZE`、`INVALID_MODE`、`INVALID_OFFSET`、`INVALID_OPERATION`、`INVALID_PATH`、`READ_ERROR`、`VALUE_ERROR`、`WRITE_ERROR`）以 `ERRCODE_RAISE_EXCEPTION` 抛出、以 Oracle 异常名作为 `SQLERRM`，因此 `WHEN OTHERS` + `SQLERRM` 可以复现 Oracle 的错误处理风格。Oracle 定义的异常集合更大（还包括 `ACCESS_DENIED`、`CHARSETMISMATCH`、`DELETE_FAILED`、`FILE_OPEN`、`INTERNAL_ERROR`、`INVALID_FILENAME`、`RENAME_FAILED`）；实现未针对这些条件做专门识别，底层操作系统错误会以上表中最接近的名称抛出，`DETAIL` 字段中带 `strerror(errno)` 文本。
+`INVALID_FILEHANDLE`、`INVALID_MAXLINESIZE`、`INVALID_MODE`、`INVALID_OFFSET`、`INVALID_OPERATION`、`INVALID_PATH`、`READ_ERROR`、`VALUE_ERROR`、`WRITE_ERROR` 都是 `P0001` 错误消息，不是包异常声明。应在 `WHEN OTHERS` 中检查 `SQLSTATE`、`SQLERRM`，不能假定预定义 `WHEN VALUE_ERROR` 能捕获同名消息。
+
+`IO_EXCEPTION()` 将 `EACCES`、`ENAMETOOLONG`、`ENOENT`、`ENOTDIR` 映射为 `INVALID_PATH`，其他 errno 映射为 `INVALID_OPERATION`，详情取 `strerror(errno)`。未专门实现 `ACCESS_DENIED`、`CHARSETMISMATCH` 等异常；还可能发生 NULL 参数、编码或权限错误。
 
 == 错误处理示例
 
 === 未注册的目录
 
+在 Oracle 兼容端口连接的 IvorySQL `psql` 中执行。示例假定以下绝对路径不在任何登记目录下，路径检查会在操作系统打开文件之前失败。
+
 [source,sql]
 ----
 DECLARE
-    f sys.ora_utl_file_file_type;
+    f UTL_FILE.FILE_TYPE;
 BEGIN
-    f := UTL_FILE.FOPEN('wrong_directory', 'regress.txt', 'A', 1024);
+    f := UTL_FILE.FOPEN('/tmp/utl_file_impl_unregistered_20261203',
+                        'missing.txt', 'R');
 END;
 /
--- ERROR:  INVALID_PATH
--- DETAIL:  File location is invalid.
--- HINT:  locality is not found in sys.utl_file_directory table
 ----
 
-目录未在 `sys.utl_file_directory` 中注册时，路径检查在打开文件之前报错。示例假设 `wrong_directory` 未注册，也不是已注册目录下的有效路径。
+预期错误如下（省略调用栈）：
+
+[source,text]
+----
+ERROR:  INVALID_PATH
+DETAIL:  File location is invalid.
+HINT:  locality is not found in sys.utl_file_directory table
+----
 
 == 回归验证
 
-`utl_file` 回归组覆盖：对未注册目录执行 `FOPEN`（`INVALID_PATH`）、`PUT_LINE`/`PUT`/`NEW_LINE`/`PUTF`/`GET_LINE` 的写入读回闭环（含按 `len` 截短的读取）、`FGETATTR`/`FCOPY`/`FREMOVE`/`FRENAME`、`FFLUSH` 可见性屏障与 `FSEEK`/`FGETPOS` 的绝对/相对定位、配合 `FCLOSE_ALL` 的异常处理，以及 `COMMIT`/`ROLLBACK` 跨越下的句柄生命周期。
+`utl_file` 覆盖路径、读写、属性和文件管理、刷新、定位边界、EOF、NCHAR 及句柄生命周期；`utl_file_putf` 补充多字节编码、格式替换和长度边界。当前实例上的两组回归均已通过。
 
-在已完成配置构建的 IvorySQL 源码树中执行 `make -C contrib/ivorysql_ora oracle-installcheck ORA_REGRESS=utl_file` 即可验证本测试组。目标实例需安装匹配版本的 `ivorysql_ora` 扩展。
+以下命令从包含 `IvorySQL/` 和 `inst/` 的目录执行。先通过 PG 端口创建独立数据库，再通过 Oracle 端口测试，避免建库与连接名称的大小写差异；测试数据库须具备匹配的扩展。数据库名需未被占用，端口和安装路径按环境调整。
+
+[source,bash]
+----
+./inst/bin/createdb -h 127.0.0.1 -p 5432 -U highgo \
+  -T template0 -E UTF8 utl_file_impl_check_20261203
+mkdir -p /tmp/utl_file_impl_check_20261203
+LD_LIBRARY_PATH=/home/highgo/6.0/inst/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
+make -C IvorySQL/contrib/ivorysql_ora oracle-installcheck \
+  ORA_REGRESS='utl_file utl_file_putf' TAP_TESTS= \
+  ORACLE_REGRESS_OPTS='--host=127.0.0.1 --port=1521 --user=highgo --dbname=utl_file_impl_check_20261203 --use-existing --outputdir=/tmp/utl_file_impl_check_20261203'
+----
+
+`ORACLE_REGRESS_OPTS` 传递 Oracle 回归选项，`TAP_TESTS=` 避免额外执行 TAP。原始用例使用数据目录中的固定文件名，应在专用测试实例运行或先确认文件名未占用；结束后只清理本次生成的文件和数据库。

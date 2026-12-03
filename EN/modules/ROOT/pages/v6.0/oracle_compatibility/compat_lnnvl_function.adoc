@@ -102,7 +102,7 @@ SELECT count(*) FROM lnnvl_test;                         -- expected: 5
 
 -- 2 + 3 = 5: the condition and its LNNVL cover the whole table, no row is lost
 -- With NOT, the two counts add up to less than the total
-SELECT count(*) FROM lnnvl_test WHERE NOT (v >= 0.2);    -- expected: 2, total only 4
+SELECT count(*) FROM lnnvl_test WHERE NOT (v >= 0.2);    -- expected: 1
 ----
 
 === NOT IN over a Subquery Containing NULL

@@ -186,11 +186,35 @@ SELECT safe_div(1, 0) FROM dual;
 [source,sql]
 ----
 -- Allowed: INSERT INTO ... WITH FUNCTION ... SELECT ... (Oracle-compatible form)
+-- Create data table
+CREATE TABLE emp (
+      empno  NUMBER(4) PRIMARY KEY,
+      sal    NUMBER(10, 2),
+      deptno NUMBER(2)
+);
+
+CREATE TABLE emp_bonus (
+      empno NUMBER(4) PRIMARY KEY,
+      bonus NUMBER(12, 2)
+);
+
+-- Insert test data
+INSERT INTO emp (empno, sal, deptno) VALUES (1001, 5000, 10);
+INSERT INTO emp (empno, sal, deptno) VALUES (1002, 8000, 10);
+INSERT INTO emp (empno, sal, deptno) VALUES (1003, 6000, 20);
+
+COMMIT;
+
 WITH
   FUNCTION get_bonus(sal NUMBER) RETURN NUMBER AS
   BEGIN RETURN sal * 1.2; END;
 INSERT INTO emp_bonus (empno, bonus)
 SELECT empno, get_bonus(sal) FROM emp WHERE deptno = 10;
+
+-- Verify result
+SELECT empno, bonus FROM emp_bonus ORDER BY empno;
+
+-- Expect 1001   6000 | 1002   9600
 ----
 
 NOTE: Oracle does not allow WITH FUNCTION to precede UPDATE, DELETE, or MERGE.
