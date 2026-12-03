@@ -79,7 +79,6 @@ jobs:
         env:
           DETECTED_VERSION: '${{ steps.latest_version_step.outputs.version }}'
           START_PAGE_COMPONENT_NAME: "ivorysql-doc"
-          START_PAGE_FILE_PATH: "welcome.adoc"
         run: |
           PLAYBOOK_FILES=("antora-playbook-CN.yml" "antora-playbook-EN.yml")
 
@@ -91,7 +90,8 @@ jobs:
               echo # Newline for better readability
 
               if [[ -n "$DETECTED_VERSION" ]]; then
-                NEW_START_PAGE="${START_PAGE_COMPONENT_NAME}::v${DETECTED_VERSION}/${START_PAGE_FILE_PATH}"
+                # Follow the selected release's start_page in antora.yml.
+                NEW_START_PAGE="v${DETECTED_VERSION}@${START_PAGE_COMPONENT_NAME}::index.adoc"
                 yq -i ".site.start_page = \"$NEW_START_PAGE\"" "$PLAYBOOK_FILE"
                 echo "Updated .site.start_page in $PLAYBOOK_FILE to: $NEW_START_PAGE"
               else
@@ -204,45 +204,6 @@ jobs:
           path: www_publish_target
           token: ${{ secrets.WEB_TOKEN }}
 
-      - name: Ensure web index redirects to latest home
-        if: matrix.target == 'html'
-        id: update_web_index
-        working-directory: ./www_publish_target
-        env:
-          LATEST_VERSION: ${{ steps.latest_version_step.outputs.version }}
-          MERGED_PR_BASE: ${{ inputs.source_branch || github.ref_name }}
-        run: |
-          set -euo pipefail
-
-          TARGET_BRANCH="v${LATEST_VERSION}"
-          EXPECTED_PATH="ivorysql-doc/v${LATEST_VERSION}/v${LATEST_VERSION}/welcome.html"
-
-          if [[ "${MERGED_PR_BASE}" != "${TARGET_BRANCH}" ]]; then
-            echo "Base branch ${MERGED_PR_BASE} is not the latest version branch ${TARGET_BRANCH}, skip index redirect check."
-            echo "index_updated=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          UPDATE_NEEDED=false
-          for lang in cn en; do
-            FILE_PATH="docs/${lang}/index.html"
-            if [[ ! -f "${FILE_PATH}" ]]; then
-              echo "Missing ${FILE_PATH}, cannot update redirect."
-              continue
-            fi
-
-            if grep -q "${EXPECTED_PATH}" "${FILE_PATH}"; then
-              echo "${FILE_PATH} already points to latest ${LATEST_VERSION}."
-            else
-              # Replace all version segments like vX.Y or vX.Y.Z in href/location/meta/script targets
-              sed -i -E "s@ivorysql-doc/v[0-9]+(\\.[0-9]+){1,2}/v[0-9]+(\\.[0-9]+){1,2}/welcome\\.html@${EXPECTED_PATH}@g" "${FILE_PATH}"
-              UPDATE_NEEDED=true
-              echo "Updated ${FILE_PATH} to latest ${LATEST_VERSION} redirect."
-            fi
-          done
-
-          echo "index_updated=${UPDATE_NEEDED}" >> "$GITHUB_OUTPUT"
-                    
       - name: Build English and Chinese websites
         if: matrix.target == 'html'
         working-directory: ./ivory-doc-builder
@@ -255,6 +216,23 @@ jobs:
             ' "antora-playbook-${language^^}.yml" > "antora-playbook-html-${language}.yml"
             npx antora generate --stacktrace --to-dir "../www_publish_target/docs/${language}" "antora-playbook-html-${language}.yml"
           done
+
+      - name: Preserve old v6.0 documentation URLs
+        if: matrix.target == 'html'
+        working-directory: ./www_publish_target
+        shell: bash
+        run: |
+          # Netlify must redirect even when an older HTML file still exists.
+          cn_rule='/cn/ivorysql-doc/v6.0/v6.0/* /cn/ivorysql-doc/v6.0/:splat 301!'
+          en_rule='/en/ivorysql-doc/v6.0/v6.0/* /en/ivorysql-doc/v6.0/:splat 301!'
+          temporary_redirects="$(mktemp docs/_redirects.XXXXXX)"
+          {
+            printf '%s\n' "$cn_rule" "$en_rule"
+            if [[ -f docs/_redirects ]]; then
+              awk -v cn="$cn_rule" -v en="$en_rule" '$0 != cn && $0 != en' docs/_redirects
+            fi
+          } > "$temporary_redirects"
+          mv "$temporary_redirects" docs/_redirects
 
       - name: Copy PDF into web repository
         if: matrix.target != 'html'

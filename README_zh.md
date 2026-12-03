@@ -115,7 +115,7 @@ antora -v
 
     然后耐心等待，当成功运行结束后，你就可以到../demo 中查看自己生成的网页了。
 
-检查之后，你就可以开始提交[PR](./CN/modules/ROOT/pages/v6.0/contribution/contribution_guide.adoc)，感谢您对社区的贡献^ _ ^，我们会在审核过后，考虑是否更新网站。
+检查之后，你就可以开始提交[PR](./CN/modules/ROOT/pages/contribution/contribution_guide.adoc)，感谢您对社区的贡献^ _ ^，我们会在审核过后，考虑是否更新网站。
 
 ## Autobuild
 
