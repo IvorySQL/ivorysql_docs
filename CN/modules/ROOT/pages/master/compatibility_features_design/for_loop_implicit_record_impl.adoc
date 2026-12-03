@@ -1,0 +1,93 @@
+:sectnums:
+:sectnumlevels: 5
+
+= FOR 循环隐式 RECORD 声明设计
+
+== 目的
+
+为 PL/iSQL 查询 FOR 循环的未声明目标变量自动创建 RECORD，减少 Oracle 程序迁移时的显式变量声明。使用示例见 xref:master/oracle_compatibility/compat_for_loop_implicit_record.adoc[FOR 循环隐式 RECORD 声明]。
+
+实现放在编译阶段的循环变量解析中，复用现有记录类型、命名空间和查询循环执行器，不新增运行时循环节点。
+
+== 实现说明
+
+=== 代码组织
+
+语法、编译和执行代码均位于 `src/pl/plisql/src/`。回归 SQL 与期望输出分别位于该目录的 `sql/`、`expected/` 子目录。下表只列文件名。
+
+[cols="3,4",options="header"]
+|===
+|文件 |职责
+|`pl_gram.y` |在 for_variable 的 T_WORD 分支创建隐式记录，并关联到查询循环
+|`pl_comp.c` |通过 plisql_build_record() 构造记录 datum，登记到命名空间
+|`pl_exec.c` |复用查询游标打开、逐行赋值和循环体执行路径
+|`plisql_for_loop_implicit.sql` |简单循环、嵌套、包过程、重用名字及作用域的回归用例
+|`plisql_for_loop_implicit.out` |对应消息及循环外引用失败的期望结果
+|`Makefile` |将 plisql_for_loop_implicit 加入 PL/iSQL 回归组
+|===
+
+本功能的直接变更为语法规则、测试文件及回归注册；记录构造和查询循环执行复用已有代码。
+
+=== 变量解析与前瞻
+
+`for_variable` 根据扫描结果区分已有变量 `T_DATUM`、未解析的简单名字 `T_WORD` 和限定名字 `T_CWORD`。新增逻辑位于 T_WORD 分支，不会把已有标量变量改写成 RECORD。
+
+该分支保存变量名及源码行号，将 scalar 置空，并前瞻一个 token 后放回输入流：
+
+* 后续 token 为逗号时，仍调用 `word_is_not_variable()` 报错；多标量目标列表不能借此省略声明。
+* 后续 token 不是逗号时，调用 `plisql_build_record()` 创建记录，将其存入语义值的 row 字段。
+* 已有变量和限定名字继续走原有的变量处理或诊断路径。
+
+核心构造调用为：
+
+[source,c]
+----
+plisql_build_record($1.ident,
+                   plisql_location_to_lineno(@1, yyscanner),
+                   NULL,
+                   RECORDOID,
+                   true);
+----
+
+`RECORDOID` 表示结构由运行时查询结果决定的通用记录类型；最后的 true 要求将记录加入当前命名空间。源码行号用于后续诊断。
+
+=== 记录与循环节点
+
+`plisql_build_record()` 创建 `PLiSQL_rec`，设置 `PLISQL_DTYPE_REC`、名称、行号及记录类型，随后通过 `plisql_adddatum()` 登记 datum，通过 `plisql_ns_additem()` 登记名称。初始 `erh` 为空，记录的实际行结构在执行时建立。
+
+`for_control` 根据 IN 后面的内容选择整数范围、查询或游标等循环形式。静态查询分支构造 `PLiSQL_stmt_fors`，使用前面得到的 row 作为循环目标，并进行可赋值检查。整数范围分支仍创建自己的整数循环变量，不会把整数计数变量变成 RECORD。
+
+[source,text]
+----
+FOR rec IN (SELECT id, amount FROM for_record_demo) LOOP
+    → for_variable: T_WORD(rec)，后续不是逗号
+    → plisql_build_record(..., RECORDOID, true)
+    → for_control: PLiSQL_stmt_fors.var = 隐式记录
+    → exec_stmt_fors() 打开查询游标
+    → exec_for_query() 逐行赋值并执行循环体
+----
+
+=== 循环作用域
+
+`opt_loop_label` 在解析循环头之前通过 `plisql_ns_push()` 建立循环命名空间。隐式记录登记在这一层，循环体中的字段引用因此可以解析到该记录。
+
+`stmt_for` 在循环体解析完成后调用 `plisql_ns_pop()`。名称不再对后续语句可见，所以两个独立循环可分别隐式声明同名记录，循环外引用则无法解析。嵌套循环使用不同名字时，各自记录保留在对应的命名空间层次。
+
+=== 运行时赋值
+
+`exec_stmt_fors()` 使用 `exec_run_select()` 打开隐式查询游标，再交给 `exec_for_query()` 执行。执行器按目标 datum 编号取得记录变量，将每一行及其元组描述赋给记录，然后运行循环体，完成后关闭查询游标。
+
+字段名称和类型来自实际查询输出，无需在 DECLARE 部分预先固定。查询无行时沿用已有的空结果处理，不执行循环体。该特性不改变 SQL 查询计划、排序或查询访问权限。
+
+== 测试验证
+
+`plisql_for_loop_implicit` 回归组包含六类场景：简单查询、使用其他记录名、嵌套循环、包过程、独立循环重用名字及循环外引用失败。最后一项是预期错误，用于验证作用域不会泄漏。
+
+在已配置、编译并具备 PL/iSQL 测试依赖的源码目录中，可创建临时测试实例执行该回归组：
+
+[source,bash]
+----
+make -C src/pl/plisql/src oracle-check REGRESS=plisql_for_loop_implicit
+----
+
+使用文档的正向示例还应从建表、装载数据开始连续执行至对象清理，核对累计值、嵌套结果及包调用；边界检查应包括空结果、列别名、已有标量目标和未声明的多变量目标。

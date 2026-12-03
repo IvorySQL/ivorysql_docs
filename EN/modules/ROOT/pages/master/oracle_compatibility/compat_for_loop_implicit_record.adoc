@@ -1,0 +1,167 @@
+:sectnums:
+:sectnumlevels: 5
+
+= FOR Loop Implicit RECORD Declaration
+
+== Purpose
+
+IvorySQL supports implicit RECORD variables in PL/iSQL query FOR loops. When the loop header uses a single undeclared variable name, the loop body can access the current row through `variable_name.field_name` without a preceding RECORD declaration. This simplifies migration of Oracle cursor FOR loops.
+
+== Function Description
+
+[source,text]
+----
+FOR record_name IN (SELECT column_name FROM table_name) LOOP
+    statements;
+END LOOP;
+----
+
+The loop variable receives each row returned by the query. Field names and types come from the query result. Give calculated expressions explicit column aliases so that their fields can be referenced by name.
+
+* An implicit record is visible only within its loop and cannot be accessed after END LOOP.
+* Nested loops can use different undeclared names. The same name can also be reused in successive, separate loops.
+* This syntax applies to PL/iSQL programs, including anonymous blocks and package procedures.
+* An empty query result does not execute the loop body. Declare a separate variable to retain accumulated results after the loop.
+
+Implicit creation applies to a single undeclared name; it does not convert an existing scalar variable to RECORD. Existing record variables, scalar-variable lists, and integer-range FOR loops retain their respective rules.
+
+== Examples
+
+=== Connect and Prepare Data
+
+Use a running IvorySQL instance with PL/iSQL available and an account permitted to create tables and packages. Connect psql through the Oracle compatibility port so that the client submits PL/iSQL blocks using `/`. The following command assumes an installation under `/usr/ivory-6/` and the default Oracle port, 1521. Adjust the host, port, user, and database for your environment.
+
+[source,bash]
+----
+/usr/ivory-6/bin/psql -h 127.0.0.1 -p 1521 -U ivorysql -d postgres
+----
+
+Confirm that the compatibility mode is oracle, then create the shared table and data used by all examples. Run the examples in order in the same session.
+
+[source,sql]
+----
+SHOW ivorysql.compatible_mode;
+
+CREATE TABLE for_record_demo (
+    id NUMBER,
+    item_name VARCHAR2(50),
+    amount NUMBER
+);
+INSERT INTO for_record_demo VALUES (1, 'Item A', 100);
+INSERT INTO for_record_demo VALUES (2, 'Item B', 200);
+INSERT INTO for_record_demo VALUES (3, 'Item C', 300);
+----
+
+=== Iterate over Query Results and Accumulate a Total
+
+Only the accumulator is declared; FOR implicitly creates the record rec:
+
+[source,sql]
+----
+DECLARE
+    total_amount NUMBER := 0;
+BEGIN
+    FOR rec IN (SELECT id, item_name, amount FROM for_record_demo ORDER BY id) LOOP
+        RAISE INFO 'id=%, name=%, amount=%', rec.id, rec.item_name, rec.amount;
+        total_amount := total_amount + rec.amount;
+    END LOOP;
+    RAISE INFO 'Total amount: %', total_amount;
+END;
+/
+----
+
+Output:
+
+[source,text]
+----
+INFO:  id=1, name=Item A, amount=100
+INFO:  id=2, name=Item B, amount=200
+INFO:  id=3, name=Item C, amount=300
+INFO:  Total amount: 600
+----
+
+=== Nested Loops
+
+The inner query can reference the outer loop's record. Use different names to distinguish the two records:
+
+[source,sql]
+----
+BEGIN
+    FOR outer_rec IN (SELECT id FROM for_record_demo WHERE id <= 2 ORDER BY id) LOOP
+        FOR inner_rec IN (
+            SELECT d.amount FROM for_record_demo d WHERE d.id = outer_rec.id
+        ) LOOP
+            RAISE INFO 'id=%, amount=%', outer_rec.id, inner_rec.amount;
+        END LOOP;
+    END LOOP;
+END;
+/
+----
+
+The output is `id=1, amount=100`, followed by `id=2, amount=200`.
+
+=== Use in a Package Procedure
+
+Create the package specification, create the body, and then invoke the procedure:
+
+[source,sql]
+----
+CREATE OR REPLACE PACKAGE for_record_pkg IS
+    PROCEDURE summarize;
+END for_record_pkg;
+/
+
+CREATE OR REPLACE PACKAGE BODY for_record_pkg IS
+    PROCEDURE summarize IS
+        total_amount NUMBER := 0;
+    BEGIN
+        FOR item IN (SELECT amount FROM for_record_demo ORDER BY id) LOOP
+            total_amount := total_amount + item.amount;
+        END LOOP;
+        RAISE INFO 'Package total: %', total_amount;
+    END summarize;
+END for_record_pkg;
+/
+
+BEGIN
+    for_record_pkg.summarize();
+END;
+/
+----
+
+The output is `Package total: 600`. The package procedure does not need an explicit declaration for item.
+
+=== Reuse a Name in Separate Loops
+
+[source,sql]
+----
+DECLARE
+    first_total NUMBER := 0;
+    second_total NUMBER := 0;
+BEGIN
+    FOR rec IN (SELECT amount FROM for_record_demo WHERE id <= 2) LOOP
+        first_total := first_total + rec.amount;
+    END LOOP;
+    FOR rec IN (SELECT amount FROM for_record_demo WHERE id > 2) LOOP
+        second_total := second_total + rec.amount;
+    END LOOP;
+    RAISE INFO 'First total: %, second total: %', first_total, second_total;
+END;
+/
+----
+
+The output is `First total: 300, second total: 300`. Each rec belongs to its own loop scope.
+
+=== Clean Up
+
+[source,sql]
+----
+DROP PACKAGE for_record_pkg;
+DROP TABLE for_record_demo;
+----
+
+== Usage Notes
+
+* Access only fields returned by the query. If the query uses a column alias, reference the record field through that alias.
+* Do not rely on an unspecified query order. Use ORDER BY when processing order matters.
+* An implicit record is not a shared block-level variable. To retain a field value outside the loop, assign it to a declared variable inside the loop.

@@ -1,0 +1,93 @@
+:sectnums:
+:sectnumlevels: 5
+
+= FOR Loop Implicit RECORD Declaration Design
+
+== Purpose
+
+Automatically create RECORD targets for undeclared variables in PL/iSQL query FOR loops, reducing explicit declarations when migrating Oracle programs. For examples, see xref:master/oracle_compatibility/compat_for_loop_implicit_record.adoc[FOR Loop Implicit RECORD Declaration].
+
+The implementation resolves loop variables during compilation and reuses existing record types, namespaces, and query-loop execution without adding a runtime loop node.
+
+== Implementation
+
+=== Code Organization
+
+Grammar, compilation, and execution code reside in `src/pl/plisql/src/`. Regression SQL and expected output reside in its `sql/` and `expected/` subdirectories. The table lists filenames only.
+
+[cols="3,4",options="header"]
+|===
+|File |Responsibility
+|`pl_gram.y` |Creates implicit records in the T_WORD branch of for_variable and associates them with query loops
+|`pl_comp.c` |Constructs record datums with plisql_build_record() and registers them in the namespace
+|`pl_exec.c` |Reuses query cursor opening, row assignment, and loop body execution
+|`plisql_for_loop_implicit.sql` |Regression cases for simple loops, nesting, package procedures, name reuse, and scope
+|`plisql_for_loop_implicit.out` |Expected messages and failure when referencing a record outside its loop
+|`Makefile` |Adds plisql_for_loop_implicit to the PL/iSQL regression groups
+|===
+
+The feature directly changes grammar rules, test files, and regression registration. Record construction and query-loop execution reuse existing code.
+
+=== Variable Resolution and Lookahead
+
+`for_variable` distinguishes existing variables (`T_DATUM`), unresolved simple names (`T_WORD`), and qualified names (`T_CWORD`). The new logic is in the T_WORD branch; it does not rewrite existing scalar variables as RECORD.
+
+This branch saves the variable name and source line, clears scalar, and reads and pushes back one lookahead token:
+
+* If the next token is a comma, it still reports an error through `word_is_not_variable()`. A list of scalar targets cannot omit declarations through this feature.
+* Otherwise, it calls `plisql_build_record()` and stores the record in the semantic value's row field.
+* Existing variables and qualified names retain their previous handling or diagnostic paths.
+
+The construction call is:
+
+[source,c]
+----
+plisql_build_record($1.ident,
+                   plisql_location_to_lineno(@1, yyscanner),
+                   NULL,
+                   RECORDOID,
+                   true);
+----
+
+`RECORDOID` identifies a generic record whose structure comes from runtime query results. The final true registers the record in the current namespace. The source line supports subsequent diagnostics.
+
+=== Record and Loop Nodes
+
+`plisql_build_record()` creates a `PLiSQL_rec`, sets its `PLISQL_DTYPE_REC`, name, line, and record type, registers the datum with `plisql_adddatum()`, and registers its name with `plisql_ns_additem()`. Its initial `erh` is empty; the actual row structure is established during execution.
+
+`for_control` selects integer-range, query, cursor, or other loop forms according to the content after IN. The static query branch creates a `PLiSQL_stmt_fors`, uses the row target resolved earlier, and checks assignability. The integer-range branch still creates its own integer loop variable rather than using a RECORD counter.
+
+[source,text]
+----
+FOR rec IN (SELECT id, amount FROM for_record_demo) LOOP
+    → for_variable: T_WORD(rec), next token is not a comma
+    → plisql_build_record(..., RECORDOID, true)
+    → for_control: PLiSQL_stmt_fors.var = implicit record
+    → exec_stmt_fors() opens query cursor
+    → exec_for_query() assigns rows and executes loop body
+----
+
+=== Loop Scope
+
+Before parsing the loop header, `opt_loop_label` establishes a loop namespace with `plisql_ns_push()`. The implicit record is registered in that namespace, allowing field references in the loop body to resolve to it.
+
+After parsing the body, `stmt_for` calls `plisql_ns_pop()`. The name is no longer visible to subsequent statements. Separate loops can therefore declare the same record name independently, while references outside the loop fail to resolve. Nested loops using different names retain their records at the corresponding namespace levels.
+
+=== Runtime Assignment
+
+`exec_stmt_fors()` opens an implicit query cursor with `exec_run_select()` and delegates execution to `exec_for_query()`. The executor locates the target record by its datum number, assigns each row with its tuple descriptor, and runs the body. The query cursor is closed afterward.
+
+Field names and types come from the query output and need not be fixed in a DECLARE section. An empty query result follows existing empty-result handling without executing the body. This feature does not change SQL planning, ordering, or query access permissions.
+
+== Validation
+
+The `plisql_for_loop_implicit` regression group covers six scenarios: a simple query, a different record name, nested loops, a package procedure, name reuse in separate loops, and failure when referencing a record outside its loop. The final case intentionally fails to verify scope isolation.
+
+From a configured and built source checkout with PL/iSQL test dependencies available, create a temporary test instance and run this regression group:
+
+[source,bash]
+----
+make -C src/pl/plisql/src oracle-check REGRESS=plisql_for_loop_implicit
+----
+
+Also run the usage document's positive examples continuously from table creation and data loading through cleanup, checking totals, nested results, and package execution. Boundary checks should cover empty results, column aliases, existing scalar targets, and undeclared multiple targets.
