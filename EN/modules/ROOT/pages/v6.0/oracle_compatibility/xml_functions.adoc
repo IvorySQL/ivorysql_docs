@@ -33,18 +33,17 @@ When implementing these Oracle-compatible XML functions, IvorySQL adopted two di
 == Compatible Function
 |====
 | Num | Function Name | Function Introduction
-| 1 | <<extract(XML)>> | This function is used to return the corresponding content under the XML node path. The parameter XMLType_instance is used to specify the XMLType instance, while Xpath_string is used to specify the XML node path. 
-| 2 | <<extractvalue>> | This function provides retrieval functionality for XML content. The extractvalue function can only return one value from one node.
-| 3 | <<existsnode>> | This function is used to check whether the XML content matches the specified path expression.
-| 4 | <<deletexml>> | This function is used to delete XML nodes at specified paths.
-| 5 | <<appendchildxml>> | This function is used to insert child nodes into an XML object. It takes an XML object and an XML fragment as parameters, and inserts the XML fragment as a child node into the XML object.
-| 6 | <<updatexml>> | This function is used to update the content of a specific XML node path.
-| 7 | <<insertxmlbefore>> | This function is used to insert child nodes before a specified path in XML.
-| 8 | <<insertxmlafter>> | This function is used to insert child nodes after a specified path in XML.
-| 9 | <<insertchildxml>> | This function is used to insert child nodes into a specified XML path.
-| 10 | <<insertchildxmlbefore>> | This function is used to insert child nodes before a specified XML path.
-| 11 | <<insertchildxmlafter>> | This function is used to insert child nodes after a specified XML path.
-| 12 | <<xmlisvalid>> | This functions is used to check the xml content is valid or not
+| 1 | <<extractvalue>> | This function provides retrieval functionality for XML content. The extractvalue function can only return one value from one node.
+| 2 | <<existsnode>> | This function is used to check whether the XML content matches the specified path expression.
+| 3 | <<deletexml>> | This function is used to delete XML nodes at specified paths.
+| 4 | <<appendchildxml>> | This function is used to insert child nodes into an XML object. It takes an XML object and an XML fragment as parameters, and inserts the XML fragment as a child node into the XML object.
+| 5 | <<updatexml>> | This function is used to update the content of a specific XML node path.
+| 6 | <<insertxmlbefore>> | This function is used to insert child nodes before a specified path in XML.
+| 7 | <<insertxmlafter>> | This function is used to insert child nodes after a specified path in XML.
+| 8 | <<insertchildxml>> | This function is used to insert child nodes into a specified XML path.
+| 9 | <<insertchildxmlbefore>> | This function is used to insert child nodes before a specified XML path.
+| 10 | <<insertchildxmlafter>> | This function is used to insert child nodes after a specified XML path.
+| 11 | <<xmlisvalid>> | This functions is used to check the xml content is valid or not
 |====
 
 
@@ -82,16 +81,6 @@ ivorysql=# create table xmlnstest(id int, data xmltype);
 CREATE TABLE
 ivorysql=# INSERT INTO xmlnstest VALUES(1, xmltype('<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:typ="http://www.def.com" xmlns:web="http://www.abc.com"><soapenv:Body><web:BBB><typ:EEE>41</typ:EEE><typ:FFF>42</typ:FFF></web:BBB></soapenv:Body></soapenv:Envelope>'));
 INSERT 0 1
-```
-
-[id=extract(XML)]
-=== extract(XML)
-```
-ivorysql# SELECT extract(XMLType('<AA><ID>1</ID></AA>'), '/AA/ID') from dual;
-  extract
-------------
- <ID>1</ID>
-(1 row)
 ```
 
 [[extractvalue]]
