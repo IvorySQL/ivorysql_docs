@@ -6,7 +6,7 @@
 
 [*发布日期：2026 年 12 月 4 日*]
 
-IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并增强了实时查询分析能力。`ivy_duckdb`、`ivy_mooncake` 和 `ivy_moonlink` 支持直接在事务表和持续同步的 Apache Iceberg 列存镜像上执行分析查询。本次发布支持 34 个扩展和工具，可使用 Docker 部署，通过 IvorySQL Operator 部署到 Kubernetes，并通过 IvorySQL Cloud 管理数据库生命周期。
+IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，新增 48 项 Oracle 兼容特性，引入实时查询分析引擎，将生态支持扩展至 34 个组件，并通过简化贡献者许可协议（CLA）的签署流程改善贡献体验。完整更新列表请参阅文档中心。
 
 本次发布包含 48 项 Oracle 兼容更新，包括对象类型与类型化引用、PL/iSQL 自治事务以及通过 `DBMS_SCHEDULER` 进行作业调度。此次更新还修正了 Oracle 数值和字符串行为，改进了 Oracle 对象的备份与恢复，并修复了并发 DDL 下 `FORCE VIEW` 的失效处理问题。
 
