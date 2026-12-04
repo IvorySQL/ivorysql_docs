@@ -395,7 +395,7 @@ The following individuals (in alphabetical order) have contributed to this relea
 * Zheng Tao
 * Zhenglin Wang
 * Zhenhao Pan
-* Zhiben Wang
+* Zhibin Wang
 * zhouxj52
 * Zhuoyan Shi
 * ZQ051031
