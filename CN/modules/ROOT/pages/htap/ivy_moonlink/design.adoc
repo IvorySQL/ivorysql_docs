@@ -2,7 +2,7 @@
 :sectnums:
 :sectnumlevels: 5
 
-`ivy_moonlink` 是 IvorySQL 6.0 实时查询分析链路中负责数据摄取和列存维护的 Rust 引擎。它通过初始复制和 WAL 逻辑复制跟踪源表，以事务提交为边界更新镜像，并把镜像数据持久化为 Apache Iceberg 快照。源码见 https://github.com/IvorySQL/ivy_moonlink[ivy_moonlink]。
+`ivy_moonlink` 是 IvorySQL 6.0 实时查询分析链路中负责数据同步和列存维护的 Rust 引擎。它通过初始复制和 WAL 逻辑复制跟踪源表，以事务提交为边界更新镜像，并把镜像数据持久化为 Apache Iceberg 快照。源码见 https://github.com/IvorySQL/ivy_moonlink[ivy_moonlink]。
 
 == 进程与模块分工
 

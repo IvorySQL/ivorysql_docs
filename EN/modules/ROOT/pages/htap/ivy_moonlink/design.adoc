@@ -2,7 +2,7 @@
 :sectnums:
 :sectnumlevels: 5
 
-`ivy_moonlink` is the Rust engine that ingests changes and maintains columnstore mirrors for real-time analytics in IvorySQL 6.0. It tracks source tables through an initial copy and WAL-based logical replication, applies committed changes to each mirror, and persists mirror data in Apache Iceberg snapshots. See the https://github.com/IvorySQL/ivy_moonlink[ivy_moonlink source repository].
+`ivy_moonlink` is the Rust engine that synchronizes data and maintains columnstore mirrors for real-time analytics in IvorySQL 6.0. It tracks source tables through an initial copy and WAL-based logical replication, applies committed changes to each mirror, and persists mirror data in Apache Iceberg snapshots. See the https://github.com/IvorySQL/ivy_moonlink[ivy_moonlink source repository].
 
 == Processes and module responsibilities
 
