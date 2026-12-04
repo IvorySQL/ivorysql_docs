@@ -18,7 +18,7 @@
 
 == 安装
 
-=== 使用 Docker 运行（预览版）
+=== 使用 Docker 运行
 
 `ivy_mooncake:0.3` 基于 IvorySQL 6.0（PostgreSQL 19.0），预装 `ivy_duckdb` 和 `ivy_mooncake`。在终端输入测试密码并启动容器。
 

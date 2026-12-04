@@ -6,8 +6,6 @@
 
 == 概述
 
-NOTE: 以下 6.0 安装包名称、仓库地址和示例路径按 5.0 格式暂拟，使用前请以实际发布信息为准。
-
 IvorySQL安装方式包括以下5种：
 
 - <<yum源安装>>
@@ -44,6 +42,8 @@ $ sudo dnf install -y ivorysql6-6.0
 ```
 $ docker pull ivorysql/ivorysql:6.0-ubi8
 ```
+
+Docker Hub 还提供 Debian Trixie 镜像 `ivorysql/ivorysql:6.0-trixie` 和 Debian Bookworm 镜像 `ivorysql/ivorysql:6.0-bookworm`。这两个标签和 `6.0-ubi8` 均支持 `linux/amd64` 和 `linux/arm64`。
 
 TIP: 国内用户也可使用 IvorySQL 社区的 Harbor 镜像服务加速拉取，将上述地址替换为 `registry.highgo.com/ivorysql/ivorysql:6.0-ubi8` 即可。
 

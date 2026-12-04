@@ -77,8 +77,6 @@ When the above operation is executed, the old and new versions of the backend se
 
 === Upgrade with the pg_upgrade utility
 
-NOTE: These upgrade commands are adapted from the 5.0 example; verify paths and package names for the actual 6.0 environment.
-
 The pg_upgrade tool is a built-in cross-version upgrade utility in PostgreSQL that enables in-place database upgrades without requiring export and import operations. Since IvorySQL is derived from PostgreSQL, it can also use the pg_upgrade tool for major version upgrades. Below is a brief introduction on how to use pg_upgrade to upgrade IvorySQL to the latest 6.0 version on the CentOS8 platform.
 
 pg_upgrade provides a pre-upgrade compatibility check (using the -c or --check option), which can identify issues such as plugin or data type incompatibilities. If the --link option is specified, the new version service can directly use the existing database files without copying, typically completing the upgrade in just a few minutes.

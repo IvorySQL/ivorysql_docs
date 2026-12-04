@@ -5,8 +5,6 @@
 :imagesdir: ./_images
 = **Quick Start**
 
-NOTE: The 6.0 package names, repository URLs, and example paths below follow the 5.0 format and must be checked against the actual release before use.
-
 == Environmental requirements
 
 ** Hardware 

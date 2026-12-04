@@ -2,24 +2,110 @@
 :sectnums:
 :sectnumlevels: 5
 
-`ivy_mooncake` 是 `pg_mooncake` 在 IvorySQL 上的适配。它在事务行存表之外维护 Apache Iceberg 列存镜像，分析查询通过 `ivy_duckdb` 使用 DuckDB 执行。
+`ivy_mooncake` 是 `pg_mooncake` 在 IvorySQL 上的适配，数据库中的扩展名为 `pg_mooncake`。它通过 PostgreSQL 逻辑复制为事务行存表维护 Apache Iceberg 列存镜像。IvorySQL 行存表承载业务事务，Moonlink 异步应用已提交的变更，DuckDB 通过专用扫描插件查询镜像。本文以 IvorySQL 6.0 和 `pg_mooncake` 0.3.0 为基线。
 
-== 数据链路
+== 组件分工与数据链路
 
+[cols="1,3",options="header"]
+|===
+| 组件 | 实现职责
+
+| `ivy_mooncake`
+| 注册 `USING mooncake` 表访问方法，提供 `mooncake.*` SQL 管理接口，负责创建和删除镜像表，并注册 Moonlink 后台工作进程。
+
+| `ivy_moonlink`
+| 在 Moonlink 后台工作进程中运行。读取源表快照和逻辑复制流，维护镜像增量、Iceberg 快照和恢复进度。
+
+| `ivy_duckdb`
+| 识别对 Mooncake 镜像表的查询，将查询交给 DuckDB 规划和执行。
+
+| `ivy_duckdb_mooncake`
+| 为 DuckDB 提供 Mooncake 扫描功能。通过 Unix socket 向 Moonlink 请求表结构和扫描状态，再读取数据文件和删除信息。
+|===
+
+IvorySQL 中的镜像表保存列定义、关系名和访问方法，供分析 SQL 引用。Moonlink 管理镜像数据，DuckDB 扫描器负责读取。业务 `INSERT`、`UPDATE` 和 `DELETE` 在源表上执行。查询路由参见 xref:htap/ivy_duckdb/design.adoc[ivy_duckdb 技术设计]。
+
+[%unbreakable]
+--
 [literal]
 ----
-业务写入 -> IvorySQL 行存表 -> WAL 逻辑复制 -> ivy_moonlink -> Iceberg 列存镜像
-分析查询 -> pg_mooncake / ivy_duckdb -> Iceberg 列存镜像
+业务写入 -> IvorySQL 行存表
+  -> 初始快照与 WAL 逻辑复制 -> Moonlink -> 已应用增量
+     |-- 发布 Iceberg 快照与数据文件
+     +-- 扫描时生成临时 Parquet
+
+分析 SQL -> ivy_duckdb / DuckDB -> Mooncake 扫描插件
+  |-- 通过 Unix socket 向 Moonlink 请求扫描状态
+  +-- 读取持久化文件和临时文件，应用删除信息
+----
+--
+
+== 镜像创建与增量摄取
+
+`CALL mooncake.create_table('镜像表', '源表')` 读取源表的列定义，在目标数据库中创建 `USING mooncake` 镜像表，再向 Moonlink 发送 `CreateTable` 请求。创建镜像表使用独立的自动提交连接。调用方回滚事务后，已经创建成功的镜像表仍需显式删除。如果后台注册失败，扩展会核对关系 OID，在确认该关系仍是本次调用创建的对象后尝试清理。
+
+Moonlink 在源端管理发布和逻辑复制槽。发布名为 `moonlink_pub`，复制槽通常名为 `moonlink_slot_<数据库名>`。Moonlink 将源表及其相关分区设为 `REPLICA IDENTITY FULL`，以获取更新或删除前的行信息。这可能增加更新和删除产生的 WAL，容量评估应计入这部分开销。
+
+初始复制使用源表的一致性快照，并以对应的 WAL 位置（LSN）衔接增量回放，避免重复应用同一变更。初始数据持久化为 Iceberg 快照后，`mooncake.create_table` 才返回成功。随后，Moonlink 持续应用已提交的新增、更新和删除。更新写入新行版本，并将旧版本标记为删除。删除通过行位置和删除向量反映在扫描结果中。
+
+== DuckDB 如何读取镜像
+
+Mooncake 扫描器通过 `GetTableSchema` 获取 Arrow 表结构，再通过 `ScanTableBegin` 获取本次扫描的文件清单和删除信息。一次扫描可以同时读取两部分数据。
+
+* *已持久化的数据*。扫描器读取 Iceberg 快照引用的 Parquet 文件，并应用删除向量。
+* *已应用、尚未发布到 Iceberg 的增量*。Moonlink 按需将这部分数据写入临时 Parquet 文件，并为扫描提供相应的位置删除信息。
+
+每次扫描使用独立的 Moonlink 连接。Moonlink 在扫描期间保留对应的读取状态和文件引用，扫描结束时通过 `ScanTableEnd` 释放，连接断开时也会清理。因此，后台可以继续提交快照、合并文件或清理数据，正在执行的扫描仍使用开始时取得的文件集合。
+
+== 数据可见性与外部读取
+
+源端提交、Moonlink 应用变更、镜像查询可见和写入 Iceberg 快照各有自己的进度。排查延迟时，应区分镜像查询可见性与 Iceberg 持久化进度。
+
+[cols="1,3",options="header"]
+|===
+| 读取场景 | 可见性依据
+
+| 写入会话在提交后查询镜像
+| 扫描携带该会话最后一次提交的 LSN。Moonlink 等待目标镜像达到这个读取下界，再提供扫描状态。
+
+| 独立报表会话查询镜像
+| 变更在 Moonlink 应用后可见。延迟取决于事务大小、复制积压和当前负载。
+
+| 外部引擎通过 Iceberg 读取
+| 可见范围由已发布的 Iceberg 快照决定。外部引擎需要能够访问文件系统目录和数据文件，并支持镜像使用的 Iceberg 元数据和删除向量。
+|===
+
+`mooncake.list_tables()` 返回当前数据库中各镜像的 `commit_lsn`、`flush_lsn` 和 Iceberg 表位置 `iceberg_warehouse_location`。用 `commit_lsn` 观察已应用进度，用 `flush_lsn` 观察持久化进度。需要等待目标镜像将当前会话已提交的变更持久化到 Iceberg 时，在提交后执行 `CALL mooncake.create_snapshot('镜像表')`。
+
+== 文件存储、WAL 保留与重启恢复
+
+`mooncake.data_directory` 指定镜像存储目录，默认位于 `$PGDATA/pg_mooncake`。目录中包含 SQLite 镜像注册信息、Iceberg 数据与元数据、索引、初始复制暂存文件和扫描临时文件。存储预算应计入源表、源端 WAL、镜像长期存储，以及初始复制或文件合并期间的临时空间。
+
+Moonlink 0.3 利用 Iceberg 快照和源库 WAL 恢复镜像。对于共享同一复制流的健康镜像，复制槽的确认位置由其中最慢的 Iceberg 持久化进度决定。源端因此保留尚需重放的 WAL。Moonlink 重启后从 SQLite 读取镜像注册信息，加载各镜像最新的 Iceberg 快照，再从逻辑复制槽恢复摄取。
+
+如果计划使用 `pg_basebackup`，应在创建镜像前将 `mooncake.data_directory` 配置到 `PGDATA` 之外并重启，为每个实例使用独立目录。基础备份覆盖源库数据，外部镜像目录需要单独管理。恢复到空镜像目录后，删除恢复出来的镜像表定义，再从恢复后的源表重建镜像。Moonlink 在备库结束恢复并提升后才启动。提升后的实例能否继续使用旧镜像，取决于其镜像目录中的数据和恢复状态。
+
+== Oracle 兼容模式与镜像边界
+
+镜像链路中的 Oracle 类型转换在 Moonlink 摄取时发生。Moonlink 识别源表中的 `NUMBER`、`VARCHAR2`、Oracle 日期时间和 `RAW` 等类型，转换为相应的 Arrow 类型，并为需要保留原始类型语义的列附加元数据，再写入 Iceberg。精度和小数位在支持范围内的 `NUMBER(p,s)` 映射为对应的定点数，未指定精度的 `NUMBER` 使用 `Decimal128(38,10)`。应使用实际金额精度、时间戳和字符数据，对照源表验证镜像结果。Oracle 模式下已验证普通未加引号表名的初始复制和增量更新，带引号的混合大小写标识符存在兼容限制。
+
+源表 `TRUNCATE`、部分结构变更或无法存储的值可能使镜像进入错误状态。对该镜像的查询会返回错误。处理源表结构或数据问题后，应删除并重建镜像。镜像读取面向受信任的分析角色，访问受 DuckDB 执行角色和服务端文件权限控制。当前版本读取镜像时跳过单表授权检查，应通过角色控制镜像访问范围。
+
+== 运行诊断
+
+在目标镜像所在的数据库中执行以下查询。
+
+[source,sql]
+----
+SELECT mooncake.bgworker_status();
+SELECT * FROM mooncake.list_tables();
+
+SELECT slot_name, active, restart_lsn, confirmed_flush_lsn
+FROM pg_replication_slots
+WHERE slot_type = 'logical'
+  AND database = current_database();
 ----
 
-用 `mooncake.create_table` 为源表创建镜像。摄取过程先复制已有数据，再通过逻辑复制处理源表提交的变更。业务应用继续向原表执行插入、更新和删除，分析 SQL 访问镜像表。DuckDB 通过 https://github.com/IvorySQL/ivy_duckdb_mooncake[ivy_duckdb_mooncake] 读取镜像数据。查询如何进入 DuckDB，见 xref:htap/ivy_duckdb/design.adoc[ivy_duckdb 技术设计]。
+先查看 `socket_listening`，确认工作进程是否接受连接。再对照目标镜像的 `commit_lsn` 和 `flush_lsn`，查看变更应用及持久化进度。对应复制槽的 `restart_lsn` 指示仍需保留的最早 WAL 位置，`confirmed_flush_lsn` 表示复制端已确认的位置。最后可用独立的分析连接查询一笔已提交的变更，核对该变更是否已对报表会话可见。
 
-== 数据可见性
-
-源表提交、变更摄取、镜像查询可见和 Iceberg 数据持久化是不同阶段。查询某条刚提交的记录前，应考虑同步延迟。首次建立镜像时，先验证初始数据齐全，再验证后续变更。只有在相关数据已经作为 Iceberg 快照发布，且外部引擎使用兼容的目录和存储配置时，才适合通过外部引擎读取该数据。
-
-== 存储与恢复
-
-行存表、逻辑复制所需的 WAL 和列存镜像都占用空间。部署时应一起监控源实例的 WAL 保留量、复制槽进度及镜像存储容量。摄取中断时，先恢复 `ivy_moonlink` 和存储访问，再验证复制位置与镜像数据是否继续更新。工作进程重启后的会话重连和 Iceberg 恢复支持见 xref:release_notes.adoc[IvorySQL 6.0 发行说明]。
-
-安装前提和验证步骤见 xref:htap/ivy_mooncake/user_guide.adoc[ivy_mooncake 使用指南]。组件实现见 https://github.com/IvorySQL/ivy_mooncake[ivy_mooncake] 和 https://github.com/IvorySQL/ivy_moonlink[ivy_moonlink] 项目。
+安装步骤和 PG、Oracle 模式的示例见 xref:htap/ivy_mooncake/user_guide.adoc[ivy_mooncake 使用指南]。

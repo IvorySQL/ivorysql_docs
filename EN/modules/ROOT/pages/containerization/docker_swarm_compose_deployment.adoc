@@ -21,8 +21,6 @@ iv17o6m9t9e06vd9iu1o6damd     manager-node2   Ready     Active         Leader   
 vjnax76qj812mlvut6cv4qotl     manager-node3   Ready     Active         Reachable        24.0.6
 ```
 
-NOTE: Image tags and command output are illustrative adaptations of the 5.0 examples; verify them against the actual 6.0 images and output.
-
 == Building IvorySQL HA Cluster using Docker Swarm
 Download the source code
 ```

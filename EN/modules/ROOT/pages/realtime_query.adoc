@@ -18,7 +18,7 @@
 
 == Installation
 
-=== Run the Preview Image with Docker
+=== Run with Docker
 
 `ivy_mooncake:0.3` is based on IvorySQL 6.0 (PostgreSQL 19.0) and comes with `ivy_duckdb` and `ivy_mooncake` preinstalled. Enter a test password at the prompt and start the container.
 

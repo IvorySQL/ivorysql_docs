@@ -220,9 +220,8 @@ For submitting a PR, you should keep one feature or one bug per submission. Subm
 
 ==== Create a Pull Request
 
-1. Open your Forked repository (replace $user with your GitHub ID).
-
-    2. Click Compare & pull request button
+. Open your forked repository (replace `$user` with your GitHub ID).
+. Click the *Compare & pull request* button.
 
 ==== Fill in PR information
 

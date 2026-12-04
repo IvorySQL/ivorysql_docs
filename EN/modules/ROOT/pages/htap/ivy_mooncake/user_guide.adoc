@@ -12,9 +12,13 @@ These commands target IvorySQL 6.0 (PostgreSQL 19.0) on Linux. Set up the target
 
 See https://github.com/IvorySQL/ivy_mooncake/pull/7[ivy_mooncake PR #7] for the PostgreSQL 19 port. These commands pin the verified PR commit and use the submodules pinned by that commit.
 
+==== Build and install
+
+Set `PG_CONFIG` to the absolute path of `pg_config` in the target IvorySQL 6.0 installation. Confirm that it reports PostgreSQL major version 19.
+
 [source,bash]
 ----
-PG_CONFIG="$(command -v pg_config)"
+PG_CONFIG="/path/to/ivorysql-6/bin/pg_config"
 "$PG_CONFIG" --version
 
 git clone https://github.com/IvorySQL/ivy_mooncake.git
@@ -25,40 +29,51 @@ git submodule update --init --recursive
 
 cargo install --locked cargo-pgrx@0.19.5
 cargo pgrx init --pg19="$PG_CONFIG"
+
 make ivy_duckdb PG_VERSION=pg19 PG_CONFIG="$PG_CONFIG"
 make install PG_VERSION=pg19 PG_CONFIG="$PG_CONFIG"
 ----
 
-Build the Mooncake scanner and install it in the DuckDB extension directory. This builds the scanner against the DuckDB version pinned by the same checkout.
+If the target instance already has the extension built from the same `ivy_duckdb` submodule commit (`pg_duckdb` 1.2.2 with DuckDB 2.0.1), you can skip `make ivy_duckdb`. Check the source of the installed build to confirm that it uses a DuckDB ABI compatible with the scanner.
+
+==== Install the mirror scanner
+
+In the same source directory and shell session, build the Mooncake scanner and install it in the DuckDB extension directory. The scanner uses the DuckDB source pinned by the same checkout.
 
 [source,bash]
 ----
 make ivy_duckdb_mooncake
+
 scanner_build=ivy_duckdb_mooncake/build/release
 platform="$(cat "$scanner_build/duckdb_platform_out")"
 duckdb_version="$(make -s duckdb-version)"
 extensions_dir="$("$PG_CONFIG" --sharedir)/pg_duckdb/extensions"
 
-install -D -m 644 "$scanner_build/extension/mooncake/mooncake.duckdb_extension" \
+install -D -m 644 \
+  "$scanner_build/extension/mooncake/mooncake.duckdb_extension" \
   "$extensions_dir/$duckdb_version/$platform/mooncake.duckdb_extension"
+
 printf "duckdb.extension_directory = '%s'\n" "$extensions_dir"
 ----
 
-Add the `duckdb.extension_directory` setting printed above to the target instance's `postgresql.conf`. Use the settings below for logical replication and extension loading. Keep any existing preloaded libraries and append `pg_duckdb` followed by `pg_mooncake`. The first two libraries in the example are for Oracle mode. Set `duckdb.allow_unsigned_extensions` to load the scanner you built locally.
+==== Configure and verify
+
+Add the `duckdb.extension_directory` setting printed above to the target instance's `postgresql.conf`. Use the settings below for logical replication and extension loading. Merge the preload settings with the existing list and put `pg_duckdb` before `pg_mooncake`. Oracle mode also needs `liboracle_parser` and `ivorysql_ora` preloaded. `duckdb.allow_community_extensions` permits installation from the community repository. `duckdb.allow_unsigned_extensions` permits loading the unsigned scanner you built locally.
 
 [source,ini]
 ----
-shared_preload_libraries = 'liboracle_parser,ivorysql_ora,pg_duckdb,pg_mooncake'
+shared_preload_libraries = 'pg_duckdb,pg_mooncake'
 wal_level = logical
 duckdb.allow_community_extensions = true
 duckdb.allow_unsigned_extensions = true
 ----
 
-Restart IvorySQL, connect to the target test database, and create the extension.
+Restart IvorySQL and connect as a database superuser to the database that will use the mirror. Create the extension and check the background worker. The result should show `socket_listening` as `true`.
 
 [source,sql]
 ----
 CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+SELECT mooncake.bgworker_status();
 ----
 
 === Run the Docker image

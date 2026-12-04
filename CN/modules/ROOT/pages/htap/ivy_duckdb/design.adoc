@@ -1,26 +1,91 @@
 = ivy_duckdb 技术设计
 :sectnums:
 :sectnumlevels: 5
+:ivy-duckdb-source: https://github.com/IvorySQL/ivy_duckdb/blob/41aa01cdeb6e977c290635c3d5f8a5fc82e4a249
 
-`ivy_duckdb` 是 `pg_duckdb` 在 IvorySQL 上的适配。它把 DuckDB 的向量化执行引擎嵌入 IvorySQL，支持直接分析原有行存表。
+`ivy_duckdb` 是 `pg_duckdb` 在 IvorySQL 上的适配版本。IvorySQL 6.0 使用基于 `pg_duckdb` 1.2.2 和 DuckDB 2.0.1 的版本，数据库中的扩展名为 `pg_duckdb`。应用通过原有的 IvorySQL 连接提交 SQL。IvorySQL 负责解析语句、解析表与列的类型并建立事务上下文，DuckDB 负责执行符合条件的分析操作。该扩展支持直接分析 IvorySQL 行存表、查询外部文件，以及将查询结果写入 IvorySQL 普通表。版本说明见 xref:release_notes.adoc[IvorySQL 6.0 发布说明]。
 
-== 查询执行路径
+== 查询路由与执行计划
 
+IvorySQL 解析和改写 SQL 后，`ivy_duckdb` 的规划钩子检查查询树中的表和函数，决定是否尝试生成 DuckDB 计划。
+
+[cols="1,3",options="header"]
+|===
+| 查询类型 | 路由规则
+
+| 普通业务表上的查询
+| 默认由 IvorySQL 规划。设置 `duckdb.force_execution = on` 后，扩展会尝试为符合条件的查询生成 DuckDB 计划。计划无法生成时，可以回退到 IvorySQL 规划器。
+
+| 使用 DuckDB 专属能力的查询
+| 调用 `read_parquet()` 或读取通过 DuckDB 扫描插件访问的 Mooncake 镜像时，查询使用 DuckDB 路径，即使 `duckdb.force_execution` 为 `off`。无法生成可执行计划时返回错误。
+|===
+
+扩展把 IvorySQL 查询树转换成 DuckDB 可解析的 SQL。DuckDB 在准备语句时确定输出列名和类型，扩展将输出类型映射回 IvorySQL，并构造 `Custom Scan (DuckDBScan)` 节点。执行时，该节点接收 DuckDB 结果，再通过应用原有的 IvorySQL 连接返回。参见 link:{ivy-duckdb-source}/src/pgduckdb_hooks.cpp#L264[规划钩子]和 link:{ivy-duckdb-source}/src/pgduckdb_planner.cpp#L435[计划节点构造]。
+
+[%unbreakable]
+--
 [literal]
 ----
-SQL 客户端 -> IvorySQL -> pg_duckdb / DuckDB -> 扫描 IvorySQL 行存表
+SQL 客户端
+  -> IvorySQL 解析与改写
+  -> ivy_duckdb 规划钩子
+     |-- 原生执行或规划回退 -> IvorySQL 执行器 -> 返回结果
+     |-- DuckDB 执行 -> Custom Scan (DuckDBScan)
+     |     -> DuckDB 向量化执行
+     |          |-- PostgresScan：按快照读取 IvorySQL 行存表
+     |          |-- 文件扫描：Parquet、CSV、JSON
+     |          +-- 扫描插件：Mooncake 镜像
+     |     -> 返回结果
+     +-- 必须使用 DuckDB 且无法生成计划 -> 返回错误
 ----
+--
 
-客户端使用原有数据库连接提交 SQL。对仅访问 IvorySQL 表的查询，`duckdb.force_execution` 控制是否尝试交给 DuckDB 执行。使用 DuckDB 专属能力的查询也可以由该扩展处理。DuckDB 执行支持的扫描、过滤和聚合，再通过 IvorySQL 连接返回结果。业务仍可使用原来的表、索引和写入接口。
+== 行存表扫描与数据可见性
 
-== SQL 与类型边界
+查询业务原表时，DuckDB 通过 `PostgresScan` 读取表数据。扩展根据所需列和可下推的过滤条件构造扫描语句，再由 IvorySQL 原生规划器选择扫描计划。下推的条件在行存扫描阶段处理，可以减少跨引擎传递的数据。扫描使用当前语句的活动事务快照，只读取 IvorySQL 在该快照下可见的行。参见 link:{ivy-duckdb-source}/src/scan/postgres_scan.cpp#L359[扫描语句构造]和 link:{ivy-duckdb-source}/src/scan/postgres_table_reader.cpp#L75[原生扫描与活动快照]。
 
-执行过程中，扩展需要在 IvorySQL 和 DuckDB 之间传递查询、列类型和结果。`ivy_duckdb` 包含面向 IvorySQL Oracle 兼容类型的适配。具体能否执行仍取决于 SQL 所用的操作符、函数、数据类型和安装的扩展版本。
+扫描产生的行按批次转换为 DuckDB 列向量，供聚合、排序和关联等算子处理。行存扫描、类型转换和向量化执行都会影响总耗时。评估收益时，可分别比较大范围扫描和分组统计，以及原生规划器能用索引快速定位少量记录的查询。
 
-验证时可以对同一条 SQL 分别记录 IvorySQL 和 DuckDB 路径的 `EXPLAIN`、结果和耗时。日期时间、数值精度和隐式转换适合纳入对照用例。
+需要持续维护 Iceberg 列存镜像时，`ivy_mooncake` 创建镜像，`ivy_moonlink` 同步源表变更，`ivy_duckdb` 通过扫描插件读取镜像。直接查询原表时，事务快照决定可见的行。查询镜像时，结果取决于镜像已应用的变更。参见 xref:htap/ivy_mooncake/design.adoc[ivy_mooncake 技术设计]。
 
-== 资源和数据读取
+== 外部文件查询与结果写回
 
-DuckDB 查询在实例内运行，会与事务业务共享 CPU、内存和 I/O。DuckDB 的内存与线程参数按使用 DuckDB 的连接生效，因此并发分析时需要按连接数评估资源。直接分析原表时，查询读取原表数据。需要持续维护列存副本时，见 xref:htap/ivy_mooncake/design.adoc[ivy_mooncake 技术设计]。
+通过 `read_parquet()`、`read_csv()` 和 `read_json()` 可以筛选或聚合外部文件数据，也可以将文件数据与 IvorySQL 表关联。数据库服务端解析文件路径。外部访问受 DuckDB 执行角色、服务端文件权限和扩展配置控制，包括 `duckdb.enable_external_access` 和 `duckdb.allowed_directories`。参见 link:{ivy-duckdb-source}/docs/functions.md#data-lake-functions[文件读取函数]和 link:{ivy-duckdb-source}/docs/settings.md#duckdbpostgres_role[权限与外部访问设置]。
 
-配置项及版本说明见 https://github.com/IvorySQL/ivy_duckdb[ivy_duckdb 项目]和 https://github.com/IvorySQL/ivy_duckdb/blob/main/docs/settings.md[DuckDB 配置参考]。
+对于符合条件的 `INSERT INTO ... SELECT`，DuckDB 执行 `SELECT` 部分，IvorySQL 保留原生 `ModifyTable` 节点。DuckDB 产出的行由 IvorySQL 写入目标表，约束检查、索引维护和事务提交也由 IvorySQL 处理。通过 `r['列名']` 读取动态列时，应在 `SELECT` 中显式转换为目标列所需的类型。参见 link:{ivy-duckdb-source}/src/pgduckdb_planner.cpp#L624[写入计划]和 link:{ivy-duckdb-source}/test/regression/sql/postgres_insert_select.sql[写入回归用例]。
+
+== Oracle 兼容模式与类型转换
+
+在 Oracle 兼容模式下，IvorySQL 解析 Oracle 兼容语法。`ivy_duckdb` 根据类型标识和类型修饰信息进行映射，包括数值精度、小数位数和二进制列长度。参见 link:{ivy-duckdb-source}/src/pgduckdb_types.cpp#L1457[Oracle 类型映射]。
+
+[cols="1,3",options="header"]
+|===
+| 类型 | 执行和验证要点
+
+| `NUMBER(p,s)`
+| 精度 `p` 为 1 至 38 且小数位数 `s` 为 0 至 `p` 时，映射为 `DECIMAL(p,s)`。
+
+| 未指定精度或超出上述范围的 `NUMBER`
+| 映射为 `DOUBLE`。金额汇总、等值比较和大整数计算应对照 IvorySQL 原生结果验证精度。
+
+| `DATE` 与带时区的时间戳
+| Oracle `DATE` 包含时分秒。对照测试应覆盖带数字时区偏移的时间戳字面量、会话时区和转换后的比较结果。
+
+| `VARCHAR2`、`CHAR`
+| 映射到 DuckDB 字符串类型。涉及字节与字符长度、尾部空格、排序和隐式转换时，应对照两条执行路径的行为。
+
+| `RAW(n)`、`LONG RAW`
+| 按二进制值处理。通过查询结果建表的回归用例会检查类型标识和 `RAW(n)` 长度。
+|===
+
+按业务 SQL 验证类型兼容性，分别检查同一类型用于过滤、关联、聚合和写回时的结果。参见 link:{ivy-duckdb-source}/test/regression/sql/ivorysql_oracle_types.sql[Oracle 类型回归用例]。
+
+== 并发资源与验证方法
+
+使用 DuckDB 的 IvorySQL 后端会话各自初始化 DuckDB 实例。`duckdb.memory_limit` 和 `duckdb.threads` 分别设置该实例的内存预算和线程上限。`duckdb.max_workers_per_postgres_scan` 和 `duckdb.threads_for_postgres_scan` 分别约束单次原表扫描使用的 PostgreSQL 并行工作进程和 DuckDB 线程。评估部署容量时，应结合分析会话数观察 CPU、内存、临时文件和行存 I/O，并在事务与分析混合压测中记录事务延迟。参见 link:{ivy-duckdb-source}/docs/settings.md#resource-management[资源参数]。
+
+对同时支持两条执行路径的业务 SQL，可以按以下步骤验证。
+
+. *执行路径*。分别设置 `duckdb.force_execution = off` 和 `on`，用 `EXPLAIN` 确认是否出现 `Custom Scan (DuckDBScan)`。需要查看底层的 IvorySQL 扫描计划时，开启 `duckdb.log_pg_explain`。
+. *结果一致性*。对照总行数、聚合值、数值精度、时间戳和空值处理。依赖结果顺序时，显式指定 `ORDER BY`。
+. *查询耗时*。用 `psql` 的 `\timing` 对返回结果的 `SELECT` 计时。保持数据和其余会话设置一致，交替运行多轮，记录各条执行路径的中位耗时。评估上线收益时，同时记录并发分析下的事务延迟和资源占用。

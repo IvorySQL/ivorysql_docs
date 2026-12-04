@@ -4,8 +4,6 @@
 
 = **Installation**
 
-NOTE: The 6.0 package names, repository URLs, and example paths below follow the 5.0 format and must be checked against the actual release before use.
-
 == Introduction
 
 The installation methods for IvorySQL include the following five:
@@ -45,6 +43,8 @@ $ sudo dnf install -y ivorysql6-6.0
 ```
 $ docker pull ivorysql/ivorysql:6.0-ubi8
 ```
+
+Docker Hub also provides `ivorysql/ivorysql:6.0-trixie` for Debian Trixie and `ivorysql/ivorysql:6.0-bookworm` for Debian Bookworm. Both tags and `6.0-ubi8` are available for `linux/amd64` and `linux/arm64`.
 
 TIP: Users in China can also pull from the IvorySQL community Harbor registry for faster downloads — replace the image reference above with `registry.highgo.com/ivorysql/ivorysql:6.0-ubi8`.
 

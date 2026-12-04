@@ -117,6 +117,7 @@
 *** xref:ecosystem_components/pg_jieba.adoc[pg_jieba]
 *** xref:ecosystem_components/pg_track_settings.adoc[pg_track_settings]
 *** xref:ecosystem_components/postgresql_anonymizer.adoc[postgresql_anonymizer]
+*** xref:ecosystem_components/pgtt.adoc[pgtt]
 * Monitor and O&M
 ** xref:getting-started/daily_monitoring.adoc[Monitoring]
 ** xref:getting-started/daily_maintenance.adoc[Maintenance]

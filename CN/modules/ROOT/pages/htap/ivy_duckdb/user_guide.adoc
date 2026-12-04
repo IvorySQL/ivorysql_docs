@@ -6,11 +6,11 @@
 
 == 准备扩展
 
-以下用法面向 IvorySQL 6.0（PostgreSQL 19.0）。选择源码编译或 Docker 镜像后，在测试库中创建 `pg_duckdb`。示例直接查询 IvorySQL 行存表。
+以下用法面向 IvorySQL 6.0（PostgreSQL 19.0）。完成源码编译安装或启动 Docker 容器后，在测试库中创建 `pg_duckdb`。示例直接查询 IvorySQL 行存表。
 
 === 源码编译安装
 
-准备 IvorySQL 6.0 开发环境，包括支持 C++17 的编译器、GNU Make、CMake 和 Ninja。默认构建还需要 OpenSSL、libcurl 7.85.0 或更高版本以及 LZ4 的开发库。各平台的依赖清单见 https://github.com/IvorySQL/ivy_duckdb/blob/41aa01cdeb6e977c290635c3d5f8a5fc82e4a249/docs/compilation.md[源码编译说明]。先将目标 IvorySQL 安装的 `bin` 目录放在 `PATH` 前面，确认 `pg_config --version` 对应正在使用的实例。
+准备 IvorySQL 6.0 开发环境，包括支持 C++17 的编译器、GNU Make、CMake 和 Ninja。默认构建还需要 OpenSSL、libcurl 7.85.0 或更高版本以及 LZ4 的开发库。先将目标 IvorySQL 安装的 `bin` 目录放在 `PATH` 前面，确认 `pg_config --version` 对应正在使用的实例。
 
 [source,bash]
 ----
@@ -18,7 +18,6 @@ IVORYSQL_PG_CONFIG="$(command -v pg_config)"
 "$IVORYSQL_PG_CONFIG" --version
 git clone https://github.com/IvorySQL/ivy_duckdb.git
 cd ivy_duckdb
-git checkout 41aa01cdeb6e977c290635c3d5f8a5fc82e4a249
 git submodule update --init --recursive
 make -j"$(getconf _NPROCESSORS_ONLN)" PG_CONFIG="$IVORYSQL_PG_CONFIG"
 make install PG_CONFIG="$IVORYSQL_PG_CONFIG"

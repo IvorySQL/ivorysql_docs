@@ -88,8 +88,6 @@ pg_dumpall -p 5432 | psql -d postgres -p 5433
 
 === 利用pg_upgrade 工具进行升级
 
-NOTE: 以下升级命令按 5.0 示例调整，路径和安装包名称需根据 6.0 实际环境确认。
-
 pg_upgrade 工具是PostgreSQL 内置的跨版本升级工具，能够对数据库就地升级，不需要执行导出和导入操作。IvorySQL源自于PG，因此也能够使用pg_upgrade 工具进行大版本升级。 下面简要介绍一下CentOS8平台上如何使用 pg_upgrade 将IvorySQL升级到最新的6.0版本。
 
 pg_upgrade 提供了升级前的兼容性检查（-c 或者 --check 选项）功能，可以发现插件、数据类型不兼容等问题。如果指定了--link 选项，新版本服务可以直接使用原有的数据库文件而不需要执行复制，通常可以在几分钟内完成升级操作。

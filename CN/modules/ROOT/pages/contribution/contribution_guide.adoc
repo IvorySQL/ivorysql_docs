@@ -220,9 +220,8 @@ Title: 标题
 
 ==== 创建一个Pull Request
 
-1、打开你 Fork 的仓库（将 $user 替换为你的 GitHub ID）。
-
-    2、点击 Compare & pull request 按钮
+. 打开你 Fork 的仓库（将 `$user` 替换为你的 GitHub ID）。
+. 点击 *Compare & pull request* 按钮。
 
 ==== 填写PR信息
 
