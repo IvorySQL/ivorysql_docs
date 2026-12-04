@@ -2,10 +2,11 @@
 :sectnumlevels: 5
 
 = FOR Loop Implicit RECORD Declaration Design
+:page-aliases: master/compatibility_features_design/for_loop_implicit_record_impl.adoc
 
 == Purpose
 
-Automatically create RECORD targets for undeclared variables in PL/iSQL query FOR loops, reducing explicit declarations when migrating Oracle programs. For examples, see xref:master/oracle_compatibility/compat_for_loop_implicit_record.adoc[FOR Loop Implicit RECORD Declaration].
+Automatically create RECORD targets for undeclared variables in PL/iSQL query FOR loops, reducing explicit declarations when migrating Oracle programs. For examples, see xref:oracle_compatibility/compat_for_loop_implicit_record.adoc[FOR Loop Implicit RECORD Declaration].
 
 The implementation resolves loop variables during compilation and reuses existing record types, namespaces, and query-loop execution without adding a runtime loop node.
 

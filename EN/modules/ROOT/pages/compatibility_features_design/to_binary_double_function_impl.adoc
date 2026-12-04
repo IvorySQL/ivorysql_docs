@@ -2,12 +2,13 @@
 :sectnumlevels: 5
 
 = TO_BINARY_DOUBLE Function Design
+:page-aliases: master/compatibility_features_design/to_binary_double_function_impl.adoc
 
 == Purpose
 
 `TO_BINARY_DOUBLE` reuses BINARY_DOUBLE input and numeric conversion routines and the TO_NUMBER format parser. Direct floating-point text retains support for scientific notation and special values.
 
-For usage examples, see xref:master/oracle_compatibility/compat_to_binary_double_function.adoc[TO_BINARY_DOUBLE Function].
+For usage examples, see xref:oracle_compatibility/compat_to_binary_double_function.adoc[TO_BINARY_DOUBLE Function].
 
 == Implementation
 

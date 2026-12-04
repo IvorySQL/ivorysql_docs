@@ -2,10 +2,11 @@
 :sectnumlevels: 5
 
 = AUTHID DEFINER Procedure Transaction Control Design
+:page-aliases: master/compatibility_features_design/authid_definer_transaction_control_impl.adoc
 
 == Purpose
 
-Allow Oracle-mode PL/iSQL DEFINER procedures to perform transaction control in a non-atomic calling context while maintaining the effective user and security context across transaction boundaries. For examples, see xref:master/oracle_compatibility/compat_authid_definer_transaction_control.adoc[Transaction Control in AUTHID DEFINER Procedures].
+Allow Oracle-mode PL/iSQL DEFINER procedures to perform transaction control in a non-atomic calling context while maintaining the effective user and security context across transaction boundaries. For examples, see xref:oracle_compatibility/compat_authid_definer_transaction_control.adoc[Transaction Control in AUTHID DEFINER Procedures].
 
 Previously, all security-definer procedures were forced into an atomic context, preventing COMMIT and ROLLBACK in procedures using the Oracle-syntax DEFINER default. Relaxing that check alone is insufficient: starting a new transaction requires an empty security context, so definer identity switching must also be handled.
 

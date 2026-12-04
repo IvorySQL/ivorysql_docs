@@ -2,6 +2,7 @@
 :sectnumlevels: 5
 
 = FOR Loop Implicit RECORD Declaration
+:page-aliases: master/oracle_compatibility/compat_for_loop_implicit_record.adoc
 
 == Purpose
 

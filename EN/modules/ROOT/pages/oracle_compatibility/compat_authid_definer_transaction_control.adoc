@@ -2,12 +2,13 @@
 :sectnumlevels: 5
 
 = Transaction Control in AUTHID DEFINER Procedures
+:page-aliases: master/oracle_compatibility/compat_authid_definer_transaction_control.adoc
 
 == Purpose
 
 IvorySQL allows PL/iSQL `AUTHID DEFINER` procedures in Oracle compatibility mode to execute COMMIT and ROLLBACK when the calling context permits transaction control. The procedure retains its owner's execution privileges, and the caller's identity is restored on return.
 
-Procedures created with Oracle syntax default to `AUTHID DEFINER`. They do not need to be changed to `AUTHID CURRENT_USER` merely to use transaction control. For AUTHID syntax, see xref:master/oracle_compatibility/compat_function_procedure.adoc[Stored Function and Procedure Compatibility].
+Procedures created with Oracle syntax default to `AUTHID DEFINER`. They do not need to be changed to `AUTHID CURRENT_USER` merely to use transaction control. For AUTHID syntax, see xref:oracle_compatibility/compat_function_procedure.adoc[Stored Function and Procedure Compatibility].
 
 == Function Description
 

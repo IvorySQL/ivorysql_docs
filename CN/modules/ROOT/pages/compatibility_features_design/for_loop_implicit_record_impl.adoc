@@ -2,10 +2,11 @@
 :sectnumlevels: 5
 
 = FOR 循环隐式 RECORD 声明设计
+:page-aliases: master/compatibility_features_design/for_loop_implicit_record_impl.adoc
 
 == 目的
 
-为 PL/iSQL 查询 FOR 循环的未声明目标变量自动创建 RECORD，减少 Oracle 程序迁移时的显式变量声明。使用示例见 xref:master/oracle_compatibility/compat_for_loop_implicit_record.adoc[FOR 循环隐式 RECORD 声明]。
+为 PL/iSQL 查询 FOR 循环的未声明目标变量自动创建 RECORD，减少 Oracle 程序迁移时的显式变量声明。使用示例见 xref:oracle_compatibility/compat_for_loop_implicit_record.adoc[FOR 循环隐式 RECORD 声明]。
 
 实现放在编译阶段的循环变量解析中，复用现有记录类型、命名空间和查询循环执行器，不新增运行时循环节点。
 

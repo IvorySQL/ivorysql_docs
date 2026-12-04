@@ -2,12 +2,13 @@
 :sectnumlevels: 5
 
 = AUTHID DEFINER 过程中的事务控制
+:page-aliases: master/oracle_compatibility/compat_authid_definer_transaction_control.adoc
 
 == 目的
 
 IvorySQL 允许 Oracle 兼容模式下的 PL/iSQL `AUTHID DEFINER` 过程在符合调用条件时执行 COMMIT 和 ROLLBACK，同时保持过程定义者的执行权限，并在返回后恢复调用者身份。
 
-Oracle 语法创建的过程默认使用 `AUTHID DEFINER`，无需为了执行事务控制而改成 `AUTHID CURRENT_USER`。AUTHID 语法见 xref:master/oracle_compatibility/compat_function_procedure.adoc[存储函数和过程兼容]。
+Oracle 语法创建的过程默认使用 `AUTHID DEFINER`，无需为了执行事务控制而改成 `AUTHID CURRENT_USER`。AUTHID 语法见 xref:oracle_compatibility/compat_function_procedure.adoc[存储函数和过程兼容]。
 
 == 功能说明
 

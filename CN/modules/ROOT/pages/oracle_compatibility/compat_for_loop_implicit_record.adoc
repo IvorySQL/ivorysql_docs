@@ -2,6 +2,7 @@
 :sectnumlevels: 5
 
 = FOR 循环隐式 RECORD 声明
+:page-aliases: master/oracle_compatibility/compat_for_loop_implicit_record.adoc
 
 == 目的
 

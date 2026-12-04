@@ -2,12 +2,13 @@
 :sectnumlevels: 5
 
 = TO_BINARY_FLOAT Function Design
+:page-aliases: master/compatibility_features_design/to_binary_float_function_impl.adoc
 
 == Purpose
 
 `TO_BINARY_FLOAT` reuses BINARY_FLOAT input and numeric conversion routines and the TO_NUMBER format parser. Direct floating-point text retains support for scientific notation and special values.
 
-For usage examples, see xref:master/oracle_compatibility/compat_to_binary_float_function.adoc[TO_BINARY_FLOAT Function].
+For usage examples, see xref:oracle_compatibility/compat_to_binary_float_function.adoc[TO_BINARY_FLOAT Function].
 
 == Implementation
 
