@@ -290,7 +290,6 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 * JiangJiaqi90
 * Jianing Zhao
 * JINITAIMEI121
-* Jinyang Liu
 * joejoy-oss
 * jokerzsd
 * leangjia
@@ -371,6 +370,7 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 * 梁翔宇
 * 林赫俊
 * 林涛
+* 刘进央
 * 刘书豪
 * 刘晓辉
 * 路翔宇

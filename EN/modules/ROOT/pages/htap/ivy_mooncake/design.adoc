@@ -25,20 +25,11 @@
 
 The mirror table in IvorySQL stores column definitions, the relation name, and the access method for analytical SQL. Moonlink manages the mirror data, and the DuckDB scan extension reads it. Applications run `INSERT`, `UPDATE`, and `DELETE` on the source table. See the xref:htap/ivy_duckdb/design.adoc[ivy_duckdb technical design] for query routing.
 
-[%unbreakable]
---
-[literal]
-----
-Application writes -> IvorySQL row-store table
-  -> Initial snapshot and logical replication -> Moonlink
-     |-- Publishes Iceberg snapshots and data files
-     +-- Writes applied changes to temporary Parquet for scans
+.ivy_mooncake architecture and data flow
+image::htap/ivy_mooncake_data_flow.png[Moonlink synchronizes the IvorySQL source table and DuckDB reads the mirror through the Mooncake scan extension,width=760,pdfwidth=100%]
 
-Analytics SQL -> ivy_duckdb / DuckDB -> Mooncake scan extension
-  |-- Requests scan state from Moonlink over a Unix socket
-  +-- Reads persisted and temporary files and applies deletes
-----
---
+* *Writes and replication.* Applications write to the IvorySQL row-store table. Moonlink reads the initial snapshot, then applies committed changes through WAL-based logical replication and persists the data as Iceberg snapshots.
+* *Analytical queries.* DuckDB queries the mirror through the Mooncake scan extension. The scanner requests scan state from Moonlink over a Unix socket, reads the Iceberg snapshot files and temporary Parquet files generated for the scan, and applies deletion information.
 
 == Mirror creation and incremental replication
 
@@ -91,7 +82,14 @@ To use `pg_basebackup`, configure `mooncake.data_directory` outside `PGDATA` and
 
 == Oracle compatibility mode and mirror limits
 
-Moonlink converts Oracle types while synchronizing data. It recognizes source types such as `NUMBER`, `VARCHAR2`, Oracle date and time types, and `RAW`, maps them to Arrow types, and attaches metadata where the original type semantics need to be preserved before writing to Iceberg. `NUMBER(p,s)` maps to a fixed-point decimal when the precision and scale are supported. `NUMBER` without a precision maps to `Decimal128(38,10)`. Compare mirror and source results using representative monetary values, timestamps, and character data. Initial copying and incremental updates have been verified in Oracle mode for ordinary unquoted table names. Quoted mixed-case identifiers have compatibility limits.
+Moonlink uses internal type names in the `sys` schema and column type modifiers to map Oracle-compatible columns to Arrow during the initial copy and WAL-based logical replication. The scan extension obtains the Arrow schema and scan state over a Unix socket, then reads the Parquet files referenced by the Iceberg snapshot and temporary Parquet files generated for the scan.
+
+.Oracle-compatible types from source table to mirror query
+image::htap/ivy_mooncake_oracle_type_flow.png[Moonlink maps Oracle-compatible columns to Arrow types and DuckDB queries the mirror through the Mooncake scan extension,width=760,pdfwidth=100%]
+
+`NUMBER(p,s)` maps to `Decimal128(p,s)` when the precision and scale are supported. `NUMBER` without a precision maps to `Decimal128(38,10)`. Oracle `DATE` includes a time of day and maps to a microsecond-resolution timestamp without a time zone. The Arrow field carries `ivory_original_type=DATE` so downstream readers can distinguish it from an ordinary timestamp. See the xref:htap/ivy_duckdb/design.adoc[ivy_duckdb technical design] for type mappings when querying the row-store source table directly.
+
+Compare mirror and source results using representative monetary values, timestamps, and character data. Initial copying and incremental updates have been verified in Oracle mode for ordinary unquoted table names. Quoted mixed-case identifiers have compatibility limits.
 
 A source `TRUNCATE`, certain schema changes, or values that cannot be stored can put a mirror into an error state. Queries against that mirror then fail. Resolve the source schema or data issue, then drop and recreate the mirror. Mirror reads are intended for trusted analytical roles. The DuckDB execution role and server filesystem permissions govern access. This version skips per-table privilege checks when reading mirrors, so control mirror access through roles.
 
