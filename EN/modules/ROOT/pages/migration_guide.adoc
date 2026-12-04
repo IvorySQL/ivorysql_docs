@@ -44,7 +44,7 @@ By default, Ora2Pg exports an SQL file, which can be executed through the IvoryS
 
 |===
 | linux | Oracle Version | IvorySQL Version
-| Centos Stream 9 | 19.0.0.0 | 4.2
+| Centos Stream 9 | 19.0.0.0 | 6.0
 |===
 
 === Environment-dependent installation

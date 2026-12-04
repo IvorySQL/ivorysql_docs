@@ -40,13 +40,17 @@ Analytics SQL -> ivy_duckdb / DuckDB -> Mooncake scan extension
 ----
 --
 
-== Mirror creation and incremental ingestion
+== Mirror creation and incremental replication
 
 `CALL mooncake.create_table('mirror_table', 'source_table')` reads the source column definitions, creates a `USING mooncake` table in the target database, and sends a `CreateTable` request to Moonlink. It creates the table using a separate autocommit connection. If the calling transaction rolls back, a successfully created mirror must be dropped explicitly. If registration fails, the extension checks the relation OID and attempts cleanup once it confirms that the relation is the one created by this call.
 
 Moonlink manages the publication and logical replication slot on the source. The publication is named `moonlink_pub`, and the slot is usually named `moonlink_slot_<database>`. Moonlink sets `REPLICA IDENTITY FULL` on the source table and its relevant partitions to capture the old row for updates and deletes. Account for the additional WAL these operations can generate.
 
 The initial copy uses a consistent source snapshot. Its WAL position (LSN) marks where incremental replay picks up, avoiding duplicate application of changes. `mooncake.create_table` returns successfully after the initial data persists as an Iceberg snapshot. Moonlink then applies committed inserts, updates, and deletes. An update writes a new row version and marks the old one as deleted. Scans apply deletes using row positions and deletion vectors.
+
+== ivy_moonlink internals
+
+The Moonlink worker receives source changes through a logical replication connection and serves mirror management and read requests from `pg_mooncake` and the DuckDB scan extension over `moonlink.sock`. See the xref:htap/ivy_moonlink/design.adoc[ivy_moonlink technical design] for the Rust modules, transaction visibility, and Iceberg persistence.
 
 == How DuckDB reads mirrors
 
@@ -81,13 +85,13 @@ Source commits, application of changes by Moonlink, visibility to mirror queries
 
 `mooncake.data_directory` sets the mirror storage directory and defaults to `$PGDATA/pg_mooncake`. It contains the SQLite mirror registry, Iceberg data and metadata, indexes, staging files for the initial copy, and temporary scan files. Budget storage for the source tables, source WAL, persistent mirror data, and temporary space during initial copies and compaction.
 
-Moonlink 0.3 recovers mirrors from Iceberg snapshots and source WAL. For healthy mirrors that share a replication stream, the slowest Iceberg persistence position determines how far the slot advances its confirmed position. The source thus retains WAL for changes that still need replay. On restart, Moonlink reads the mirror registry from SQLite, loads the latest Iceberg snapshot for each mirror, and resumes ingestion from the logical replication slot.
+Moonlink 0.3 recovers mirrors from Iceberg snapshots and source WAL. For healthy mirrors that share a replication stream, the slowest Iceberg persistence position determines how far the slot advances its confirmed position. The source thus retains WAL for changes that still need replay. On restart, Moonlink reads the mirror registry from SQLite, loads the latest Iceberg snapshot for each mirror, and resumes replaying changes from the logical replication slot.
 
 To use `pg_basebackup`, configure `mooncake.data_directory` outside `PGDATA` and restart before creating mirrors. Give each instance its own directory. The base backup covers the source database. Manage the external mirror directory separately. If you restore with an empty mirror directory, drop the restored mirror table definitions and recreate the mirrors from the restored source tables. On a standby, Moonlink starts after promotion, when recovery ends. A promoted instance can reuse existing mirrors if their files and recovery state are available in its mirror directory.
 
 == Oracle compatibility mode and mirror limits
 
-Moonlink converts Oracle types during ingestion. It recognizes source types such as `NUMBER`, `VARCHAR2`, Oracle date and time types, and `RAW`, maps them to Arrow types, and attaches metadata where the original type semantics need to be preserved before writing to Iceberg. `NUMBER(p,s)` maps to a fixed-point decimal when the precision and scale are supported. `NUMBER` without a precision maps to `Decimal128(38,10)`. Compare mirror and source results using representative monetary values, timestamps, and character data. Initial copying and incremental updates have been verified in Oracle mode for ordinary unquoted table names. Quoted mixed-case identifiers have compatibility limits.
+Moonlink converts Oracle types while synchronizing data. It recognizes source types such as `NUMBER`, `VARCHAR2`, Oracle date and time types, and `RAW`, maps them to Arrow types, and attaches metadata where the original type semantics need to be preserved before writing to Iceberg. `NUMBER(p,s)` maps to a fixed-point decimal when the precision and scale are supported. `NUMBER` without a precision maps to `Decimal128(38,10)`. Compare mirror and source results using representative monetary values, timestamps, and character data. Initial copying and incremental updates have been verified in Oracle mode for ordinary unquoted table names. Quoted mixed-case identifiers have compatibility limits.
 
 A source `TRUNCATE`, certain schema changes, or values that cannot be stored can put a mirror into an error state. Queries against that mirror then fail. Resolve the source schema or data issue, then drop and recreate the mirror. Mirror reads are intended for trusted analytical roles. The DuckDB execution role and server filesystem permissions govern access. This version skips per-table privilege checks when reading mirrors, so control mirror access through roles.
 

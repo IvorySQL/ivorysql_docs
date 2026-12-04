@@ -6,7 +6,9 @@
 
 [*发布日期：2026 年 12 月 4 日*]
 
-IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生态组件集成和云原生能力方面带来重大更新。本次发布包含 48 项 Oracle 兼容更新，涵盖对象类型与类型化引用、PL/iSQL 自治事务以及通过 `DBMS_SCHEDULER` 进行作业调度等功能。同时，修正 Oracle 数值和字符串行为，改进 Oracle 对象的备份与恢复，并修复并发场景下 FORCE VIEW 的失效处理问题。
+IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并增强了实时查询分析能力。`ivy_duckdb`、`ivy_mooncake` 和 `ivy_moonlink` 支持直接在事务表和持续同步的 Apache Iceberg 列存镜像上执行分析查询。本次发布支持 34 个扩展和工具，可使用 Docker 部署，通过 IvorySQL Operator 部署到 Kubernetes，并通过 IvorySQL Cloud 管理数据库生命周期。
+
+本次发布包含 48 项 Oracle 兼容更新，包括对象类型与类型化引用、PL/iSQL 自治事务以及通过 `DBMS_SCHEDULER` 进行作业调度。此次更新还修正了 Oracle 数值和字符串行为，改进了 Oracle 对象的备份与恢复，并修复了并发 DDL 下 `FORCE VIEW` 的失效处理问题。
 
 == 上游更新
 
@@ -23,7 +25,7 @@ IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生
 更多详情，请参阅 https://www.postgresql.org/docs/release/19.0/[PostgreSQL 19.0 发布说明]。
 
 == 新特性
-=== 48 项 Oracle 兼容更新
+=== Oracle 兼容性
 
 - 对象类型与类型化引用：Feature https://github.com/IvorySQL/IvorySQL/pull/1483[#1483] +
   支持 `CREATE TYPE ... AS OBJECT`、属性值构造函数和成员调用。可定义类型化的 `REF` 列和属性，使用 `REF(table_alias)` 创建引用，并通过 `DEREF` 解引用。备份与恢复会保留这些引用所使用的行标识。
@@ -180,7 +182,7 @@ IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生
   https://pgnexus.ai/sandboxes[立即体验 IvorySQL 6.0 沙盒]
 
 - IvorySQL 6.0 http://trial.ivorysql.org/[在线体验]：Feature https://github.com/IvorySQL/ivorysql-wasm/pull/21[#21] +
-  现已提供交互式浏览器环境，用户可实时体验与评估 IvorySQL 6.0，无需安装。
+  现已提供交互式浏览器环境，用户无需安装即可实时体验和评估 IvorySQL 6.0。
 
 - CLA 自动签署与验证：link:https://cla.ivorysql.org[cla.ivorysql.org] +
   自动检查拉取请求的贡献者许可协议（CLA）签署状态。贡献者可直接从拉取请求进入签署流程：使用 GitHub 账号登录并填写简短表单后，检查状态会自动更新。签署后的协议 PDF 副本会通过电子邮件发送。
@@ -189,16 +191,19 @@ IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生
   为 X86、ARM、MIPS 和龙芯架构提供多平台安装介质。
 
 - 容器化部署支持 +
-  支持通过 Docker Compose、Podman、Swarm、Helm 以及 IvorySQL 6.0 Operator 快速部署单机或高可用的 IvorySQL 6.0 集群。
+  支持通过 Docker Compose、Podman、Swarm、Helm 和 Operator 快速部署单机或高可用的 IvorySQL 6.0 集群。
 
 - 发布 IvorySQL Cloud 6.0（数据库全生命周期可视化管理平台） +
   提供全托管的可视化控制平台，负责 IvorySQL 6.0 数据库订阅、端到端的全生命周期编排，并集成周边生态服务。
 
 - ivy_duckdb 适配 IvorySQL 6.0 +
-  将 ivy_duckdb 更新至上游 pg_duckdb v1.2.2 和 DuckDB 2.0.1，并新增 PostgreSQL 19 支持。此次更新扩展了文件和数据类型支持，允许通过 DuckDB 执行 `INSERT INTO ... SELECT` 向 PostgreSQL 表写入数据，并提升事务及并行扫描的可靠性。
+  将 `ivy_duckdb` 更新至上游 `pg_duckdb` v1.2.2 和 DuckDB 2.0.1，新增对 IvorySQL 6.0 的支持。此次更新扩展了文件和数据类型支持，允许通过 DuckDB 执行 `INSERT INTO ... SELECT` 向 PostgreSQL 表写入数据，并提升事务和并行扫描的可靠性。
 
 - ivy_mooncake 适配 IvorySQL 6.0 +
-  将 ivy_mooncake 更新至上游 pg_mooncake v0.3，并新增 PostgreSQL 19 支持。此次更新允许在 ivy_moonlink 不可用时删除镜像表，并使现有会话能够在工作进程重启后重新连接。同时，将 ivy_moonlink 更新至上游 Moonlink v0.3，用于逻辑复制和基于 Iceberg 的恢复。
+  将 `ivy_mooncake` 更新至上游 `pg_mooncake` v0.3，新增对 IvorySQL 6.0 的支持。`ivy_moonlink` 不可用时仍可删除镜像表，现有数据库会话也可以在工作进程重启后重新连接。
+
+- ivy_moonlink 适配 IvorySQL 6.0 +
+  将 `ivy_moonlink` 更新至上游 Moonlink v0.3，新增对 IvorySQL 6.0 的支持。它通过逻辑复制将源表已提交的变更同步到 Iceberg 镜像。工作进程重启后，从已持久化的 Iceberg 快照恢复镜像状态，并从源端 WAL 继续回放变更。
 
 == 组件
 
@@ -208,33 +213,7 @@ IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生
 
 === Oracle 兼容性修复（PR https://github.com/IvorySQL/IvorySQL/pull/3515[#3515]）
 
-- 默认 `NUMBER` 文本输出省略小数部分无意义的零，并在 psql 中以科学计数法显示极小值。
-- 为 `BINARY_FLOAT` 和 `BINARY_DOUBLE` 使用 Oracle 风格的文本格式。
-- 在 `LIKE` 和 `NOT LIKE` 中保留 `CHAR` 尾部填充，省略 `ESCAPE` 时按字面含义处理反斜杠，校验显式转义序列，并正确解析 `BIGINT` 操作数。
-- 将使用未指定类型字符串的 `REGEXP_LIKE` 调用解析到 Oracle 实现，并在标志参数为 `NULL` 时应用默认选项。修正 `REGEXP_INSTR` 的匹配位置和捕获组位置。
-- 对空字符串、`NULL` 和省略的参数应用 Oracle `REPLACE` 规则。替换操作移除整个字符串时返回 `NULL`。
-- 对 `GREATEST` 和 `LEAST` 应用 Oracle 类型转换和 `NULL` 传播规则，包括规划器检查结果是否可能为 `NULL` 的场景。
-- 使 `SUBSTR` 从字符串末尾计算负位置，将零位置按一处理，并在位置越界或长度非正时返回 `NULL`。接受数值输入，并截断位置和长度参数的小数部分。
-- 保留传入 `LENGTHC` 的 `SMALLINT` 和 `BIGINT` 输入的十进制表示。
-- 使 `TO_BLOB` 接受二进制输入，包括 `HEXTORAW` 返回的值。
-- 支持在 Oracle `LISTAGG` 调用中使用 `DISTINCT`。
-- 即使启用 PostgreSQL 解析器，也拒绝 NLS 格式的 Oracle 时间戳输入中的无效月份。
-- 在发布行过滤器和虚拟生成列中识别扩展提供的 Oracle `LENGTH(text)` 和 `REPLACE(text, text, text)` 函数，不再依赖分配给它们的 OID。
-- 允许所有用户读取 `ALL_SEQUENCES`，并根据模式访问权限、序列所有权和序列权限过滤其行。
-- 在 `ALL_SOURCE`、`DBA_SOURCE` 和 `USER_SOURCE` 中显示包规范及有权限查看的包体，包括含 `%ROWTYPE` 声明的包。在 `DBA_SOURCE` 中显示完整的 `%ROWTYPE` 子程序定义，并在初始化时解析源码视图的排序规则。
-- 禁止对 `SYS.DUAL` 执行 `INSERT`、`UPDATE`、`DELETE` 和 `TRUNCATE`。
-- 在 `CREATE VIEW` 和 `CREATE OR REPLACE VIEW` 中接受 `NOFORCE` 作为 `NO FORCE` 的别名。
-- 支持使用带括号的 `ALTER TABLE ... MODIFY` 列表修改 `VISIBLE` 和 `INVISIBLE` 属性，并在修改会隐藏最后一个可见列时报错。
-- 在 Oracle 模式的 psql 中支持 `SET COLINVISIBLE`，用于在普通表描述中显示不可见列。
-- 禁止外部表包含不可见列，包括继承得到的列。
-- 保留存储的 Oracle 子程序体中 `IS` 或 `AS` 后的前导注释。
-- 在包规范和包体中支持 Oracle 风格的显式游标，并在游标打开时解析包游标参数。
-- 包体省略版本化属性时继承包规范的属性，显式指定的属性不匹配时则报错。
-- 允许在 Oracle `INSERT` 中使用不带 `AS` 的目标表别名，包括 `VALUES` 使用 PL/iSQL 记录的场景。
-- 允许通过 `CREATE OR REPLACE PROCEDURE` 首次添加 `OUT` 参数，同时保留过程的身份和授权。
-- 恢复备份时避免重复创建自动 `ROWID` 索引，并保留用户创建的索引。
-- 按角色名导出包所有者。保留 `NUMBER` 标识序列，从系统目录读取序列类型名，并支持通过 `pg_dump --mode=oracle` 选择默认 Oracle 连接端口。
-- 提供 `ivorysql_ora` 从 1.0 到 1.1 的升级，安装更新后的函数、操作符和数据字典视图。
+修复多项 Oracle 兼容性问题，涉及 `NUMBER`、`BINARY_FLOAT` 和 `BINARY_DOUBLE` 的输出格式，以及字符串处理、正则表达式、类型转换和聚合函数。改进 PL/iSQL 包、游标、异常处理、事务控制和数据字典视图的兼容性。此次修复还涵盖列可见性、DDL 操作、备份与恢复及 Oracle 模式下的工具支持。
 
 === 其他修复
 
@@ -243,9 +222,6 @@ IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生
 - 避免 `UTL_MATCH` 在比较相同字符串时执行二次复杂度的计算： PR https://github.com/IvorySQL/IvorySQL/pull/2202[#2202]
 - 修复 Oracle 模式中使用下标的 `UPDATE` 赋值，并避免该解析路径发生崩溃： PR https://github.com/IvorySQL/IvorySQL/pull/1693[#1693]
 - 将 Oracle 兼容 `TO_DATE` 的 `BIGINT` 重载标记为 `STABLE`，使规划器考虑会话设置，并拒绝基于这些重载创建表达式索引： PR https://github.com/IvorySQL/IvorySQL/pull/1706[#1706]
-- 重复调用 `DBMS_OUTPUT.ENABLE` 时保留未读行和部分输出： PR https://github.com/IvorySQL/IvorySQL/pull/1562[#1562]
-- `UTL_FILE.GET_LINE` 读取超过文件末尾时抛出 `NO_DATA_FOUND`： PR https://github.com/IvorySQL/IvorySQL/pull/1841[#1841]
-- 保留 `UTL_FILE.PUTF` 格式字符串中的多字节字符： PR https://github.com/IvorySQL/IvorySQL/pull/2094[#2094]
 - 包体编译后继续隐藏 PL/iSQL 包的私有成员： PR https://github.com/IvorySQL/IvorySQL/pull/1732[#1732]
 - 移除 Oracle 模式 psql 命令（如 `\sf` 和 `\ef`）整行参数末尾的分号： PR https://github.com/IvorySQL/IvorySQL/pull/1738[#1738]
 - 将 GitHub Actions 构建和回归测试任务固定在 Ubuntu 24.04 上运行： PR https://github.com/IvorySQL/IvorySQL/pull/2988[#2988]
@@ -264,10 +240,8 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 
 == 贡献者名单
 
-以下人员作为补丁作者、提交者、审阅者、测试者或问题报告者，为本次发布做出了贡献。英文名和用户名按字母顺序排列，中文姓名按拼音顺序排列。
+以下人员作为补丁作者、提交者、审阅者、测试者或问题报告者，为本次发布做出了贡献。英文名、拼音名和用户名按字母顺序排列在前，中文姓名按拼音字母顺序排列在后。
 
-* 123123213weqw
-* 89799969
 * 920032148
 * ai-yang
 * Aias00
@@ -275,75 +249,64 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 * aoright
 * ASUKAAAAA1204
 * balckwell
-* bigplaice
 * Botao Li
-* btlqql
-* c2main
 * Cédric Villemain
 * chennaji9
+* Chuancheng Li
+* Ci Nie
 * coder999o
-* codezzzsleep
 * coo-moon
-* darshan-s-44
-* db-nikhil
+* cyberslack_lee
+* DARSHAN S
+* Dengyu Yang
 * dfx-123
-* digoal
+* Digoal zhou
 * DoubleCore
 * doufupiya
 * dxz0069
-* Dyu-young
 * elephone-184
-* elodiefb
-* enkilee
-* evanchaoli
-* Felix-Gong
+* Evan Li
+* Felix Gong
 * flyingbeecd
+* Francesco Bilotta
 * goeason-world
 * Grant Zhou
-* haarse
-* Hanabi9248
-* hanjianqiao
+* Hai Zhao
+* Håkan Arpfors
+* halaxy
+* Hanabi
+* Haoran Li
 * henryzsx163
-* highgo-sunrk
-* himmel001
+* Hongyuan Zhang
 * houzhongyu
-* huang-zirun
 * huier5635-cmd
 * Huyvux12
-* iambilotta
-* iloveeyjafjalla
 * im-mu-table
 * jayjay9191
-* jerome-peng
+* Jerome Peng
 * JerseyYee
+* Jiabin Wang
 * jiangdaoli11
 * JiangJiaqi90
+* Jianing Zhao
 * JINITAIMEI121
+* Jinyang Liu
 * joejoy-oss
 * jokerzsd
-* killerwzb
 * leangjia
-* liketoochao
 * Linner1987
 * lispking
-* liujinyang-highgo
 * lsb666666
-* maoruiqi-hub
+* Mengxuan Bai
 * messere1
-* Metastarx
-* movead123
-* msdnchina
-* Muzzammil242
-* myzhen
+* Muzzammil Sarwar
 * nawei123
 * Nerdlet369
-* neu-hsc
-* NotHimmel
+* Nikhil
 * NUAAwqy
-* OreoYang
-* Oxalc Eguabil（xinger-dev）
+* Oxalc Eguabil
 * peach-Li-y
-* pierreforstmann
+* Pierre Forstmann
 * pilichoumao
 * project-nju-learner
 * qqtq-dev
@@ -351,60 +314,60 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 * QuincyXiang
 * R0CKing666
 * Raja Sai Pranav
-* Rophy Tsai（rophy）
+* rophy
+* Rubén Cabrera
+* Ruiqi Mao
 * scmysxb-git
 * shawn0915
-* sixhui
+* Sicheng Han
 * sleep282
 * sportswang
 * sriray
-* Steven Niu
-* suige
 * suns32886-hash
-* tju-yxq
 * TNHTH
 * unbridled-41
 * unlawfulairf
-* v999dka
-* Vonng
-* wang jiabin（Jiabin Wang）
 * Wang1rrr
-* X-LightYear
+* Xinqiang Yu
 * xu090
-* Xuexin Li
 * xuhuicai
 * Yanghanrui666
 * Yasir Hussain Shah
 * yes7rose
+* Yexi Xiang
+* Yifan Zhang
 * youngkermit8-coder
-* yuanyl630
+* YuChang Huang
+* Yue Wang
 * Yuky-499
 * yuluo-yx
 * yydawx
-* yyqdbngt
 * z20081120087
 * Z95-cmyk
 * zhang-632xin
 * zhang1939
-* zhaohai666
 * zhouxj52
-* zjncs
-* zourenli
 * ZQ051031
 * 曹泽阳
 * 陈永祺
 * 杜欣蔓
+* 冯若航
+* 付贝
+* 付超
 * 高思贤
 * 高雪玉
 * 葛林锋
 * 龚旺
 * 郭昊添
+* 韩建桥
 * 侯启明
 * 胡凯翔
 * 矫顺田
+* 类延良
 * 李木长
 * 李欣晨
 * 李学辛
+* 李苑
 * 梁翔宇
 * 林赫俊
 * 林涛
@@ -414,23 +377,28 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 * 吕新杰
 * 马培翔
 * 牟海沛
+* 牛世继
 * 潘振浩
 * 乔梦妍
 * 任傲轩
 * 石卓妍
 * 隋戈
+* 孙锐克
 * 陶郑
 * 王诗焱
 * 王泽浩
 * 王正林
+* 王志彬
 * 夏若涵
 * 许龄允
+* 杨世华
 * 杨笑语
 * 翟傲寒
 * 张航睿
-* 张哲
 * 赵法威
+* 甄明洋
 * 郑悦
+* 邹仁利
 
 == 变更记录
 

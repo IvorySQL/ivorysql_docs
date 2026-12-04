@@ -6,7 +6,9 @@
 
 [*Release Date: December 4, 2026*]
 
-IvorySQL 6.0 upgrades the PostgreSQL core to version 19.0 and introduces major upgrades in Oracle compatibility, ecosystem component integration, and cloud-native capabilities. The release delivers 48 Oracle compatibility updates, including object types and typed references, PL/iSQL autonomous transactions, and job scheduling through `DBMS_SCHEDULER`. It corrects Oracle numeric and string behavior, improves backup and restore for Oracle objects, and fixes concurrent FORCE VIEW invalidation.
+IvorySQL 6.0 upgrades the PostgreSQL core to 19.0 and enhances real-time query analytics. `ivy_duckdb`, `ivy_mooncake`, and `ivy_moonlink` enable analytical queries directly on transactional tables and on continuously synchronized Apache Iceberg columnstore mirrors. The release supports 34 extensions and tools and provides Docker-based deployment, Kubernetes deployment through IvorySQL Operator, and database lifecycle management through IvorySQL Cloud.
+
+On Oracle compatibility, the release delivers 48 updates, including object types and typed references, PL/iSQL autonomous transactions, and job scheduling through `DBMS_SCHEDULER`. It also improves Oracle numeric and string behavior, backup and restore for Oracle objects, and concurrent `FORCE VIEW` invalidation, along with numerous other compatibility fixes.
 
 == Upstream Updates
 
@@ -23,7 +25,7 @@ IvorySQL 6.0 upgrades the PostgreSQL core to version 19.0 and introduces major u
 For further details, visit https://www.postgresql.org/docs/release/19.0/[PostgreSQL 19.0 release notes].
 
 == New Features
-=== 48 Oracle Compatibility Updates
+=== Oracle Compatibility
 
 - Object types and typed references: Feature https://github.com/IvorySQL/IvorySQL/pull/1483[#1483] +
   Use `CREATE TYPE ... AS OBJECT`, attribute-value constructors, and member calls. Define typed `REF` columns and attributes, create references with `REF(table_alias)`, and resolve them with `DEREF`. Dump and restore preserve the row identities used by these references.
@@ -175,12 +177,12 @@ For further details, visit https://www.postgresql.org/docs/release/19.0/[Postgre
   PostgreSQL kernel upgraded to version 19.0.
 
 - PGNexus Now Supports IvorySQL 6.0 +
-  PGNexus is now fully compatible with IvorySQL 6.0, bringing a zero-barrier, cloud-based AI-assisted experimentation experience. As a one-stop knowledge and experimentation platform for a wide range of scenarios, PGNexus lets users build environments with one click through an online sandbox, with no local installation required. It supports patch application, testing, and validation across multiple topologies, including standalone, streaming replication, logical replication, and high-availability clusters. Ready to use out of the box, PGNexus helps universities, enterprises, and developers collaborate efficiently and rapidly explore new version features. +
+  PGNexus is now fully compatible with IvorySQL 6.0, bringing a zero-barrier, cloud-based AI-assisted experimentation experience! As a one-stop knowledge and experimentation platform for a wide range of scenarios, PGNexus now supports the latest IvorySQL 6.0. No local installation is required. You can build an environment with one click through the online sandbox. It supports patch application, testing, and validation across standalone, streaming replication, logical replication, and high-availability cluster topologies. Ready to use out of the box, PGNexus helps universities, enterprises, and developers collaborate efficiently and rapidly explore new version features. +
   https://pgnexus.ai[Learn more about PGNexus] +
   https://pgnexus.ai/sandboxes[Try the IvorySQL 6.0 sandbox]
 
 - IvorySQL 6.0 http://trial.ivorysql.org/[Online Experience]: Feature https://github.com/IvorySQL/ivorysql-wasm/pull/21[#21] +
-  An interactive, browser-based environment is now available, allowing users to explore and evaluate IvorySQL 6.0 in real time — no installation required.
+  An interactive browser-based environment is now available, allowing users to explore and evaluate IvorySQL 6.0 in real time without requiring any installation.
 
 - Automated CLA Signing and Verification: https://cla.ivorysql.org[cla.ivorysql.org] +
   Pull requests are automatically checked against the Contributor License Agreement. Contributors can sign directly from the pull request: log in with their GitHub account, fill in a short form, and the check is updated automatically. A PDF copy of the signed agreement is delivered by email.
@@ -189,16 +191,19 @@ For further details, visit https://www.postgresql.org/docs/release/19.0/[Postgre
   Provides multi-platform media packages for X86, ARM, MIPS, and LoongArch architectures.
 
 - Containerized Deployment Support +
-  Supports quick deployment of standalone or highly available IvorySQL 6.0 clusters via Docker Compose, Podman, Swarm, Helm, and the IvorySQL 6.0 Operator.
+  Supports quick deployment of standalone or highly available IvorySQL 6.0 clusters via Docker Compose, Podman, Swarm, Helm, and the Operator.
 
 - IvorySQL Cloud 6.0 released (Visual Database Lifecycle Management Platform) +
   Offers a fully managed, graphical control plane that handles IvorySQL 6.0 database subscriptions, orchestrates end-to-end lifecycle operations, and integrates surrounding ecosystem services.
 
 - ivy_duckdb support for IvorySQL 6.0 +
-  Updates ivy_duckdb to upstream pg_duckdb v1.2.2 and DuckDB 2.0.1, adding PostgreSQL 19 support. The update expands file and data type support, enables DuckDB-backed `INSERT INTO ... SELECT` into PostgreSQL tables, and improves transaction and parallel scan reliability.
+  Updates `ivy_duckdb` to upstream `pg_duckdb` v1.2.2 and DuckDB 2.0.1, adding IvorySQL 6.0 support. The update expands file and data type support, enables DuckDB-backed `INSERT INTO ... SELECT` into PostgreSQL tables, and improves transaction and parallel scan reliability.
 
 - ivy_mooncake support for IvorySQL 6.0 +
-  Updates ivy_mooncake to upstream pg_mooncake v0.3 and adds PostgreSQL 19 support. The update allows mirror tables to be dropped while ivy_moonlink is unavailable and lets existing sessions reconnect after a worker restart. It also updates ivy_moonlink to upstream Moonlink v0.3 for logical replication and Iceberg-based recovery.
+  Updates `ivy_mooncake` to upstream `pg_mooncake` v0.3 and adds IvorySQL 6.0 support. Mirror tables can now be dropped while `ivy_moonlink` is unavailable, and existing database sessions can reconnect to the worker after it restarts.
+
+- ivy_moonlink support for IvorySQL 6.0 +
+  Updates `ivy_moonlink` to upstream Moonlink v0.3 and adds IvorySQL 6.0 support. It uses logical replication to keep Iceberg mirrors in sync with committed changes to source tables. After a worker restart, it restores mirror state from persisted Iceberg snapshots and resumes replaying changes from the source WAL.
 
 == Components
 
@@ -208,33 +213,7 @@ Support for 34 Extensions and Tools: AGE, ddlx, ivy_duckdb, ivy_mooncake, ivy_mo
 
 === Oracle compatibility fixes (PR https://github.com/IvorySQL/IvorySQL/pull/3515[#3515])
 
-- Omit insignificant fractional zeros from default `NUMBER` text output and display very small values in scientific notation in psql.
-- Use Oracle-style text formatting for `BINARY_FLOAT` and `BINARY_DOUBLE`.
-- Preserve trailing `CHAR` padding in `LIKE` and `NOT LIKE`, treat backslashes literally when `ESCAPE` is omitted, validate explicit escape sequences, and resolve `BIGINT` operands correctly.
-- Route `REGEXP_LIKE` calls with untyped strings to the Oracle implementation and apply default options when the flags are `NULL`. Correct `REGEXP_INSTR` match and capture positions.
-- Apply Oracle `REPLACE` rules for empty, `NULL`, and omitted arguments. Return `NULL` when replacement removes the entire string.
-- Apply Oracle type coercion and `NULL` propagation rules to `GREATEST` and `LEAST`, including when the planner checks whether the result can be `NULL`.
-- Make `SUBSTR` count negative positions from the end, treat zero as one, and return `NULL` for out-of-range positions or nonpositive lengths. Accept numeric inputs and truncate fractional position and length arguments.
-- Preserve the decimal representation of `SMALLINT` and `BIGINT` inputs to `LENGTHC`.
-- Accept binary input in `TO_BLOB`, including values returned by `HEXTORAW`.
-- Accept `DISTINCT` in Oracle `LISTAGG` calls.
-- Reject invalid months in NLS-formatted Oracle timestamp input even when the PostgreSQL parser is active.
-- Recognize the extension's Oracle `LENGTH(text)` and `REPLACE(text, text, text)` functions in publication row filters and virtual generated columns regardless of their assigned OIDs.
-- Make `ALL_SEQUENCES` readable by all users and filter its rows by schema access, sequence ownership, and sequence privileges.
-- Show package specifications and permitted package bodies in `ALL_SOURCE`, `DBA_SOURCE`, and `USER_SOURCE`, including packages with `%ROWTYPE` declarations. Show complete `%ROWTYPE` routine definitions in `DBA_SOURCE` and resolve the source-view collation during initialization.
-- Reject `INSERT`, `UPDATE`, `DELETE`, and `TRUNCATE` on `SYS.DUAL`.
-- Accept `NOFORCE` as an alias for `NO FORCE` in `CREATE VIEW` and `CREATE OR REPLACE VIEW`.
-- Support parenthesized `ALTER TABLE ... MODIFY` lists for `VISIBLE` and `INVISIBLE` changes and report an error when a change would hide the last visible column.
-- Support `SET COLINVISIBLE` in Oracle-mode psql to show invisible columns in ordinary table descriptions.
-- Reject invisible columns in foreign tables, including inherited columns.
-- Preserve leading comments after `IS` or `AS` in stored Oracle routine bodies.
-- Support Oracle-style explicit cursors in package specifications and bodies, and resolve package cursor arguments when the cursor opens.
-- Inherit the package specification's edition property when a package body omits it and reject an explicit mismatch.
-- Allow a bare target-table alias in Oracle `INSERT`, including `VALUES` with a PL/iSQL record.
-- Allow `CREATE OR REPLACE PROCEDURE` to add the first `OUT` parameters without changing the procedure's identity or grants.
-- Prevent duplicate automatic `ROWID` indexes when restoring a dump and preserve user-created indexes.
-- Dump package owners by role name. Preserve `NUMBER` identity sequences, read sequence type names from the catalog, and support `pg_dump --mode=oracle` for selecting the default Oracle connection port.
-- Provide an `ivorysql_ora` 1.0-to-1.1 upgrade that installs the updated functions, operators, and dictionary views.
+Fix numerous Oracle compatibility issues involving data type formatting for `NUMBER`, `BINARY_FLOAT`, and `BINARY_DOUBLE`, as well as string handling, regular expressions, type conversions, and aggregate functions. Improve compatibility across PL/iSQL packages, cursors, exception handling, transaction control, and data dictionary views. Further fixes cover column visibility, DDL operations, backup and restore, and Oracle-mode tool support.
 
 === Additional fixes
 
@@ -243,9 +222,6 @@ Support for 34 Extensions and Tools: AGE, ddlx, ivy_duckdb, ivy_mooncake, ivy_mo
 - Avoid quadratic work in `UTL_MATCH` when comparing identical strings: PR https://github.com/IvorySQL/IvorySQL/pull/2202[#2202]
 - Fix Oracle-mode `UPDATE` assignments that use subscripts and prevent a crash in that parsing path: PR https://github.com/IvorySQL/IvorySQL/pull/1693[#1693]
 - Mark the `BIGINT` overloads of Oracle-compatible `TO_DATE` as `STABLE` so the planner accounts for session settings and rejects expression indexes on those overloads: PR https://github.com/IvorySQL/IvorySQL/pull/1706[#1706]
-- Preserve unread lines and partial output when `DBMS_OUTPUT.ENABLE` is called repeatedly: PR https://github.com/IvorySQL/IvorySQL/pull/1562[#1562]
-- Raise `NO_DATA_FOUND` when `UTL_FILE.GET_LINE` reads past the end of a file: PR https://github.com/IvorySQL/IvorySQL/pull/1841[#1841]
-- Preserve multibyte characters in `UTL_FILE.PUTF` format strings: PR https://github.com/IvorySQL/IvorySQL/pull/2094[#2094]
 - Keep private PL/iSQL package members hidden after package body compilation: PR https://github.com/IvorySQL/IvorySQL/pull/1732[#1732]
 - Strip trailing semicolons from whole-line arguments to Oracle-mode psql commands such as `\sf` and `\ef`: PR https://github.com/IvorySQL/IvorySQL/pull/1738[#1738]
 - Pin GitHub Actions build and regression jobs to Ubuntu 24.04: PR https://github.com/IvorySQL/IvorySQL/pull/2988[#2988]
@@ -266,10 +242,6 @@ IvorySQL's development is maintained across four main repositories:
 
 The following individuals (in alphabetical order) have contributed to this release as patch authors, committers, reviewers, testers, or reporters of issues.
 
-* 0xlally
-* 123123213weqw
-* 3296442201
-* 89799969
 * 920032148
 * ai-yang
 * Aias00
@@ -279,92 +251,82 @@ The following individuals (in alphabetical order) have contributed to this relea
 * Aoxuan Ren
 * ASUKAAAAA1204
 * balckwell
-* bigplaice
+* Bei Fu
 * Botao Li
-* btlqql
-* c2main
 * Cédric Villemain
 * chennaji9
+* Chuancheng Li
+* Ci Nie
 * coder999o
-* codezzzsleep
 * coo-moon
-* Cornation
-* darshan-s-44
-* db-nikhil
+* cyberslack_lee
+* DARSHAN S
+* Dengyu Yang
 * dfx-123
-* digoal
+* Digoal zhou
 * DoubleCore
 * doufupiya
 * dxz0069
-* Dyu-young
 * elephone-184
-* elodiefb
-* enkilee
-* evanchaoli
+* Evan Li
 * Fawei Zhao
-* feitiansiyan
-* Felix-Gong
+* Felix Gong
 * flyingbeecd
+* Francesco Bilotta
 * Ge Sui
 * goeason-world
+* Gong Wang
 * Grant Zhou
-* haarse
+* Hai Zhao
 * Haipei Mou
-* Hanabi9248
-* hanjianqiao
+* Håkan Arpfors
+* halaxy
+* Hanabi
+* Hangrui Zhang
+* Haoran Li
 * Haotian Guo
-* Hayne01
 * Hejun Lin
 * henryzsx163
-* highgo-sunrk
-* himmel001
+* Hongyuan Zhang
 * houzhongyu
-* huang-zirun
 * huier5635-cmd
 * Huyvux12
-* iambilotta
-* iloveeyjafjalla
 * im-mu-table
 * jayjay9191
-* jerome-peng
+* Jerome Peng
 * JerseyYee
 * Jiabin Wang
 * jiangdaoli11
 * JiangJiaqi90
+* Jianing Zhao
+* Jianqiao Han
 * JINITAIMEI121
+* Jinyang Liu
 * joejoy-oss
 * jokerzsd
-* kaix-rbq
-* killerwzb
+* Kaixiang Hu
 * leangjia
 * liketoochao
 * Linfeng Ge
 * Lingyun Xu
 * Linner1987
 * lispking
-* liujinyang-highgo
 * lsb666666
-* maoruiqi-hub
+* Mengxuan Bai
 * Mengyan Qiao
 * messere1
-* Metastarx
-* movead123
-* msdnchina
 * Muchang Li
-* Muzzammil242
+* Muzzammil Sarwar
 * myzhen
 * nawei123
 * Nerdlet369
-* neu-hsc
-* NotHimmel
+* Nikhil
 * NUAAwqy
-* OreoYang
-* Oxalc Eguabil (xinger-dev)
+* Oxalc Eguabil
 * peach-Li-y
 * Peixiang Ma
-* pierreforstmann
+* Pierre Forstmann
 * pilichoumao
-* PointerL
 * project-nju-learner
 * Qiming Hou
 * qqtq-dev
@@ -372,64 +334,70 @@ The following individuals (in alphabetical order) have contributed to this relea
 * QuincyXiang
 * R0CKing666
 * Raja Sai Pranav
+* Renli Zou
 * rophy
+* Rubén Cabrera
+* Ruike Sun
+* Ruiqi Mao
 * Ruohan Xia
+* Ruohang Feng
 * scmysxb-git
 * shawn0915
+* Shihua Yang
+* Shiji Niu
 * Shiyan Wang
+* Shuhao Liu
 * Shuntian Jiao
-* sixhui
+* Sicheng Han
 * Sixian Gao
 * sleep282
 * sportswang
 * sriray
-* Steven Niu
-* suige
 * suns32886-hash
 * Tao Lin
-* tju-yxq
 * TNHTH
 * unbridled-41
 * unlawfulairf
-* v999dka
-* Vonng
 * Wang1rrr
-* X-LightYear
 * Xiangyu Liang
 * Xiangyu Lu
 * Xiaohui Liu
+* Xiaoyu Yang
 * Xinchen Li
 * Xinjie LYU
 * Xinman Du
+* Xinqiang Yu
 * xu090
 * Xuexin Li
 * Xueyu Gao
 * xuhuicai
 * Yanghanrui666
+* Yanliang Lei
 * Yasir Hussain Shah
 * yes7rose
+* Yexi Xiang
+* Yifan Zhang
 * Yongqi Chen
 * youngkermit8-coder
-* yuanyl630
+* Yuan Li
+* YuChang Huang
+* Yue Wang
 * Yue Zheng
 * Yuky-499
 * yuluo-yx
 * yydawx
-* yyqdbngt
 * z20081120087
 * Z95-cmyk
 * Zehao Wang
 * Zeyang Cao
 * zhang-632xin
 * zhang1939
-* zhaohai666
-* Zhe Zhang
 * Zheng Tao
+* Zhenglin Wang
 * Zhenhao Pan
+* Zhibin Wang
 * zhouxj52
 * Zhuoyan Shi
-* zjncs
-* zourenli
 * ZQ051031
 
 == Changelog

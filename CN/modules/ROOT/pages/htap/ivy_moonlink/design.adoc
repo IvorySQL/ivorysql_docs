@@ -1,0 +1,44 @@
+= ivy_moonlink 技术设计
+:sectnums:
+:sectnumlevels: 5
+
+`ivy_moonlink` 是 IvorySQL 6.0 实时查询分析链路中负责数据同步和列存维护的 Rust 引擎。它通过初始复制和 WAL 逻辑复制跟踪源表，以事务提交为边界更新镜像，并把镜像数据持久化为 Apache Iceberg 快照。源码见 https://github.com/IvorySQL/ivy_moonlink[ivy_moonlink]。
+
+== 进程与模块分工
+
+在 IvorySQL 的默认部署中，预加载 `pg_mooncake` 会注册名为 `moonlink` 的后台工作进程。该进程启动时恢复已注册镜像的状态，并在 `mooncake.data_directory` 下监听 `moonlink.sock`。`pg_mooncake` 通过这个 Unix socket 发送镜像管理请求，DuckDB 扫描器通过同一接口获取表结构和扫描状态。源表变更由独立的逻辑复制连接接收。
+
+[cols="1,3",options="header"]
+|===
+| Rust 模块 | 实现职责
+
+| `moonlink_connectors`
+| 使用 `COPY` 完成初始复制，通过 `pgoutput` 接收逻辑复制消息。解析源表列类型和行数据，并按源表分发变更。
+
+| `moonlink`
+| 按镜像表维护事务增量、Arrow 列式批次和行定位索引，生成扫描所需的读取状态，写入 Parquet 并提交 Iceberg 快照。
+
+| `moonlink_backend`
+| 协调镜像注册、恢复和读取，跟踪各镜像的复制、提交和持久化进度。
+
+| `moonlink_service` 和 `moonlink_rpc`
+| 提供 Unix socket 服务和请求协议，处理镜像管理及扫描请求。
+|===
+
+== 初始复制与增量同步
+
+初始复制使用源表的一致性快照及其对应的 WAL 位置（LSN）。Moonlink 可以按读取范围拆分源表，让多个 `COPY` 连接导入同一份快照并行读取。快照对应的 LSN 用于衔接后续增量回放，避免重复应用已包含在初始数据中的变更。
+
+进入增量阶段后，逻辑复制连接将行级消息交给对应镜像，以源事务的提交消息作为可见性边界。流式传输的大事务可以分批处理，整笔事务提交后，其变更才对镜像查询可见。整个源事务回滚时，这些变更不会进入可查询状态。
+
+== 列式存储与 Iceberg 快照
+
+Moonlink 将行变更组织为 Arrow 列式批次。处理更新或删除时，它根据旧行信息定位对应文件或批次及行位置，再记录删除标记。更新会写入新的行版本。
+
+后台持久化将变更写入 Parquet 数据文件和相应的删除信息，再提交引用这些文件的 Iceberg 元数据。外部引擎根据已提交的元数据读取快照。在两次快照提交之间，Moonlink 仍可应用源事务变更，并为镜像扫描将已应用的增量写入临时 Parquet。DuckDB 通过扫描状态读取已持久化的数据和这些增量。镜像查询和外部 Iceberg 读取因此可能看到不同的进度。扫描协议见 xref:htap/ivy_mooncake/design.adoc[ivy_mooncake 技术设计]。
+
+== 同步进度与重启恢复
+
+`commit_lsn` 表示镜像已应用的提交位置，`flush_lsn` 表示已持久化到 Iceberg 的位置。共享同一复制流的健康镜像中，最慢的持久化进度决定 Moonlink 向源端确认的 `confirmed_flush_lsn`，使源端保留恢复所需的 WAL。
+
+重启时，Moonlink 从注册信息和各镜像最新的 Iceberg 快照恢复状态，再从逻辑复制槽继续回放。运行时可用 `mooncake.bgworker_status()` 检查进程是否监听，并用 `mooncake.list_tables()` 查看各镜像的提交和持久化进度。安装和示例见 xref:htap/ivy_mooncake/user_guide.adoc[ivy_mooncake 使用指南]。

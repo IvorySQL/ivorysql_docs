@@ -6,7 +6,7 @@
 
 `ivy_mooncake` is the IvorySQL distribution of https://github.com/Mooncake-Labs/pg_mooncake[pg_mooncake]. The PostgreSQL extension creates Apache Iceberg columnstore mirrors of transactional tables for low-latency analytical (OLAP) queries with sub-second freshness as a design goal.
 
-* *Real-time synchronization.* `ivy_moonlink` replicates committed `INSERT`, `UPDATE`, and `DELETE` operations from the source table, including streaming and batch writes.
+* *Real-time synchronization.* xref:htap/ivy_moonlink/design.adoc[ivy_moonlink] replicates committed `INSERT`, `UPDATE`, and `DELETE` operations from the source table, including streaming and batch writes.
 * *DuckDB acceleration.* The Oracle-mode examples below show how to check query plans and compare measured execution times.
 * *PostgreSQL-native access.* Query a columnstore mirror as you would an ordinary PostgreSQL table.
 * *Iceberg-native storage.* Compatible query engines can access published Iceberg data with the appropriate catalog and storage configuration.
