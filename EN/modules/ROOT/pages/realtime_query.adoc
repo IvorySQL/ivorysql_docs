@@ -27,15 +27,17 @@
 read -rsp 'IvorySQL test password: ' IVORYSQL_PASSWORD
 printf '\n'
 export IVORYSQL_PASSWORD
-docker run -d --name ivy_mooncake_10 \
+docker run -d --name ivy_mooncake_03 \
   -e IVORYSQL_PASSWORD \
+  -v ivy_mooncake_data:/var/lib/ivorysql/data \
+  -v ivy_mooncake_warehouse:/var/lib/ivorysql/mooncake \
   registry.highgo.com/mooncake/ivy_mooncake:0.3
 unset IVORYSQL_PASSWORD
 
-docker exec -it ivy_mooncake_10 bash
+docker exec -it ivy_mooncake_03 bash
 ----
 
-If the container is already running, run `docker exec -it ivy_mooncake_10 bash` directly. Run the remaining `psql` commands inside the container.
+If the container is already running, run `docker exec -it ivy_mooncake_03 bash` directly. Run the remaining `psql` commands inside the container.
 
 For standalone installation and configuration, see the xref:htap/ivy_duckdb/user_guide.adoc[ivy_duckdb guide] and the xref:htap/ivy_mooncake/user_guide.adoc[ivy_mooncake guide].
 

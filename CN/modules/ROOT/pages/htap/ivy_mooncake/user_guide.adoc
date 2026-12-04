@@ -70,15 +70,19 @@ CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
 read -rsp 'IvorySQL 测试密码：' IVORYSQL_PASSWORD
 printf '\n'
 export IVORYSQL_PASSWORD
-docker run -d --name ivy_mooncake_10 \
+docker run -d --name ivy_mooncake_03 \
   -e IVORYSQL_PASSWORD \
+  -v ivy_mooncake_data:/var/lib/ivorysql/data \
+  -v ivy_mooncake_warehouse:/var/lib/ivorysql/mooncake \
   registry.highgo.com/mooncake/ivy_mooncake:0.3
 unset IVORYSQL_PASSWORD
 
-docker exec -it ivy_mooncake_10 bash
+docker exec -it ivy_mooncake_03 bash
 ----
 
-如果容器已在运行，执行 `docker exec -it ivy_mooncake_10 bash` 即可。使用镜像时，在容器内运行下方的 `psql` 命令。
+命名卷 `ivy_mooncake_data` 保存数据库数据，`ivy_mooncake_warehouse` 保存 Mooncake 镜像数据。
+
+如果容器已在运行，执行 `docker exec -it ivy_mooncake_03 bash` 即可。使用镜像时，在容器内运行下方的 `psql` 命令。
 
 == 创建镜像并验证增量同步
 
@@ -232,13 +236,17 @@ SET duckdb.force_execution = off;
 
 == 检查同步
 
-镜像读取有时会晚于源表提交。如果结果迟迟未更新，先在源表确认该笔交易已提交，再检查 `ivy_moonlink` 工作进程、负责同步的逻辑复制槽和镜像存储。
+如果镜像结果迟迟未更新，先确认源表事务已提交，再连接目标镜像所在的数据库，检查工作进程、镜像复制进度和逻辑复制槽。
 
 [source,sql]
 ----
+SELECT mooncake.bgworker_status();
+SELECT * FROM mooncake.list_tables();
+
 SELECT slot_name, active, restart_lsn, confirmed_flush_lsn
 FROM pg_replication_slots
-WHERE slot_type = 'logical';
+WHERE slot_type = 'logical'
+  AND database = current_database();
 ----
 
-从结果中找到对应的复制槽。槽是否活跃和复制位置是否前进可帮助诊断摄取状态。镜像的实际新鲜度仍应通过查询已知变更来验证。数据链路和恢复边界参见 xref:htap/ivy_mooncake/design.adoc[ivy_mooncake 技术设计]。
+在 `mooncake.bgworker_status()` 的结果中查看 `socket_listening`，确认工作进程的套接字是否在监听。在 `mooncake.list_tables()` 的结果中找到目标镜像，查看提交和刷盘的 LSN。最后检查当前数据库中对应复制槽的活跃状态和复制位置。数据链路和恢复边界参见 xref:htap/ivy_mooncake/design.adoc[ivy_mooncake 技术设计]。

@@ -70,15 +70,19 @@ The `ivy_mooncake:0.3` image for `linux/amd64` is based on IvorySQL 6.0 (Postgre
 read -rsp 'IvorySQL test password: ' IVORYSQL_PASSWORD
 printf '\n'
 export IVORYSQL_PASSWORD
-docker run -d --name ivy_mooncake_10 \
+docker run -d --name ivy_mooncake_03 \
   -e IVORYSQL_PASSWORD \
+  -v ivy_mooncake_data:/var/lib/ivorysql/data \
+  -v ivy_mooncake_warehouse:/var/lib/ivorysql/mooncake \
   registry.highgo.com/mooncake/ivy_mooncake:0.3
 unset IVORYSQL_PASSWORD
 
-docker exec -it ivy_mooncake_10 bash
+docker exec -it ivy_mooncake_03 bash
 ----
 
-If the container is already running, enter it with `docker exec -it ivy_mooncake_10 bash`. With Docker, run the `psql` commands below inside the container.
+The `ivy_mooncake_data` named volume stores database data. The `ivy_mooncake_warehouse` volume stores Mooncake mirror data.
+
+If the container is already running, enter it with `docker exec -it ivy_mooncake_03 bash`. With Docker, run the `psql` commands below inside the container.
 
 == Create a mirror and verify incremental replication
 
@@ -232,13 +236,17 @@ This query ran about *4.1 times as fast* with DuckDB forced execution on. Use `C
 
 == Check replication
 
-A mirror can take time to reflect a commit on the source. If the result remains stale, confirm the source commit and check the `ivy_moonlink` worker, the logical replication slot used for ingestion, and mirror storage.
+If mirror results stay stale, confirm that the source transaction committed. Then connect to the database that contains the mirror and check the worker, mirror replication progress, and logical replication slots.
 
 [source,sql]
 ----
+SELECT mooncake.bgworker_status();
+SELECT * FROM mooncake.list_tables();
+
 SELECT slot_name, active, restart_lsn, confirmed_flush_lsn
 FROM pg_replication_slots
-WHERE slot_type = 'logical';
+WHERE slot_type = 'logical'
+  AND database = current_database();
 ----
 
-Identify the relevant slot in the result. Its activity and advancing replication positions help diagnose ingestion. Verify what users can actually see in the mirror by querying for a known change. See the xref:htap/ivy_mooncake/design.adoc[ivy_mooncake technical design] for the data path and recovery behavior.
+Check `socket_listening` in the `mooncake.bgworker_status()` result to see whether the worker's socket is listening. Find the target mirror in the `mooncake.list_tables()` result and check its commit and flush LSNs. Check the activity and replication positions of the relevant slot in the current database. See the xref:htap/ivy_mooncake/design.adoc[ivy_mooncake technical design] for the data path and recovery behavior.

@@ -171,7 +171,7 @@ IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生
 
 == 增强内容
 
-- 升级至 PG 19.0 内核：Feature https://github.com/IvorySQL/IvorySQL/pull/3084[#3084]、https://github.com/IvorySQL/IvorySQL/pull/3378[#3378] +
+- 升级至 PG 19.0 内核：Feature link:https://github.com/IvorySQL/IvorySQL/pull/3084[#3084]、link:https://github.com/IvorySQL/IvorySQL/pull/3378[#3378] +
   PostgreSQL 内核已升级至 19.0 版本。
 
 - PGNexus 全新适配 IvorySQL 6.0 +
@@ -182,7 +182,7 @@ IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生
 - IvorySQL 6.0 http://trial.ivorysql.org/[在线体验]：Feature https://github.com/IvorySQL/ivorysql-wasm/pull/21[#21] +
   现已提供交互式浏览器环境，用户可实时体验与评估 IvorySQL 6.0，无需安装。
 
-- CLA 自动签署与验证：https://cla.ivorysql.org[cla.ivorysql.org] +
+- CLA 自动签署与验证：link:https://cla.ivorysql.org[cla.ivorysql.org] +
   自动检查拉取请求的贡献者许可协议（CLA）签署状态。贡献者可直接从拉取请求进入签署流程：使用 GitHub 账号登录并填写简短表单后，检查状态会自动更新。签署后的协议 PDF 副本会通过电子邮件发送。
 
 - 全平台打包 +
@@ -194,15 +194,15 @@ IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，并在 Oracle 兼容性、生
 - 发布 IvorySQL Cloud 6.0（数据库全生命周期可视化管理平台） +
   提供全托管的可视化控制平台，负责 IvorySQL 6.0 数据库订阅、端到端的全生命周期编排，并集成周边生态服务。
 
-- Ivy_duckdb 适配 IvorySQL 6.0 +
+- ivy_duckdb 适配 IvorySQL 6.0 +
   将 ivy_duckdb 更新至上游 pg_duckdb v1.2.2 和 DuckDB 2.0.1，并新增 PostgreSQL 19 支持。此次更新扩展了文件和数据类型支持，允许通过 DuckDB 执行 `INSERT INTO ... SELECT` 向 PostgreSQL 表写入数据，并提升事务及并行扫描的可靠性。
 
-- Ivy_mooncake 适配 IvorySQL 6.0 +
-  将 ivy_mooncake 更新至上游 pg_mooncake v0.3，并新增 PostgreSQL 19 支持。此次更新允许在 Ivy_moonlink 不可用时删除镜像表，并使现有会话能够在工作进程重启后重新连接。同时，将 ivy_moonlink 更新至上游 Moonlink v0.3，用于逻辑复制和基于 Iceberg 的恢复。
+- ivy_mooncake 适配 IvorySQL 6.0 +
+  将 ivy_mooncake 更新至上游 pg_mooncake v0.3，并新增 PostgreSQL 19 支持。此次更新允许在 ivy_moonlink 不可用时删除镜像表，并使现有会话能够在工作进程重启后重新连接。同时，将 ivy_moonlink 更新至上游 Moonlink v0.3，用于逻辑复制和基于 Iceberg 的恢复。
 
 == 组件
 
-支持 31 个扩展和工具：AGE、ddlx、pgagent、pgaudit、pgBackRest、pg_bigm、pgBouncer、pg_cron、pg_curl、PgDog、pg_hint_plan、pg_jieba、pg_partman、pg_profile、pg_readonly、pg_repack、PGroonga、pgRouting、pg_show_plans、pgsql-http、pg_stat_monitor、pg_textsearch、pg_track_settings、pgtt、plpgsql_check、PostGIS、redis_fdw、set_user、system_stats、wal2json、zhparser。
+支持 34 个扩展和工具：AGE、ddlx、ivy_duckdb、ivy_mooncake、ivy_moonlink、pgagent、pgaudit、pgBackRest、pg_bigm、pgBouncer、pg_cron、pg_curl、PgDog、pg_hint_plan、pg_jieba、pg_partman、pg_profile、pg_readonly、pg_repack、PGroonga、pgRouting、pg_show_plans、pgsql-http、pg_stat_monitor、pg_textsearch、pg_track_settings、pgtt、plpgsql_check、PostGIS、redis_fdw、set_user、system_stats、wal2json、zhparser。
 
 == 缺陷修复
 
