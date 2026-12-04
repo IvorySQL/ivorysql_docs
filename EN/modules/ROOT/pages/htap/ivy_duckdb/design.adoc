@@ -3,7 +3,7 @@
 :sectnumlevels: 5
 :ivy-duckdb-source: https://github.com/IvorySQL/ivy_duckdb/blob/41aa01cdeb6e977c290635c3d5f8a5fc82e4a249
 
-`ivy_duckdb` adapts `pg_duckdb` to IvorySQL. The build for IvorySQL 6.0 is based on `pg_duckdb` 1.2.2 and DuckDB 2.0.1. Its extension name in the database is `pg_duckdb`. Applications submit SQL through their existing IvorySQL connections. IvorySQL parses statements, resolves tables and column types, and establishes the transaction context. DuckDB runs eligible analytical operations. The extension can analyze IvorySQL row-store tables directly, query external files, and write query results to ordinary IvorySQL tables. See the xref:release_notes.adoc[IvorySQL 6.0 release notes] for version details.
+`ivy_duckdb` adapts `pg_duckdb` to IvorySQL. The build for IvorySQL 6.0 is based on `pg_duckdb` 1.2.2 and DuckDB 2.0.1. Its extension name in the database is `pg_duckdb`. Applications submit SQL through their existing IvorySQL connections. IvorySQL parses statements, resolves tables and column types, and establishes the transaction context. DuckDB runs eligible analytical operations. The extension can analyze IvorySQL row-store tables directly, query external files, and write query results to ordinary IvorySQL tables.
 
 == Query routing and execution plans
 

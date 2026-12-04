@@ -8,7 +8,7 @@
 
 == 环境要求
 
-** 硬件要求 
+** 硬件要求
 |====
 |配置参数|最低配置|推荐配置
 |CPU|4核|16核
@@ -24,7 +24,7 @@
 IvorySQL数据库目前支持的操作系统包括但不限于CentOS 8.X、CentOS Stream 9以及Ubuntu系统。
 
 [[快速安装]]
-== 快速安装 
+== 快速安装
 ....
   快速开始示例所使用的操作系统为CentOS Stream 9。
 ....
@@ -101,11 +101,11 @@ $ pg_ctl -D /usr/ivory-6/data -l ivory.log start
 ```
 $ ps -ef | grep postgres
 ivorysql  3214     1  0 20:35 ?        00:00:00 /usr/ivory-6/bin/postgres -D /usr/ivory-6/data
-ivorysql  3215  3214  0 20:35 ?        00:00:00 postgres: checkpointer 
-ivorysql  3216  3214  0 20:35 ?        00:00:00 postgres: background writer 
-ivorysql  3218  3214  0 20:35 ?        00:00:00 postgres: walwriter 
-ivorysql  3219  3214  0 20:35 ?        00:00:00 postgres: autovacuum launcher 
-ivorysql  3220  3214  0 20:35 ?        00:00:00 postgres: logical replication launcher 
+ivorysql  3215  3214  0 20:35 ?        00:00:00 postgres: checkpointer
+ivorysql  3216  3214  0 20:35 ?        00:00:00 postgres: background writer
+ivorysql  3218  3214  0 20:35 ?        00:00:00 postgres: walwriter
+ivorysql  3219  3214  0 20:35 ?        00:00:00 postgres: autovacuum launcher
+ivorysql  3220  3214  0 20:35 ?        00:00:00 postgres: logical replication launcher
 ivorysql  3238  1551  0 20:35 pts/0    00:00:00 grep --color=auto postgres
 ```
 
@@ -135,7 +135,7 @@ CONTAINER ID   IMAGE               COMMAND                   CREATED          ST
 psql连接数据库：
 ```
 $ psql -d <database>
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=#

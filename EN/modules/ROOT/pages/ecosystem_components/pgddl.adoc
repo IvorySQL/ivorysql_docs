@@ -14,7 +14,7 @@ It should be noted that ddlx is still under development and may not yet cover al
 The IvorySQL installation package already integrates the pgddl plugin. If IvorySQL is installed using the installation package, pgddl can usually be used without manual installation. Other installation methods can refer to the source code installation steps below.
 
 [TIP]
-The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 5 or higher version is already installed in the environment, with the installation path at /usr/local/ivorysql/ivorysql-5
+The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 5 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
 
 === Source Installation
 Download pgddl v0.31 code from https://github.com/lacanoid/pgddl.
@@ -22,7 +22,7 @@ Download pgddl v0.31 code from https://github.com/lacanoid/pgddl.
 [literal]
 ----
 cd pgddl
-# Set the PG_CONFIG environment variable to the pg_config path, e.g.: /usr/local/ivorysql/ivorysql-5/bin/pg_config
+# Set the PG_CONFIG environment variable to the pg_config path, e.g.: /usr/ivory-6/bin/pg_config
 make PG_CONFIG=/path/to/pg_config
 make PG_CONFIG=/path/to/pg_config install
 ----
@@ -36,7 +36,7 @@ ivorysql=# CREATE extension ddlx;
 CREATE EXTENSION
 
 ivorysql=# SELECT * FROM pg_available_extensions WHERE name = 'ddlx';
- name | default_version | installed_version |         comment         
+ name | default_version | installed_version |         comment
 ------+-----------------+-------------------+-------------------------
  ddlx | 0.31            | 0.31              | DDL eXtractor functions
 (1 row)

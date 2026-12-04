@@ -13,7 +13,7 @@ pgRouting is widely used in logistics and distribution, traffic navigation, netw
 == Installation
 
 [TIP]
-IvorySQL 5.0 or higher version is already installed in the environment, with the installation path at /usr/local/ivorysql/ivorysql-5
+IvorySQL 5.0 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
 
 === Source Installation
 
@@ -33,7 +33,7 @@ tar xvf pgrouting-3.8.0.tar.gz
 cd pgrouting-3.8.0
 mkdir build
 cd build
-cmake .. -DPOSTGRESQL_PG_CONFIG=/path/to/pg_config  # eg: /usr/local/ivorysql/ivorysql-5/bin/pg_config
+cmake .. -DPOSTGRESQL_PG_CONFIG=/path/to/pg_config  # eg: /usr/ivory-6/bin/pg_config
 make
 sudo make install
 ```

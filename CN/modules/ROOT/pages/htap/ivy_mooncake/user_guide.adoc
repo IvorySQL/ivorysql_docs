@@ -10,8 +10,6 @@
 
 下面的命令以 Linux 上的 IvorySQL 6.0（PostgreSQL 19.0）为例。准备目标实例的开发环境，将其 `bin` 目录放在 `PATH` 前面，并使用有权写入 IvorySQL 安装目录的账号。构建需要 Rust 1.96.1、Clang/LLVM、libclang、支持 C++17 的编译器、GNU Make、CMake、Ninja 和 `pkg-config`。同时准备 OpenSSL、libcurl 和 LZ4 等系统库的开发文件。
 
-PostgreSQL 19 的源码适配见 https://github.com/IvorySQL/ivy_mooncake/pull/7[ivy_mooncake PR #7]。以下命令固定使用该 PR 中已核对的提交，并使用同一提交锁定的子模块。
-
 ==== 构建并安装
 
 将 `PG_CONFIG` 设置为目标 IvorySQL 6.0 安装中的 `pg_config` 绝对路径，并确认它报告的 PostgreSQL 主版本为 19。

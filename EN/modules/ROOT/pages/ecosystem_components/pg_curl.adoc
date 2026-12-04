@@ -30,7 +30,7 @@ pg_curl is licensed under the MIT License. Project repository: https://github.co
 == Installation
 
 [TIP]
-The following example environment is Ubuntu 24.04 (x86_64) with IvorySQL 5 or later installed at `/usr/local/ivorysql/ivorysql-5`.
+The following example environment is Ubuntu 24.04 (x86_64) with IvorySQL 5 or later installed at `/usr/ivory-6`.
 
 === Install Dependencies
 
@@ -50,8 +50,8 @@ Clone the source code from https://github.com/RekGRpth/pg_curl and run the build
 git clone https://github.com/RekGRpth/pg_curl.git
 cd pg_curl
 # Ensure pg_config is accessible, or specify it explicitly via PG_CONFIG
-PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config make
-PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config sudo make install
+PG_CONFIG=/usr/ivory-6/bin/pg_config make
+PG_CONFIG=/usr/ivory-6/bin/pg_config sudo make install
 ----
 
 After a successful installation, `pg_curl.so` and the corresponding SQL scripts will be placed in IvorySQL's extension directory.

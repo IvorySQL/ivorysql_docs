@@ -44,7 +44,7 @@ By default, Ora2Pg exports an SQL file, which can be executed through the IvoryS
 
 |===
 | linux | Oracle Version | IvorySQL Version
-| Centos Stream 9 | 19.0.0.0 | 4.2 
+| Centos Stream 9 | 19.0.0.0 | 4.2
 |===
 
 === Environment-dependent installation
@@ -79,7 +79,7 @@ DBI，Database Independent Interface，is the interface of the Perl language to 
 Download address: https://cpan.metacpan.org/authors/id/T/TI/TIMB/DBI-1.643.tar.gz
 
 ```
-# tar zxvf DBI-1.643.tar.gz 
+# tar zxvf DBI-1.643.tar.gz
 # cd DBI-1.643/
 # perl Makefile.PL
 # make
@@ -94,7 +94,7 @@ Set environment variables; Load environment variables; Because ORACLE must be de
 
 ```
 export ORACLE_HOME=/usr/lib/oracle/18.3/client64
-# tar -zxvf DBD-Oracle-1.76.tar.gz 
+# tar -zxvf DBD-Oracle-1.76.tar.gz
 # source /home/postgres/.bashrc
 # cd DBD-Oracle-1.76
 # perl Makefile.PL
@@ -142,7 +142,7 @@ my @modules = $inst->modules();
 foreach(@modules)
 {
         my $ver = $inst->version($_) || "???";
-        printf("%-12s --  %s\n", $_, $ver); 
+        printf("%-12s --  %s\n", $_, $ver);
 
 }
 exit;
@@ -210,8 +210,8 @@ ORACLE_DSN      dbi:Oracle:host=localhost;sid=ORCLCDB;port=1521
 ORACLE_USER     system
 ORACLE_PWD      oracle
 SCHEMA          SH
-EXPORT_SCHEMA  1       
-SKIP  fkeys ukeys checks      
+EXPORT_SCHEMA  1
+SKIP  fkeys ukeys checks
 TYPE            TABLE,VIEW,GRANT,SEQUENCE,TABLESPACE,PROCEDURE,TRIGGER,FUNCTION,PACKAGE,PARTITION,TYPE,MVIEW,QUERY,DBLINK,SYNONYM,DIRECTORY,TEST,TEST_VIEW
 NLS_LANG    AMERICAN_AMERICA.UTF8
 OUTPUT     sh.sql
@@ -240,8 +240,8 @@ Ora2Pg has a content analysis mode, which checks the Oracle database to generate
 
 ```
 # ora2pg -t SHOW_REPORT --estimate_cost  -c ora2pg.conf
-[========================>] 11/11 tables (100.0%) end of scanning.                       
-[========================>] 11/11 objects types (100.0%) end of objects auditing.         
+[========================>] 11/11 tables (100.0%) end of scanning.
+[========================>] 11/11 objects types (100.0%) end of objects auditing.
 -------------------------------------------------------------------------------
 Ora2Pg v24.0 - Database Migration Report
 -------------------------------------------------------------------------------
@@ -302,35 +302,35 @@ Technical levels:
 ==== **Export SH table structure**
 
 ```
-# ora2pg  -c ora2pg.conf              
-[========================>] 11/11 tables (100.0%) end of scanning.                       
+# ora2pg  -c ora2pg.conf
+[========================>] 11/11 tables (100.0%) end of scanning.
 
-[========================>] 12/12 tables (100.0%) end of table export.              
+[========================>] 12/12 tables (100.0%) end of table export.
 
-[========================>] 1/1 views (100.0%) end of output.        
+[========================>] 1/1 views (100.0%) end of output.
 
 [========================>] 0/0 sequences (100.0%) end of output.
 
 [========================>] 0/0 procedures (100.0%) end of procedures export.
 
-[========================>] 0/0 triggers (100.0%) end of output.            
+[========================>] 0/0 triggers (100.0%) end of output.
 
 [========================>] 0/0 functions (100.0%) end of functions export.
 
-[========================>] 0/0 packages (100.0%) end of output.          
+[========================>] 0/0 packages (100.0%) end of output.
 
-[========================>] 56/56 partitions (100.0%) end of output.               
+[========================>] 56/56 partitions (100.0%) end of output.
 
-[========================>] 0/0 types (100.0%) end of output.      
+[========================>] 0/0 types (100.0%) end of output.
 
-[========================>] 2/2 materialized views (100.0%) end of output.                
-[========================>] 0/0 dblink (100.0%) end of output.           
+[========================>] 2/2 materialized views (100.0%) end of output.
+[========================>] 0/0 dblink (100.0%) end of output.
 
 [========================>] 0/0 synonyms (100.0%) end of output.
 
-[========================>] 2/2 directory (100.0%) end of output.        
+[========================>] 2/2 directory (100.0%) end of output.
 
-Fixing function calls in output files.... 
+Fixing function calls in output files....
 ```
 
 ==== **Export SH user data**
@@ -370,31 +370,31 @@ Export Data
 ```
 # ora2pg  -c sh_data.conf
 
-[========================>] 11/11 tables (100.0%) end of scanning.                       
+[========================>] 11/11 tables (100.0%) end of scanning.
 
 [========================>] 5/5 rows (100.0%) Table CHANNELS (5 recs/sec)
 
 [>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
 
-[>                        ]     0/82112 rows (0.0%) Table COSTS_1995 (0 recs/sec)                       
+[>                        ]     0/82112 rows (0.0%) Table COSTS_1995 (0 recs/sec)
 
 [>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
 
-[>                        ]     0/82112 rows (0.0%) Table COSTS_H1_1997 (0 recs/sec)     
+[>                        ]     0/82112 rows (0.0%) Table COSTS_H1_1997 (0 recs/sec)
 
 [>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
 
-[>                        ]     0/82112 rows (0.0%) Table COSTS_1996 (0 recs/sec)        
+[>                        ]     0/82112 rows (0.0%) Table COSTS_1996 (0 recs/sec)
 
 [>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
 
 ……………………………………………………………
 
-[========================>] 4500/4500 rows (100.0%) Table SUPPLEMENTARY_DEMOGRAPHICS (4500 recs/sec)          
+[========================>] 4500/4500 rows (100.0%) Table SUPPLEMENTARY_DEMOGRAPHICS (4500 recs/sec)
 
-[=======================> ] 1061558/1063384 total rows (99.8%) - (45 sec., avg: 23590 recs/sec).   
+[=======================> ] 1061558/1063384 total rows (99.8%) - (45 sec., avg: 23590 recs/sec).
 
-[========================>] 1826/1826 rows (100.0%) Table TIMES (1826 recs/sec)                               
+[========================>] 1826/1826 rows (100.0%) Table TIMES (1826 recs/sec)
 
 [========================>] 1063384/1063384 total rows (100.0%) - (45 sec., avg: 23630 recs/sec).
 
@@ -403,7 +403,7 @@ Export Data
 Fixing function calls in output files...
 ```
 
-To view the exported file:  
+To view the exported file:
 
 ```
 # ls -lrt *.sql
@@ -442,7 +442,7 @@ To view the exported file:
 
 -rw-r--r-- 1 root root 55281235 Jul  2 17:11 sh_data.sql
 
- 
+
 ```
 
 Export HR and SCOTT user data in the same way.
@@ -452,7 +452,7 @@ Export HR and SCOTT user data in the same way.
 Create ORCL database
 
 ```
-# su - ivorysql  
+# su - ivorysql
 
 Last login: Tue Jul  2 20:04:30 CST 2019 on pts/3
 
@@ -460,11 +460,11 @@ $ createdb orcl
 
 $ psql
 
-psql (18.0)
+psql (19.0)
 
 Type "help" for help.
 
- 
+
 
 ivorysql=# \l
 
@@ -489,7 +489,7 @@ Create SH, HR, SCOTT users:
 ```
 $ psql orcl
 
-psql (18.0)
+psql (19.0)
 
 Type "help" for help.
 
@@ -497,7 +497,7 @@ orcl=#
 
 orcl=# create user sh with password 'sh';
 
-CREATE ROLE 
+CREATE ROLE
 ```
 
 == Migration Portal
@@ -551,7 +551,7 @@ GRANT ALL ON  sh.fweek_pscat_sales_mv TO sh;
 Materialized views require relevant query permissions, so import permissions. Please keep up with users here
 
 ```
-$  psql orcl sh -f  MVIEW_sh.sql  
+$  psql orcl sh -f  MVIEW_sh.sql
 SELECT 0
 SELECT 0
 CREATE INDEX

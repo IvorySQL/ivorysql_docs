@@ -14,7 +14,7 @@ Typical application scenarios include: real-time retrieval of external data (suc
 The pgsql-http plugin has been integrated into the IvorySQL installation package. If IvorySQL is installed using the installation package, pgsql-http can usually be used without manual installation. Other installation methods can refer to the source code installation steps below.
 
 [TIP]
-The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 5 or higher version is already installed in the environment, with the installation path at /usr/local/ivorysql/ivorysql-5
+The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 5 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
 
 === Source Installation
 
@@ -34,7 +34,7 @@ Download the 1.7.0 source package pgsql-http-1.7.0.tar.gz from https://github.co
 ----
 tar xvf pgsql-http-1.7.0.tar.gz
 cd pgsql-http-1.7.0
-# Ensure pg_config is accessible in PATH, e.g.: /usr/local/ivorysql/ivorysql-5/bin/pg_config
+# Ensure pg_config is accessible in PATH, e.g.: /usr/ivory-6/bin/pg_config
 make
 sudo make install
 ----
@@ -48,7 +48,7 @@ ivorysql=# CREATE extension http;
 CREATE EXTENSION
 
 ivorysql=# SELECT * FROM pg_available_extensions WHERE name = 'http';
-   name    | default_version | installed_version |       comment       
+   name    | default_version | installed_version |       comment
 -----------+-----------------+-------------------+-------------------------------------------------------------------------
  http      | 1.7             |  1.7              | HTTP client for PostgreSQL, allows web page retrieval inside the database.
 (1 row)

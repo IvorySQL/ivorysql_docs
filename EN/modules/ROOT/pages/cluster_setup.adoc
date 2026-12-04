@@ -17,7 +17,7 @@ The master node database needs to be installed and **started**.
 === Stopping firewall
 Stop firewall for all the nodes in the cluster to ensure the communication:
 ```
-$ sudo systemctl stop firewalld 
+$ sudo systemctl stop firewalld
 ```
 
 === Setting environment variables
@@ -29,7 +29,7 @@ To create the streaming replication, we need configure the postgresql.conf and p
 
 Append the following contents to the end of postgresql.conf:
 ```
-listen_addresses = '*'                                             
+listen_addresses = '*'
 max_connections = 100
 wal_level = replica
 max_wal_senders = 5
@@ -50,7 +50,7 @@ The configuration of pg_hba in the example is only for demo purposes and testing
 
 === Restarting IvorySQL sevice
 ```
-$ pg_ctl restart 
+$ pg_ctl restart
 ```
 
 == Standby node
@@ -65,13 +65,13 @@ The standby node database only needs to be installed and **not started**.
 === Stopping firewall
 Stop firewall for all the nodes in the cluster to ensure the communication:
 ```
-$ sudo systemctl stop firewalld 
+$ sudo systemctl stop firewalld
 ```
 
 === Building streaming replication
 Run below command on the standby node to take base backups of the primary, that is, to build a streaming replication:
 ```
-$ sudo pg_basebackup -F p -P -X fetch -R -h <primary_ip> -p <primary_port> -U ivorysql -D /usr/local/ivorysql/ivorysql-5/data 
+$ sudo pg_basebackup -F p -P -X fetch -R -h <primary_ip> -p <primary_port> -U ivorysql -D /usr/ivory-6/data
 ```
 - Specifies the host name of the machine on which the server is running;
 - Specifies the TCP port or local Unix domain socket file extension on which the server is listening for connections. Defaults is 5432;
@@ -84,9 +84,9 @@ For more options, refer to pg_basebackup --help.
 
 Add below contents in ~/.bash_profile file:
 ```
-PATH=/usr/local/ivorysql/ivorysql-5/bin:$PATH
+PATH=/usr/ivory-6/bin:$PATH
 export PATH
-PGDATA=/usr/local/ivorysql/ivorysql-5/data
+PGDATA=/usr/ivory-6/data
 export PGDATA
 ```
 Source to make it effective:
@@ -96,7 +96,7 @@ $ source ~/.bash_profile
 
 === Starting IvorySQL sevice
 ```
-$ sudo pg_ctl -D /usr/local/ivorysql/ivorysql-5/data start
+$ sudo pg_ctl -D /usr/ivory-6/data start
 ```
 
 == Experience the IvorySQL cluster
@@ -117,17 +117,17 @@ ivorysql  6567  6139  0 21:54 ?        00:00:00 postgres: walreceiver streaming 
 On the primary node, connect to IvorySQL and show the status:
 ```
 $ psql -d ivorysql
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=# select * from pg_stat_replication;
   pid  | usesysid | usename  | application_name |  client_addr   | client_hostname | client_port |         backend_start         | backend_
-xmin |   state   | sent_lsn  | write_lsn | flush_lsn | replay_lsn | write_lag | flush_lag | replay_lag | sync_priority | sync_state |      
-    reply_time           
+xmin |   state   | sent_lsn  | write_lsn | flush_lsn | replay_lsn | write_lag | flush_lag | replay_lag | sync_priority | sync_state |
+    reply_time
 -------+----------+----------+------------------+----------------+-----------------+-------------+-------------------------------+---------
 -----+-----------+-----------+-----------+-----------+------------+-----------+-----------+------------+---------------+------------+------
 -------------------------
- 11176 |       10 | ivorysql | walreceiver      | 192.168.31.102 |                 |       53416 | 2024-12-18 21:54:52.041847-05 |         
+ 11176 |       10 | ivorysql | walreceiver      | 192.168.31.102 |                 |       53416 | 2024-12-18 21:54:52.041847-05 |
      | streaming | 0/7000148 | 0/7000148 | 0/7000148 | 0/7000148  |           |           |            |             0 | async      | 2024-
 12-18 22:52:07.325111-05
 (1 row)
@@ -141,38 +141,38 @@ All writing operations are performed on the primary node, while reading can be o
 Below is an example. Create a new database test on primary and query:
 ```
 $ psql -d ivorysql
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=# create database test;
 CREATE DATABASE
 ivorysql=# \l
                                                        List of databases
-   Name    |  Owner   | Encoding | Locale Provider |   Collate   |    Ctype    | ICU Locale | ICU Rules |   Access privileges   
+   Name    |  Owner   | Encoding | Locale Provider |   Collate   |    Ctype    | ICU Locale | ICU Rules |   Access privileges
 -----------+----------+----------+-----------------+-------------+-------------+------------+-----------+-----------------------
- ivorysql  | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           | 
+ ivorysql  | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           |
  template0 | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           | =c/ivorysql          +
            |          |          |                 |             |             |            |           | ivorysql=CTc/ivorysql
  template1 | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           | =c/ivorysql          +
            |          |          |                 |             |             |            |           | ivorysql=CTc/ivorysql
- test      | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           | 
+ test      | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           |
 (4 rows)
 ```
 Query on the standby node:
 ```
 $ psql -d ivorysql
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=# \l
                                                        List of databases
-   Name    |  Owner   | Encoding | Locale Provider |   Collate   |    Ctype    | ICU Locale | ICU Rules |   Access privileges   
+   Name    |  Owner   | Encoding | Locale Provider |   Collate   |    Ctype    | ICU Locale | ICU Rules |   Access privileges
 -----------+----------+----------+-----------------+-------------+-------------+------------+-----------+-----------------------
- ivorysql  | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           | 
+ ivorysql  | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           |
  template0 | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           | =c/ivorysql          +
            |          |          |                 |             |             |            |           | ivorysql=CTc/ivorysql
  template1 | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           | =c/ivorysql          +
            |          |          |                 |             |             |            |           | ivorysql=CTc/ivorysql
- test      | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           | 
+ test      | ivorysql | UTF8     | libc            | en_US.UTF-8 | en_US.UTF-8 |            |           |
 (4 rows)
 ```

@@ -30,7 +30,7 @@ pg_curl 采用 MIT 许可证，项目地址：https://github.com/RekGRpth/pg_cur
 == 安装
 
 [TIP]
-以下示例环境为 Ubuntu 24.04（x86_64），已安装 IvorySQL 5 及以上版本，安装路径为 `/usr/local/ivorysql/ivorysql-5`。
+以下示例环境为 Ubuntu 24.04（x86_64），已安装 IvorySQL 5 及以上版本，安装路径为 `/usr/ivory-6`。
 
 === 安装依赖
 
@@ -50,8 +50,8 @@ sudo apt install libcurl4-openssl-dev
 git clone https://github.com/RekGRpth/pg_curl.git
 cd pg_curl
 # 确保 pg_config 可访问，或通过 PG_CONFIG 显式指定
-PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config make
-PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config make install
+PG_CONFIG=/usr/ivory-6/bin/pg_config make
+PG_CONFIG=/usr/ivory-6/bin/pg_config make install
 ----
 
 安装成功后，`pg_curl.so` 及对应的 SQL 脚本会被放置到 IvorySQL 的扩展目录中。

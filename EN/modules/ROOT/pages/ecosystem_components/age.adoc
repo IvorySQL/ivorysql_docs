@@ -110,7 +110,7 @@ shared_preload_libraries = 'gb18030_2022, liboracle_parser, ivorysql_ora, age'
 ----
 # Restart IvorySQL for configuration to take effect
 # Using systemd
-sudo systemctl restart ivorysql-5
+sudo systemctl restart ivorysql-6
 
 # Or manually restart
 pg_ctl restart -D /usr/ivory-5/data
@@ -142,19 +142,19 @@ SELECT create_graph('graph_name');
 
 To create a single vertex with label and properties, use the CREATE clause.
 
-SELECT * 
+SELECT *
 FROM cypher('graph_name', $$
     CREATE (:label {property:"Node A"})
 $$) as (v agtype);
 
-SELECT * 
+SELECT *
 FROM cypher('graph_name', $$
     CREATE (:label {property:"Node B"})
 $$) as (v agtype);
 
 To create an edge between two nodes and set its properties:
 
-SELECT * 
+SELECT *
 FROM cypher('graph_name', $$
     MATCH (a:label), (b:label)
     WHERE a.property = 'Node A' AND b.property = 'Node B'
@@ -170,4 +170,3 @@ SELECT * from cypher('graph_name', $$
 $$) as (V agtype, R agtype, V2 agtype);
 
 ----
-

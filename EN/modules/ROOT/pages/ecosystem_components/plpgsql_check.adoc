@@ -12,7 +12,7 @@ plpgsql_check is a static code analysis tool (Linter) specifically designed for 
 == Installation
 
 [TIP]
-The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 5 or higher version is already installed in the environment, with the installation path at /usr/local/ivorysql/ivorysql-5
+The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 5 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
 
 === Source Installation
 
@@ -22,7 +22,7 @@ The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 5 or high
 tar xvf plpgsql_check-2.8.3.tar.gz
 cd plpgsql_check-2.8.3
 # Set pg_config path to PATH environment variable, e.g.:
-export PATH=/usr/local/ivorysql/ivorysql-5/bin/:$PATH
+export PATH=/usr/ivory-6/bin/:$PATH
 make USE_PGXS=1 clean
 make USE_PGXS=1 all
 sudo make USE_PGXS=1 install
@@ -37,7 +37,7 @@ ivorysql=# CREATE EXTENSION plpgsql_check;
 CREATE EXTENSION
 
 ivorysql=# SELECT * FROM pg_available_extensions WHERE name = 'plpgsql_check';
-     name      | default_version | installed_version |                      comment                      
+     name      | default_version | installed_version |                      comment
 ---------------+-----------------+-------------------+---------------------------------------------------
  plpgsql_check | 2.8             | 2.8               | extended check for plpgsql functions
 (1 row)
@@ -68,7 +68,7 @@ SELECT * FROM plpgsql_check_function('test_function(integer)');
 Example check result:
 [literal]
 ----
-                    plpgsql_check_function                    
+                    plpgsql_check_function
 --------------------------------------------------------------
  error:42601:7:assignment:target variable "v_naem" is undefined
  warning:00000:4:DECLARE:unused variable "v_unused"
@@ -76,4 +76,3 @@ Example check result:
 ----
 
 For more detailed usage methods and advanced features, please refer to https://github.com/okbob/plpgsql_check[plpgsql_check official documentation].
-

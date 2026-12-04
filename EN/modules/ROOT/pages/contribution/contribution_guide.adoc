@@ -526,7 +526,7 @@ Open source license: <component's open source license>
 == Installation
 
 [TIP]
-The source code test installation environment is <operating system version>, with IvorySQL 5 or above installed in the environment, installation path is /usr/local/ivorysql/ivorysql-5
+The source code test installation environment is <operating system version>, with IvorySQL 5 or above installed in the environment, installation path is /usr/ivory-6
 
 === Dependencies
 <List and explain the dependencies required for installation>
@@ -539,7 +539,7 @@ git clone <repository address>
 cd <directory>
 
 # Set pg_config path
-export PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config
+export PG_CONFIG=/usr/ivory-6/bin/pg_config
 
 # Compile and install
 make
@@ -654,4 +654,3 @@ Some PostgreSQL extensions rely on the PG native parser and may not work properl
 ==== Unsure Whether the Component Is Suitable for Adaptation
 
 Please first initiate a discussion in https://github.com/IvorySQL/IvorySQL/issues[Issues], describing the component's functions and your adaptation plan. Maintainers will provide evaluation opinions.
-

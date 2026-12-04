@@ -3,7 +3,7 @@
 :sectnumlevels: 5
 :ivy-duckdb-source: https://github.com/IvorySQL/ivy_duckdb/blob/41aa01cdeb6e977c290635c3d5f8a5fc82e4a249
 
-`ivy_duckdb` 是 `pg_duckdb` 在 IvorySQL 上的适配版本。IvorySQL 6.0 使用基于 `pg_duckdb` 1.2.2 和 DuckDB 2.0.1 的版本，数据库中的扩展名为 `pg_duckdb`。应用通过原有的 IvorySQL 连接提交 SQL。IvorySQL 负责解析语句、解析表与列的类型并建立事务上下文，DuckDB 负责执行符合条件的分析操作。该扩展支持直接分析 IvorySQL 行存表、查询外部文件，以及将查询结果写入 IvorySQL 普通表。版本说明见 xref:release_notes.adoc[IvorySQL 6.0 发布说明]。
+`ivy_duckdb` 是 `pg_duckdb` 在 IvorySQL 上的适配版本。IvorySQL 6.0 使用基于 `pg_duckdb` 1.2.2 和 DuckDB 2.0.1 的版本，数据库中的扩展名为 `pg_duckdb`。应用通过原有的 IvorySQL 连接提交 SQL。IvorySQL 负责解析语句、解析表与列的类型并建立事务上下文，DuckDB 负责执行符合条件的分析操作。该扩展支持直接分析 IvorySQL 行存表、查询外部文件，以及将查询结果写入 IvorySQL 普通表。
 
 == 查询路由与执行计划
 

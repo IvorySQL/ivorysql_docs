@@ -81,11 +81,11 @@ $ sudo wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_6.0/
 ```
 ** 安装rpm包
 
-+ 
++
 
 使用以下命令安装所有rpm包：
 ```
-$ sudo yum --disablerepo=* localinstall *.rpm 
+$ sudo yum --disablerepo=* localinstall *.rpm
 ```
 数据库将被安装在/usr/ivory-6/路径下。
 
@@ -108,7 +108,7 @@ $ git checkout -b IVORY_REL_6_STABLE origin/IVORY_REL_6_STABLE
 
 在IvorySQL目录下，执行以下命令进行配置，请使用--prefix指定安装目录:
 ```
-$ ./configure --prefix=/usr/local/ivorysql/ivorysql-6
+$ ./configure --prefix=/usr/ivory-6
 ```
 ** 编译
 
@@ -200,11 +200,11 @@ $ pg_ctl -D /usr/ivory-6/data -l ivory.log start
 ```
 $ ps -ef | grep postgres
 ivorysql  130427       1  0 02:45 ?        00:00:00 /usr/ivory-6/bin/postgres -D /usr/ivory-6/data
-ivorysql  130428  130427  0 02:45 ?        00:00:00 postgres: checkpointer 
-ivorysql  130429  130427  0 02:45 ?        00:00:00 postgres: background writer 
-ivorysql  130431  130427  0 02:45 ?        00:00:00 postgres: walwriter 
-ivorysql  130432  130427  0 02:45 ?        00:00:00 postgres: autovacuum launcher 
-ivorysql  130433  130427  0 02:45 ?        00:00:00 postgres: logical replication launcher 
+ivorysql  130428  130427  0 02:45 ?        00:00:00 postgres: checkpointer
+ivorysql  130429  130427  0 02:45 ?        00:00:00 postgres: background writer
+ivorysql  130431  130427  0 02:45 ?        00:00:00 postgres: walwriter
+ivorysql  130432  130427  0 02:45 ?        00:00:00 postgres: autovacuum launcher
+ivorysql  130433  130427  0 02:45 ?        00:00:00 postgres: logical replication launcher
 ivorysql  130445  130274  0 02:45 pts/1    00:00:00 grep --color=auto postgres
 ```
 
@@ -213,7 +213,7 @@ ivorysql  130445  130274  0 02:45 pts/1    00:00:00 grep --color=auto postgres
 psql连接数据库：
 ```
 $ psql -d <database>
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=#

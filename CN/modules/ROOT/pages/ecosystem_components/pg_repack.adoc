@@ -59,7 +59,7 @@ make install
 [literal]
 ----
 [ivorysql@localhost ivorysql]$ psql
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=# CREATE EXTENSION pg_repack;

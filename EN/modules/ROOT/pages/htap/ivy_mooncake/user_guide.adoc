@@ -10,8 +10,6 @@ Use `ivy_mooncake` for workloads such as trading dashboards and operational repo
 
 These commands target IvorySQL 6.0 (PostgreSQL 19.0) on Linux. Set up the target instance's development environment, put its `bin` directory first on `PATH`, and use an account that can write to the IvorySQL installation directory. Install Rust 1.96.1, Clang/LLVM, libclang, a C++17 compiler, GNU Make, CMake, Ninja, and `pkg-config`. Install development files for system libraries such as OpenSSL, libcurl, and LZ4.
 
-See https://github.com/IvorySQL/ivy_mooncake/pull/7[ivy_mooncake PR #7] for the PostgreSQL 19 port. These commands pin the verified PR commit and use the submodules pinned by that commit.
-
 ==== Build and install
 
 Set `PG_CONFIG` to the absolute path of `pg_config` in the target IvorySQL 6.0 installation. Confirm that it reports PostgreSQL major version 19.

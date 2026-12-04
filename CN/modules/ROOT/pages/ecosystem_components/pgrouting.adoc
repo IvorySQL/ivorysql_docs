@@ -14,7 +14,7 @@ pgRouting 广泛应用于物流配送、交通导航、网络分析、城市规�
 == 安装
 
 [TIP]
-环境中已经安装了IvorySQL5.0及以上版本，安装路径为/usr/local/ivorysql/ivorysql-5
+环境中已经安装了IvorySQL5.0及以上版本，安装路径为/usr/ivory-6
 
 === 源码安装
 
@@ -34,7 +34,7 @@ tar xvf pgrouting-3.8.0.tar.gz
 cd pgrouting-3.8.0
 mkdir build
 cd build
-cmake .. -DPOSTGRESQL_PG_CONFIG=/path/to/pg_config  # eg: /usr/local/ivorysql/ivorysql-5/bin/pg_config
+cmake .. -DPOSTGRESQL_PG_CONFIG=/path/to/pg_config  # eg: /usr/ivory-6/bin/pg_config
 make
 sudo make install
 ```
