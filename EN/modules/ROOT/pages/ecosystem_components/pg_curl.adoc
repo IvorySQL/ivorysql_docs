@@ -30,7 +30,7 @@ pg_curl is licensed under the MIT License. Project repository: https://github.co
 == Installation
 
 [TIP]
-The following example environment is Ubuntu 24.04 (x86_64) with IvorySQL 5 or later installed at `/usr/ivory-6`.
+The following example environment is Ubuntu 24.04 (x86_64) with IvorySQL 6 or later installed at `/usr/ivory-6`.
 
 === Install Dependencies
 

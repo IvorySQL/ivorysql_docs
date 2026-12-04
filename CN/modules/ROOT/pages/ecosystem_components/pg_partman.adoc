@@ -20,7 +20,7 @@ PostgreSQL 支持的 3 种分区方式：范围分区、列表分区、哈希分
 == 安装启用
 
 === 前提
-已安装 IvorySQL 5.0，且 pg_config 命令在命令行能成功执行。
+已安装 IvorySQL 6.0，且 pg_config 命令在命令行能成功执行。
 
 === 源码安装
 从 https://github.com/pgpartman/pg_partman 获取源码：

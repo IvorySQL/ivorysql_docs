@@ -115,7 +115,7 @@ data_type = "bigint"
 [admin]
 name = "admin"
 user = "admin"
-password = "pgdog" 
+password = "pgdog"
 
 [[users]]
 name = "ivorysql"
@@ -199,28 +199,28 @@ SHOW STATS
 SHOW PEERS
 
 -- 从磁盘重新加载配置。关于哪些选项可以在运行时修改,请参阅 pgdog.toml 和 users.toml
-RELOAD	
+RELOAD
 
 -- 使用现有配置重新创建所有服务器连接
-RECONNECT	
+RECONNECT
 
 -- 暂停所有连接池。客户端将一直等待连接,直到连接池恢复。可用于平滑重启 PostgreSQL 服务器
-PAUSE	
+PAUSE
 
 -- 恢复所有连接池。客户端可以重新取用连接
-RESUME	
+RESUME
 
 -- 列出当前缓存中的prepared statements
-SHOW PREPARED	
+SHOW PREPARED
 
 -- 列出当前位于 AST 缓存中、用于查询路由的语句
-SHOW QUERY_CACHE	
+SHOW QUERY_CACHE
 
 -- 暂停所有查询,以便在多个 PgDog 实例之间同步配置变更
-MAINTENANCE	
+MAINTENANCE
 
 -- 显示每个数据库的 PostgreSQL 复制状态,包括副本延迟
-SHOW REPLICATION	
+SHOW REPLICATION
 ----
 
 === 连接PgDog
@@ -239,9 +239,9 @@ psql "postgres://ivorysql:ivorysql@localhost:6433/ivory_shard"
 ----
 -- 创建表
 CREATE TABLE orders (
-    order_id    bigint, 
-    customer_id bigint, 
-    amount      numeric(10,2), 
+    order_id    bigint,
+    customer_id bigint,
+    amount      numeric(10,2),
     PRIMARY KEY (order_id, customer_id)
 );
 

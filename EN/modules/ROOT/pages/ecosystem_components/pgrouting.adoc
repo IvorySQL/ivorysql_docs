@@ -13,7 +13,7 @@ pgRouting is widely used in logistics and distribution, traffic navigation, netw
 == Installation
 
 [TIP]
-IvorySQL 5.0 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
+IvorySQL 6.0 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
 
 === Source Installation
 

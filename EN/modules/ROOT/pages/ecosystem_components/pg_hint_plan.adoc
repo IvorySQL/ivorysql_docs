@@ -12,7 +12,7 @@ pg_hint_plan is an extension that allows controlling PostgreSQL/IvorySQL executi
 == Installation
 
 [TIP]
-The source installation environment is Ubuntu 24.04(x86_64), with IvorySQL 5 or above installed at /usr/ivory-5
+The source installation environment is Ubuntu 24.04(x86_64), with IvorySQL 6 or above installed at /usr/ivory-5
 
 === Install from Source
 

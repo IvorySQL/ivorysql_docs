@@ -26,7 +26,7 @@ HNSW (Hierarchical Navigating Small World) is a graph-based indexing algorithm c
 == Installation
 [TIP]
 ====
-The IvorySQL 5(above version) has been installed in the environment, and the installation path is /usr/ivory-6
+The IvorySQL 6(above version) has been installed in the environment, and the installation path is /usr/ivory-6
 ====
 
 === Source Code Installation

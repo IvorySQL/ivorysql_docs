@@ -526,7 +526,7 @@ Open source license: <component's open source license>
 == Installation
 
 [TIP]
-The source code test installation environment is <operating system version>, with IvorySQL 5 or above installed in the environment, installation path is /usr/ivory-6
+The source code test installation environment is <operating system version>, with IvorySQL 6 or above installed in the environment, installation path is /usr/ivory-6
 
 === Dependencies
 <List and explain the dependencies required for installation>

@@ -10,7 +10,7 @@ redis_fdw enables the connection between PostgreSQL and the Redis key-value data
 == Installation
 
 [TIP]
-The source code installation environment is Ubuntu 24.04 (x86_64), in which IvorySQL 5 or a later version has been installed. The installation path is /usr/ivory-5.
+The source code installation environment is Ubuntu 24.04 (x86_64), in which IvorySQL 6 or a later version has been installed. The installation path is /usr/ivory-5.
 
 === Source Code Installation
 
@@ -61,7 +61,7 @@ CREATE EXTENSION
 [literal]
 ----
 // Create a foreign server with appropriate configuration
-postgres=# CREATE SERVER redis_server 
+postgres=# CREATE SERVER redis_server
 postgres-#     FOREIGN DATA WRAPPER redis_fdw
 postgres-#     OPTIONS ( address '127.0.0.1', port '6379');
 CREATE SERVER
@@ -101,7 +101,7 @@ INSERT 0 1
 ----
 // Read the data
 postgres=# select * from redis_db0;
- key | val 
+ key | val
 -----+-----
  k2  | v2
 (1 row)

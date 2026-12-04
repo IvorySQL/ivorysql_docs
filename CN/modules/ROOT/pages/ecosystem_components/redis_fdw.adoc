@@ -10,7 +10,7 @@ redis_fdw 实现PostgreSQL与Redis键值数据库的连接，支持SELECT、INSE
 == 安装
 
 [TIP]
-源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL5及以上版本，安装路径为/usr/ivory-5。
+源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL6及以上版本，安装路径为/usr/ivory-5。
 
 === 源码安装
 
@@ -45,7 +45,7 @@ sudo make install PG_CONFIG=/usr/ivory-5/bin/pg_config
 ----
 
 [TIP]
-如果出现找不到xlocale.h的错误，需要手动修改 /usr/ivory-5/include/postgresql/server/pg_config.h 
+如果出现找不到xlocale.h的错误，需要手动修改 /usr/ivory-5/include/postgresql/server/pg_config.h
 删除或者注释掉 #define HAVE_XLOCALE_H 1 这一行
 
 === 创建Extension
@@ -62,7 +62,7 @@ CREATE EXTENSION
 ----
 // 创建外部服务器
 // Create a foreign server with appropriate configuration
-postgres=# CREATE SERVER redis_server 
+postgres=# CREATE SERVER redis_server
 postgres-#     FOREIGN DATA WRAPPER redis_fdw
 postgres-#     OPTIONS ( address '127.0.0.1', port '6379');
 CREATE SERVER
@@ -103,7 +103,7 @@ INSERT 0 1
 ----
 // 读取数据
 postgres=# select * from redis_db0;
- key | val 
+ key | val
 -----+-----
  k2  | v2
 (1 row)

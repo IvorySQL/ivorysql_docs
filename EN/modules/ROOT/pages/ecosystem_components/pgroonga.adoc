@@ -19,11 +19,11 @@ The IvorySQL community provides source code installation steps, demonstrated bel
 === Dependencies
 
 Setup Environment
-```  
+```
   Operating System: Ubuntu 24.04
   CPU Architecture: x86_64
   IvorySQL: v5.0
-``` 
+```
 ==== Install msgpack-c
 
 When compile PGroonga, there is an option: `HAVE_MSGPACK=1`, which is used to support WAL. Enabling this option requires installing msgpack-c 1.4.1 or newer version.
@@ -83,7 +83,7 @@ postgres=# SELECT * FROM pg_available_extensions WHERE name = 'pgroonga';
 postgres=# select version();
                                     version
 --------------------------------------------------------------------------------
- PostgreSQL (IvorySQL 5.0) 18.0 on x86_64-linux, compiled by gcc-13.3.0, 64-bit
+ PostgreSQL (IvorySQL 6.0) 19.0 on x86_64-linux, compiled by gcc-13.3.0, 64-bit
 (1 row)
 ```
 

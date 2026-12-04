@@ -5,12 +5,12 @@
 = wal2json
 
 == Overview
-wal2json is an output plugin for logical decoding. It generates JSON object for each transaction. 
+wal2json is an output plugin for logical decoding. It generates JSON object for each transaction.
 
 == Installation
 
 [TIP]
-The source code installation environment is Ubuntu 24.04 (x86_64), in which IvorySQL 5 or a later version has been installed. The installation path is /usr/ivory-5.
+The source code installation environment is Ubuntu 24.04 (x86_64), in which IvorySQL 6 or a later version has been installed. The installation path is /usr/ivory-5.
 
 === Source Code Installation
 
@@ -27,8 +27,8 @@ make PG_CONFIG=/usr/ivory-5/bin/pg_config install
 ----
 
 [TIP]
-If there is error "xlocale.h: No such file or directory" during compilation, user should remove the 
-line of "#define HAVE_XLOCALE_H 1" from file /usr/ivory-5/include/postgresql/server/pg_config.h. 
+If there is error "xlocale.h: No such file or directory" during compilation, user should remove the
+line of "#define HAVE_XLOCALE_H 1" from file /usr/ivory-5/include/postgresql/server/pg_config.h.
 
 === Modify the configuration file
 
@@ -46,9 +46,9 @@ Make sure the following content to be in pg_hba.conf.
      local   replication     all                                     trust
      host    replication     all             127.0.0.1/32            trust
      host    replication     all             ::1/128                 trust
-----	
+----
 
-Then restart the database. 
+Then restart the database.
 
 == Use
 

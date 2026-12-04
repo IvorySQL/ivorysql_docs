@@ -10,7 +10,7 @@ system_stats 是一个 PostgreSQL 扩展，提供用于访问系统级统计信�
 == 安装
 
 [TIP]
-源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL5及以上版本，安装路径为/usr/ivory-6
+源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL6及以上版本，安装路径为/usr/ivory-6
 
 === 源码安装
 

@@ -10,7 +10,7 @@ system_stats is a Postgres extension that provides functions to access system le
 == Installation
 
 [TIP]
-The source code installation environment is Ubuntu 24.04 (x86_64), in which IvorySQL 5 or a later version has been installed. The installation path is /usr/ivory-6.
+The source code installation environment is Ubuntu 24.04 (x86_64), in which IvorySQL 6 or a later version has been installed. The installation path is /usr/ivory-6.
 
 === Source Code Installation
 

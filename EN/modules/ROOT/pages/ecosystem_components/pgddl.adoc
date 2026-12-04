@@ -14,7 +14,7 @@ It should be noted that ddlx is still under development and may not yet cover al
 The IvorySQL installation package already integrates the pgddl plugin. If IvorySQL is installed using the installation package, pgddl can usually be used without manual installation. Other installation methods can refer to the source code installation steps below.
 
 [TIP]
-The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 5 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
+The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 6 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
 
 === Source Installation
 Download pgddl v0.31 code from https://github.com/lacanoid/pgddl.

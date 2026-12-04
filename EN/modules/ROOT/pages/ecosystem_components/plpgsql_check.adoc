@@ -12,7 +12,7 @@ plpgsql_check is a static code analysis tool (Linter) specifically designed for 
 == Installation
 
 [TIP]
-The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 5 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
+The source installation environment is Ubuntu 24.04 (x86_64). IvorySQL 6 or higher version is already installed in the environment, with the installation path at /usr/ivory-6
 
 === Source Installation
 
