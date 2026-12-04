@@ -6,7 +6,7 @@
 
 [*Release Date: December 4, 2026*]
 
-IvorySQL 6.0 upgrades the PostgreSQL core to 19.0 and introduces significant enhancements in hybrid transactional and analytical processing (HTAP) capabilities. `ivy_duckdb`, `ivy_mooncake`, and `ivy_moonlink` enable analytical queries directly on transactional tables and on continuously synchronized Apache Iceberg columnstore mirrors. The release supports 34 extensions and tools and provides Docker-based deployment, Kubernetes deployment through IvorySQL Operator, and database lifecycle management through IvorySQL Cloud.
+IvorySQL 6.0 upgrades the PostgreSQL core to 19.0 and enhances real-time query analytics. `ivy_duckdb`, `ivy_mooncake`, and `ivy_moonlink` enable analytical queries directly on transactional tables and on continuously synchronized Apache Iceberg columnstore mirrors. The release supports 34 extensions and tools and provides Docker-based deployment, Kubernetes deployment through IvorySQL Operator, and database lifecycle management through IvorySQL Cloud.
 
 On Oracle compatibility, the release delivers 48 updates, including object types and typed references, PL/iSQL autonomous transactions, and job scheduling through `DBMS_SCHEDULER`. It also improves Oracle numeric and string behavior, backup and restore for Oracle objects, and concurrent `FORCE VIEW` invalidation, along with numerous other compatibility fixes.
 
