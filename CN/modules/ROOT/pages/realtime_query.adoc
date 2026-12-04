@@ -6,7 +6,7 @@
 
 `ivy_mooncake` 是 https://github.com/Mooncake-Labs/pg_mooncake[pg_mooncake] 的 IvorySQL 发行版。这个 PostgreSQL 扩展为事务表创建 Apache Iceberg 列存镜像，支持低延迟的分析（OLAP）查询，面向亚秒级数据新鲜度。
 
-* *实时同步*：`ivy_moonlink` 将源表已提交的 `INSERT`、`UPDATE` 和 `DELETE` 同步到镜像，支持流式和批量写入。
+* *实时同步*：xref:htap/ivy_moonlink/design.adoc[ivy_moonlink] 将源表已提交的 `INSERT`、`UPDATE` 和 `DELETE` 同步到镜像，支持流式和批量写入。
 * *快速分析*：由 DuckDB 加速。本页用 Oracle 模式下的实测对比说明如何检查执行计划和查询耗时。
 * *PostgreSQL 原生*：可以用查询普通 PostgreSQL 表的方式查询列存镜像。
 * *Iceberg 原生*：兼容的查询引擎可以通过相应的目录和存储配置访问已发布的 Iceberg 数据。

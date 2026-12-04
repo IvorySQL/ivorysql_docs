@@ -73,6 +73,8 @@
 ** ivy_mooncake
 *** xref:htap/ivy_mooncake/user_guide.adoc[使用场景与指南]
 *** xref:htap/ivy_mooncake/design.adoc[技术设计]
+** ivy_moonlink
+*** xref:htap/ivy_moonlink/design.adoc[技术设计]
 * 容器化与云服务
 ** 容器化指南
 *** xref:containerization/k8s_deployment.adoc[K8S部署]

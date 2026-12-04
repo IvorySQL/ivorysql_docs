@@ -8,7 +8,7 @@
 
 === 源码构建安装
 
-下面的命令以 Linux 上的 IvorySQL 6.0（PostgreSQL 19.0）为例。准备目标实例的开发环境，将其 `bin` 目录放在 `PATH` 前面，并使用有权写入 IvorySQL 安装目录的账号。构建需要 Rust 1.96.1、Clang/LLVM、libclang、支持 C++17 的编译器、GNU Make、CMake、Ninja 和 `pkg-config`。同时准备 OpenSSL、libcurl 和 LZ4 等系统库的开发文件。
+下面的命令以 Linux 上的 IvorySQL 6.0（PostgreSQL 19.0）为例。准备目标实例的开发环境，将其 `bin` 目录放在 `PATH` 前面，并使用有权写入 IvorySQL 安装目录的账号。构建需要 Rust 1.96.1、Clang/LLVM、libclang、支持 C++17 的编译器、GNU Make、CMake、Ninja 和 `pkg-config`。按下例构建 `ivy_duckdb` 时，还需要 OpenSSL、libcurl 7.85.0 或更高版本以及 LZ4 的开发库。
 
 ==== 构建并安装
 

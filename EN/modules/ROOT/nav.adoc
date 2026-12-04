@@ -73,6 +73,8 @@
 ** ivy_mooncake
 *** xref:htap/ivy_mooncake/user_guide.adoc[Use Cases and User Guide]
 *** xref:htap/ivy_mooncake/design.adoc[Technical Design]
+** ivy_moonlink
+*** xref:htap/ivy_moonlink/design.adoc[Technical Design]
 * Containerization and Cloud Service
 ** Containerization
 *** xref:containerization/k8s_deployment.adoc[K8S deployment]

@@ -48,6 +48,10 @@ Moonlink manages the publication and logical replication slot on the source. The
 
 The initial copy uses a consistent source snapshot. Its WAL position (LSN) marks where incremental replay picks up, avoiding duplicate application of changes. `mooncake.create_table` returns successfully after the initial data persists as an Iceberg snapshot. Moonlink then applies committed inserts, updates, and deletes. An update writes a new row version and marks the old one as deleted. Scans apply deletes using row positions and deletion vectors.
 
+== ivy_moonlink internals
+
+The Moonlink worker receives source changes through a logical replication connection and serves mirror management and read requests from `pg_mooncake` and the DuckDB scan extension over `moonlink.sock`. See the xref:htap/ivy_moonlink/design.adoc[ivy_moonlink technical design] for the Rust modules, transaction visibility, and Iceberg persistence.
+
 == How DuckDB reads mirrors
 
 The Mooncake scan extension uses `GetTableSchema` to retrieve the Arrow schema and `ScanTableBegin` to obtain the files and deletion information for the scan. A single scan can read both kinds of data.

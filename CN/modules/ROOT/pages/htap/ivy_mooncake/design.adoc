@@ -48,6 +48,10 @@ Moonlink 在源端管理发布和逻辑复制槽。发布名为 `moonlink_pub`�
 
 初始复制使用源表的一致性快照，并以对应的 WAL 位置（LSN）衔接增量回放，避免重复应用同一变更。初始数据持久化为 Iceberg 快照后，`mooncake.create_table` 才返回成功。随后，Moonlink 持续应用已提交的新增、更新和删除。更新写入新行版本，并将旧版本标记为删除。删除通过行位置和删除向量反映在扫描结果中。
 
+== ivy_moonlink 的内部实现
+
+Moonlink 工作进程通过逻辑复制连接接收源表变更，并通过 `moonlink.sock` 为 `pg_mooncake` 和 DuckDB 扫描器提供镜像管理和读取接口。Rust 模块分工、事务可见性和 Iceberg 持久化流程见 xref:htap/ivy_moonlink/design.adoc[ivy_moonlink 技术设计]。
+
 == DuckDB 如何读取镜像
 
 Mooncake 扫描器通过 `GetTableSchema` 获取 Arrow 表结构，再通过 `ScanTableBegin` 获取本次扫描的文件清单和删除信息。一次扫描可以同时读取两部分数据。
