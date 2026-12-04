@@ -240,18 +240,15 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 
 == 贡献者名单
 
-以下人员作为补丁作者、提交者、审阅者、测试者或问题报告者，为本次发布做出了贡献。名单按英文版顺序排列。
+以下人员作为补丁作者、提交者、审阅者、测试者或问题报告者，为本次发布做出了贡献。英文名、拼音名和用户名按字母顺序排列在前，中文姓名按拼音字母顺序排列在后。
 
 * 920032148
 * ai-yang
 * Aias00
 * Amberwww-DBnotes
-* 翟傲寒
 * aoright
-* 任傲轩
 * ASUKAAAAA1204
 * balckwell
-* Bei Fu
 * Botao Li
 * Cédric Villemain
 * chennaji9
@@ -269,23 +266,16 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 * dxz0069
 * elephone-184
 * Evan Li
-* 赵法威
 * Felix Gong
 * flyingbeecd
 * Francesco Bilotta
-* 隋戈
 * goeason-world
-* 龚旺
 * Grant Zhou
 * Hai Zhao
-* 牟海沛
 * Håkan Arpfors
 * halaxy
 * Hanabi
-* 张航睿
 * Haoran Li
-* 郭昊添
-* 林赫俊
 * henryzsx163
 * Hongyuan Zhang
 * houzhongyu
@@ -299,106 +289,116 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 * jiangdaoli11
 * JiangJiaqi90
 * Jianing Zhao
-* Jianqiao Han
 * JINITAIMEI121
 * Jinyang Liu
 * joejoy-oss
 * jokerzsd
-* 胡凯翔
 * leangjia
-* 付超
-* 葛林锋
-* 许龄允
 * Linner1987
 * lispking
 * lsb666666
 * Mengxuan Bai
-* 乔梦妍
 * messere1
-* 李木长
 * Muzzammil Sarwar
-* 甄明洋
 * nawei123
 * Nerdlet369
 * Nikhil
 * NUAAwqy
 * Oxalc Eguabil
 * peach-Li-y
-* 马培翔
 * Pierre Forstmann
 * pilichoumao
 * project-nju-learner
-* 侯启明
 * qqtq-dev
 * quentinliu
 * QuincyXiang
 * R0CKing666
 * Raja Sai Pranav
-* Renli Zou
 * rophy
 * Rubén Cabrera
-* Ruike Sun
 * Ruiqi Mao
-* 夏若涵
-* Ruohang Feng
 * scmysxb-git
 * shawn0915
-* Shihua Yang
-* Shiji Niu
-* 王诗焱
-* 刘书豪
-* 矫顺田
 * Sicheng Han
-* 高思贤
 * sleep282
 * sportswang
 * sriray
 * suns32886-hash
-* 林涛
 * TNHTH
 * unbridled-41
 * unlawfulairf
 * Wang1rrr
-* 梁翔宇
-* 路翔宇
-* 刘晓辉
-* 杨笑语
-* 李欣晨
-* 吕新杰
-* 杜欣蔓
 * Xinqiang Yu
 * xu090
-* 李学辛
-* 高雪玉
 * xuhuicai
 * Yanghanrui666
-* Yanliang Lei
 * Yasir Hussain Shah
 * yes7rose
 * Yexi Xiang
 * Yifan Zhang
-* 陈永祺
 * youngkermit8-coder
-* Yuan Li
 * YuChang Huang
 * Yue Wang
-* 郑悦
 * Yuky-499
 * yuluo-yx
 * yydawx
 * z20081120087
 * Z95-cmyk
-* 王泽浩
-* 曹泽阳
 * zhang-632xin
 * zhang1939
-* 陶郑
-* 王正林
-* 潘振浩
 * Zhiben Wang
 * zhouxj52
-* 石卓妍
 * ZQ051031
+* 曹泽阳
+* 陈永祺
+* 杜欣蔓
+* 冯若航
+* 付贝
+* 付超
+* 高思贤
+* 高雪玉
+* 葛林锋
+* 龚旺
+* 郭昊添
+* 韩建桥
+* 侯启明
+* 胡凯翔
+* 矫顺田
+* 类延良
+* 李木长
+* 李欣晨
+* 李学辛
+* 李苑
+* 梁翔宇
+* 林赫俊
+* 林涛
+* 刘书豪
+* 刘晓辉
+* 路翔宇
+* 吕新杰
+* 马培翔
+* 牟海沛
+* 牛世继
+* 潘振浩
+* 乔梦妍
+* 任傲轩
+* 石卓妍
+* 隋戈
+* 孙锐克
+* 陶郑
+* 王诗焱
+* 王泽浩
+* 王正林
+* 夏若涵
+* 许龄允
+* 杨世华
+* 杨笑语
+* 翟傲寒
+* 张航睿
+* 赵法威
+* 甄明洋
+* 郑悦
+* 邹仁利
 
 == 变更记录
 
