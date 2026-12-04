@@ -5,11 +5,9 @@
 :imagesdir: ./_images
 = **Quick Start**
 
-NOTE: The 6.0 package names, repository URLs, and example paths below follow the 5.0 format and must be checked against the actual release before use.
-
 == Environmental requirements
 
-** Hardware 
+** Hardware
 |====
 |Parameter|Minimum|Recommended
 |CPU|4 cores|16 cores
@@ -22,10 +20,10 @@ NOTE: The 6.0 package names, repository URLs, and example paths below follow the
 
 +
 
-Currently, IvorySQL supports but is not limited to linux(CentOS 8.X/CentOS Stream 9/Ubuntu). 
+Currently, IvorySQL supports but is not limited to linux(CentOS 8.X/CentOS Stream 9/Ubuntu).
 
 [[quick-installation]]
-== Quick installation 
+== Quick installation
 ....
   The operating system used for the quick start is CentOS Stream 9.
 ....
@@ -78,7 +76,7 @@ $ source ~/.bash_profile
 $ initdb -D /usr/ivory-6/data
 ```
 ....
-  The -D option specifies the directory where the database cluster should be stored. This is the only information required by initdb, but you can avoid writing it by setting the PGDATA environment variable, which can be convenient since the database server can find the database directory later by the same variable. 
+  The -D option specifies the directory where the database cluster should be stored. This is the only information required by initdb, but you can avoid writing it by setting the PGDATA environment variable, which can be convenient since the database server can find the database directory later by the same variable.
 
   For more options, refer to initdb --help.
 ....
@@ -98,11 +96,11 @@ Confirm it’s successfully started:
 ```
 $ ps -ef | grep postgres
 ivorysql  3214     1  0 20:35 ?        00:00:00 /usr/ivory-6/bin/postgres -D /usr/ivory-6/data
-ivorysql  3215  3214  0 20:35 ?        00:00:00 postgres: checkpointer 
-ivorysql  3216  3214  0 20:35 ?        00:00:00 postgres: background writer 
-ivorysql  3218  3214  0 20:35 ?        00:00:00 postgres: walwriter 
-ivorysql  3219  3214  0 20:35 ?        00:00:00 postgres: autovacuum launcher 
-ivorysql  3220  3214  0 20:35 ?        00:00:00 postgres: logical replication launcher 
+ivorysql  3215  3214  0 20:35 ?        00:00:00 postgres: checkpointer
+ivorysql  3216  3214  0 20:35 ?        00:00:00 postgres: background writer
+ivorysql  3218  3214  0 20:35 ?        00:00:00 postgres: walwriter
+ivorysql  3219  3214  0 20:35 ?        00:00:00 postgres: autovacuum launcher
+ivorysql  3220  3214  0 20:35 ?        00:00:00 postgres: logical replication launcher
 ivorysql  3238  1551  0 20:35 pts/0    00:00:00 grep --color=auto postgres
 ```
 
@@ -132,7 +130,7 @@ CONTAINER ID   IMAGE               COMMAND                   CREATED          ST
 Connect to IvorySQL via psql:
 ```
 $ psql -d <database>
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=#
@@ -160,6 +158,6 @@ Use the configured `port` and `ivorysql.port` values if the server uses custom p
 
 TIP: The Docker example above maps the PostgreSQL listener to host port 5434. Connect with `psql -d ivorysql -U ivorysql -h 127.0.0.1 -p 5434`. To reach an Oracle-mode container's Oracle listener from the host, publish the Oracle port as well.
 
-Now you can start your journey of IvorySQL! Enjoy! 
+Now you can start your journey of IvorySQL! Enjoy!
 
 To explore additional installation methods, please refer to the xref:installation_guide.adoc[Installation].

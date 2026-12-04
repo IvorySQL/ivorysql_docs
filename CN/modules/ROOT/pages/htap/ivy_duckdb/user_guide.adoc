@@ -6,25 +6,171 @@
 
 == 准备扩展
 
-选择与当前 IvorySQL 版本匹配的 https://github.com/IvorySQL/ivy_duckdb[ivy_duckdb 构建]。安装文件后，在 `postgresql.conf` 的 `shared_preload_libraries` 中加入 `pg_duckdb`，保留已有的库，再重启实例。
+以下用法面向 IvorySQL 6.0（PostgreSQL 19.0）。完成源码编译安装或启动 Docker 容器后，在测试库中创建 `pg_duckdb`。示例直接查询 IvorySQL 行存表。
+
+=== 源码编译安装
+
+准备 IvorySQL 6.0 开发环境，包括支持 C++17 的编译器、GNU Make、CMake 和 Ninja。默认构建还需要 OpenSSL、libcurl 7.85.0 或更高版本以及 LZ4 的开发库。先将目标 IvorySQL 安装的 `bin` 目录放在 `PATH` 前面，确认 `pg_config --version` 对应正在使用的实例。
+
+[source,bash]
+----
+IVORYSQL_PG_CONFIG="$(command -v pg_config)"
+"$IVORYSQL_PG_CONFIG" --version
+git clone https://github.com/IvorySQL/ivy_duckdb.git
+cd ivy_duckdb
+git submodule update --init --recursive
+make -j"$(getconf _NPROCESSORS_ONLN)" PG_CONFIG="$IVORYSQL_PG_CONFIG"
+make install PG_CONFIG="$IVORYSQL_PG_CONFIG"
+----
+
+在目标实例的 `postgresql.conf` 中将 `pg_duckdb` 加到 `shared_preload_libraries` 的已有列表中，再重启实例。只有这一个预加载库时，可使用以下设置。
+
+[source,ini]
+----
+shared_preload_libraries = 'pg_duckdb'
+----
+
+=== 使用 Docker 镜像
+
+`ivy_mooncake:0.3` 镜像基于 IvorySQL 6.0，预装 `ivy_duckdb` 和 `ivy_mooncake`，并已预加载 `pg_duckdb`。本指南只在测试库中创建 `pg_duckdb`，示例使用普通行存表。
+
+[source,bash]
+----
+read -rsp 'IvorySQL 测试密码：' IVORYSQL_PASSWORD
+printf '\n'
+export IVORYSQL_PASSWORD
+docker run -d --name ivy_duckdb_03 \
+  -e IVORYSQL_PASSWORD \
+  registry.highgo.com/mooncake/ivy_mooncake:0.3
+unset IVORYSQL_PASSWORD
+
+docker exec -it ivy_duckdb_03 bash
+----
+
+容器已在运行时，可直接用 `docker exec -it ivy_duckdb_03 bash` 进入。使用 Docker 时，在容器内运行后续 `psql` 命令。
+
+=== 在测试数据库创建扩展
+
+以下示例使用 Oracle 模式。镜像中的 Oracle 模式端口为 `1521`。源码安装请使用自己的 Oracle 模式实例的端口、用户和数据库。
+
+[source,bash]
+----
+psql -X -p 1521 -U ivorysql -d postgres -v ON_ERROR_STOP=1
+----
 
 [source,sql]
 ----
 CREATE EXTENSION IF NOT EXISTS pg_duckdb;
+
+SELECT extname, extversion
+FROM pg_extension
+WHERE extname = 'pg_duckdb';
 ----
 
 扩展在数据库级创建。请在运行报告的目标数据库中执行此命令。若分析角色需要使用 DuckDB，请按部署要求配置 https://github.com/IvorySQL/ivy_duckdb/blob/main/docs/settings.md#duckdbpostgres_role[`duckdb.postgres_role`]，并授予访问相关表所需的权限。
 
 == 确认原表查询使用 DuckDB
 
-参见 xref:realtime_query.adoc#oracle-mode[Oracle 模式的实测示例]。它在同一个会话中对 `htap_ora_source` 的分组查询分别运行 `EXPLAIN (COSTS OFF)`。`duckdb.force_execution` 关闭时显示 `HashAggregate` 和 `Seq Scan`，开启时显示 `Custom Scan (DuckDBScan)`。
+在同一个 Oracle 模式会话中创建测试表，再对同一条聚合查询分别运行 `EXPLAIN`。首次执行时，测试库里需要使用一个尚未创建的 `htap_ora_source` 表。
 
-如需比较耗时，参见 xref:realtime_query.adoc#oracle-query-timing[200 万行查询对比]。在生产中使用代表性 SQL 验证结果和性能，尤其是包含 Oracle 兼容类型、隐式转换或专用函数的查询。
+[source,sql]
+----
+SHOW ivorysql.compatible_mode;
+SELECT CAST(42 AS NUMBER(10,0)) FROM dual;
 
-== 管理分析会话
+CREATE TABLE htap_ora_source (
+    id NUMBER(10,0) PRIMARY KEY,
+    amount NUMBER(10,2),
+    channel VARCHAR2(12)
+);
 
-* 建议先在专用会话中启用 `duckdb.force_execution`，完成分析后还原会话设置。
-* 并发分析时，检查 https://github.com/IvorySQL/ivy_duckdb/blob/main/docs/settings.md#resource-management[每个连接的 DuckDB 内存和线程配置]。
-* 查询报错时，记录 SQL、数据类型和执行计划。对于普通行存查询，可以关闭 `duckdb.force_execution`，用 IvorySQL 执行同一条 SQL 作为对照。
+INSERT INTO htap_ora_source VALUES (1, 10.50, 'online');
+INSERT INTO htap_ora_source VALUES (2, 20.00, 'store');
 
-执行链路和兼容边界参见 xref:htap/ivy_duckdb/design.adoc[ivy_duckdb 技术设计]。
+SET duckdb.force_execution = off;
+EXPLAIN (COSTS OFF)
+SELECT channel, SUM(amount) FROM htap_ora_source GROUP BY channel;
+
+SET duckdb.force_execution = on;
+EXPLAIN (COSTS OFF)
+SELECT channel, SUM(amount) FROM htap_ora_source GROUP BY channel;
+
+SELECT channel, SUM(amount)
+FROM htap_ora_source
+GROUP BY channel
+ORDER BY channel;
+
+SET duckdb.force_execution = off;
+----
+
+关闭强制执行时，这条原表查询由 IvorySQL 规划，原始实测中显示 `HashAggregate` 和 `Seq Scan`。开启强制执行后，符合条件的查询会走 DuckDB，计划显示 `Custom Scan (DuckDBScan)`。本例按渠道返回 `online = 10.50` 和 `store = 20.00`。
+
+== 用 200 万行数据对比查询耗时
+
+继续使用 Oracle 模式。在同一张业务原表上按区域统计去重客户数。
+
+[source,sql]
+----
+CREATE TABLE htap_bench_orders (
+    region_id INT,
+    customer_id INT,
+    amount NUMBER(10,2)
+);
+
+INSERT INTO htap_bench_orders
+SELECT MOD(n, 32), MOD(n, 180013), MOD(n, 10000) / 100.0
+FROM pg_catalog.generate_series(1, 2000000) AS g(n);
+
+ANALYZE htap_bench_orders;
+----
+
+在 `psql` 中开启 `\timing`，记录两次 `SELECT` 后的 `Time`。可交替执行多轮，取每种设置的中位耗时。
+
+[source,sql]
+----
+\timing on
+
+SET duckdb.force_execution = off;
+
+SELECT region_id, COUNT(DISTINCT customer_id) AS unique_customers
+FROM htap_bench_orders
+GROUP BY region_id
+ORDER BY region_id;
+
+SET duckdb.force_execution = on;
+
+SELECT region_id, COUNT(DISTINCT customer_id) AS unique_customers
+FROM htap_bench_orders
+GROUP BY region_id
+ORDER BY region_id;
+
+EXPLAIN (COSTS OFF)
+SELECT region_id, COUNT(DISTINCT customer_id) AS unique_customers
+FROM htap_bench_orders
+GROUP BY region_id
+ORDER BY region_id;
+
+SET duckdb.force_execution = off;
+\timing off
+----
+
+下表来自原始 `linux/amd64` 镜像实测，查询只访问行存原表。每种设置各执行三次，两种设置返回的 32 组结果一致。独立启用 `pg_duckdb` 后，用本次运行的耗时比较。
+
+[cols="1,2,1",options="header"]
+|===
+| `duckdb.force_execution` | 三次查询耗时 | 中位耗时
+| `off` | 2.23 秒、1.83 秒、1.71 秒 | 1.83 秒
+| `on` | 0.52 秒、0.30 秒、0.45 秒 | 0.45 秒
+|===
+
+本次查询开启 DuckDB 强制执行后约加速 *4.1 倍*。用 `EXPLAIN` 中的 `Custom Scan (DuckDBScan)` 确认执行路径，用 `SELECT` 的实测耗时比较性能。
+
+== 关闭强制执行后直接运行 DuckDB 查询
+
+`duckdb.force_execution` 关闭时，普通 IvorySQL 表查询走默认规划流程。可以用 `duckdb.query()` 显式将一条 DuckDB SQL 交给已启用的 `pg_duckdb`。下面的查询使用 DuckDB 的 `range`，求和结果为 `6`。
+
+[source,sql]
+----
+SET duckdb.force_execution = off;
+SELECT * FROM duckdb.query('SELECT sum(i) AS total FROM range(1, 4) AS t(i)');
+----

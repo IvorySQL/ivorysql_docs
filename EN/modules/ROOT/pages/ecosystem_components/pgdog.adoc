@@ -114,7 +114,7 @@ Create `users.toml`:
 [admin]
 name = "admin"
 user = "admin"
-password = "pgdog" 
+password = "pgdog"
 
 [[users]]
 name = "ivorysql"
@@ -198,28 +198,28 @@ SHOW STATS
 SHOW PEERS
 
 -- Reload the configuration from disk. For which options can be changed at runtime, refer to pgdog.toml and users.toml
-RELOAD	
+RELOAD
 
 -- Recreate all server connections using the existing configuration
-RECONNECT	
+RECONNECT
 
 -- Pause all connection pools. Clients will wait for a connection until the pools resume. Useful for performing a graceful restart of the PostgreSQL server
-PAUSE	
+PAUSE
 
 -- Resume all connection pools. Clients can acquire connections again
-RESUME	
+RESUME
 
 -- List the prepared statements currently in the cache
-SHOW PREPARED	
+SHOW PREPARED
 
 -- List the statements currently in the AST cache used for query routing
-SHOW QUERY_CACHE	
+SHOW QUERY_CACHE
 
 -- Pause all queries in order to synchronize configuration changes across multiple PgDog instances
-MAINTENANCE	
+MAINTENANCE
 
 -- Show the PostgreSQL replication status for each database, including replica lag
-SHOW REPLICATION	
+SHOW REPLICATION
 ----
 
 === Connecting to PgDog
@@ -238,9 +238,9 @@ Make sure the shard backends do not have an `orders` table; PgDog will create it
 ----
 -- Create the table
 CREATE TABLE orders (
-    order_id    bigint, 
-    customer_id bigint, 
-    amount      numeric(10,2), 
+    order_id    bigint,
+    customer_id bigint,
+    amount      numeric(10,2),
     PRIMARY KEY (order_id, customer_id)
 );
 

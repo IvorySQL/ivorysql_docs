@@ -21,6 +21,8 @@
 [root@k8s-master single]# vim statefulset.yaml #根据个人环境自行修改statefulset中的pvc信息及数据库密码
 ```
 
+`statefulset.yaml` 使用镜像 `ivorysql/ivorysql:6.0-ubi8`。
+
 使用statefulset.yaml创建一个单机pod
 ```
 [root@k8s-master single]# kubectl apply -f statefulset.yaml
@@ -50,16 +52,12 @@ NAME                        READY   AGE
 statefulset.apps/ivorysql   1/1     2m39s
 ```
 
+连接 IvorySQL 的 PG 或 Oracle 端口后，可执行 `SELECT version();` 检查部署版本。6.0 镜像应报告 IvorySQL 6.0 和 PostgreSQL 19.0。
+
 psql连接IvorySQL的PG端口
 ```
 [root@k8s-master single]# psql -U ivorysql -p 32106 -h 127.0.0.1 -d ivorysql
 Password for user ivorysql:
-
-ivorysql=# select version();
-                                                        version
-------------------------------------------------------------------------------------------------------------------------
- PostgreSQL 18.0 (IvorySQL 5.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
-(1 row)
 
 ivorysql=# show ivorysql.compatible_mode;
  ivorysql.compatible_mode
@@ -74,12 +72,6 @@ psql连接IvorySQL的Oracle端口
 ```
 [root@k8s-master single]# psql -U ivorysql -p 31887 -h 127.0.0.1 -d ivorysql
 Password for user ivorysql:
-
-ivorysql=# select version();
-                                                        version
-------------------------------------------------------------------------------------------------------------------------
- PostgreSQL 18.0 (IvorySQL 5.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
-(1 row)
 
 ivorysql=# show ivorysql.compatible_mode;
  ivorysql.compatible_mode
@@ -108,8 +100,10 @@ ivorysql=# show ivorysql.compatible_mode;
 进入高可用集群目录
 ```
 [root@k8s-master ~]# cd docker_library/k8s-cluster/ha-cluster/helm_charts
-[root@k8s-master single]# vim values.yaml #根据个人环境自行修改values.yaml中的pvc信息及集群规模等信息，数据库密码查看templates/secret.yaml并自行修改。
+[root@k8s-master helm_charts]# vim values.yaml #根据个人环境自行修改values.yaml中的pvc信息及集群规模等信息，数据库密码查看templates/secret.yaml并自行修改。
 ```
+
+高可用 Helm chart 默认使用 `ivorysql/k8s-ha-cluster:6.0-4.0.6-ubi8`，该标签提供 `linux/amd64` 镜像。
 
 使用 https://helm.sh/docs/intro/install/[Helm] 命令部署高可用集群
 ```

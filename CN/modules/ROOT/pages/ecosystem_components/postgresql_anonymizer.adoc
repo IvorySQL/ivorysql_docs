@@ -11,7 +11,7 @@ postgresql_anonymizer 是一款 PostgreSQL 扩展插件，用于在数据库层�
 本文档提供源码安装步骤。
 
 [TIP]
-源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了 IvorySQL5 或以上版本，安装路径为/usr/ivory-5。
+源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了 IvorySQL6 或以上版本，安装路径为/usr/ivory-5。
 
 === 源码安装
 从 https://gitlab.com/dalibo/postgresql_anonymizer/-/archive/3.2.3/postgresql_anonymizer-3.2.3.tar.gz 下载 postgresql_anonymizer v3.2.3 源代码。
@@ -25,7 +25,7 @@ sudo curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 最新版本的 postgresql_anonymizer-3.2.3 要求 cargo-pgrx 的版本 0.19.1。
 
 首先升级rustc
-rustup update stable   
+rustup update stable
 
 安装0.19.1的 cargo-pgrx
 cargo install cargo-pgrx --version 0.19.1 --locked
@@ -38,7 +38,7 @@ cargo pgrx init --pg18  /usr/ivory-5/bin/pg_config
 ----
 # 源代码解压缩后进入其目录
 cd postgresql_anonymizer-3.2.3
- 
+
 # 编译代码
 PGRX_PG_CONFIG_PATH=/usr/ivory-5/bin/pg_config make extension PG_CONFIG=/usr/ivory-5/bin/pg_config PGVER=pg18
 
@@ -88,12 +88,12 @@ SECURITY LABEL FOR anon ON COLUMN people.lastname
   IS 'MASKED WITH FUNCTION anon.dummy_last_name()';
 SECURITY LABEL FOR anon ON COLUMN people.phone
   IS 'MASKED WITH FUNCTION anon.partial(phone, 2, $$******$$, 2)';
-  
+
 验证动态脱敏（换一个被标记为 MASKED 的角色登录去查，结果应被自动打码）：
 \connect - skynet
 SELECT * FROM people; -- 期望 lastname 变成随机假姓、phone 变成 06******11
 
-   id   | firstname | lastname |   phone    
+   id   | firstname | lastname |   phone
 --------+-----------+----------+------------
  153478 | Sarah     | Gaylord  | 06******11
 (1 row)

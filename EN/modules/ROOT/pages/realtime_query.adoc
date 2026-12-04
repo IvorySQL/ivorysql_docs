@@ -6,36 +6,38 @@
 
 `ivy_mooncake` is the IvorySQL distribution of https://github.com/Mooncake-Labs/pg_mooncake[pg_mooncake]. The PostgreSQL extension creates Apache Iceberg columnstore mirrors of transactional tables for low-latency analytical (OLAP) queries with sub-second freshness as a design goal.
 
-* *Real-time ingestion.* `ivy_moonlink` replicates committed `INSERT`, `UPDATE`, and `DELETE` operations from the source table, including streaming and batch writes.
+* *Real-time synchronization.* `ivy_moonlink` replicates committed `INSERT`, `UPDATE`, and `DELETE` operations from the source table, including streaming and batch writes.
 * *DuckDB acceleration.* The Oracle-mode examples below show how to check query plans and compare measured execution times.
 * *PostgreSQL-native access.* Query a columnstore mirror as you would an ordinary PostgreSQL table.
 * *Iceberg-native storage.* Compatible query engines can access published Iceberg data with the appropriate catalog and storage configuration.
 
 == Documentation Downloads
 
-* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/EN/modules/ROOT/attachments/ivy_mooncake-technical-whitepaper-v1.0beta1.docx[ivy_mooncake Technical White Paper (V1.0 beta1)]
-* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/EN/modules/ROOT/attachments/ivy_mooncake-user-manual-v1.0beta1.docx[ivy_mooncake User Manual (V1.0 beta1)]
+* xref:attachment$ivy_mooncake-technical-whitepaper-v0.3.docx[ivy_mooncake Technical White Paper (v0.3)]
+* xref:attachment$ivy_mooncake-user-manual-v0.3.docx[ivy_mooncake User Manual (v0.3)]
 
 == Installation
 
-=== Run the Preview Image with Docker
+=== Run with Docker
 
-`ivy_mooncake:0.3` is based on IvorySQL 6.0 (PostgreSQL 19.0) and includes `pg_duckdb` and `pg_mooncake`. Enter a test password at the prompt and start the container.
+`ivy_mooncake:0.3` is based on IvorySQL 6.0 (PostgreSQL 19.0) and comes with `ivy_duckdb` and `ivy_mooncake` preinstalled. Enter a test password at the prompt and start the container.
 
 [source,bash]
 ----
 read -rsp 'IvorySQL test password: ' IVORYSQL_PASSWORD
 printf '\n'
 export IVORYSQL_PASSWORD
-docker run -d --name ivy_mooncake_10 \
+docker run -d --name ivy_mooncake_03 \
   -e IVORYSQL_PASSWORD \
+  -v ivy_mooncake_data:/var/lib/ivorysql/data \
+  -v ivy_mooncake_warehouse:/var/lib/ivorysql/mooncake \
   registry.highgo.com/mooncake/ivy_mooncake:0.3
 unset IVORYSQL_PASSWORD
 
-docker exec -it ivy_mooncake_10 bash
+docker exec -it ivy_mooncake_03 bash
 ----
 
-If the container is already running, run `docker exec -it ivy_mooncake_10 bash` directly. Run the remaining `psql` commands inside the container.
+If the container is already running, run `docker exec -it ivy_mooncake_03 bash` directly. Run the remaining `psql` commands inside the container.
 
 For standalone installation and configuration, see the xref:htap/ivy_duckdb/user_guide.adoc[ivy_duckdb guide] and the xref:htap/ivy_mooncake/user_guide.adoc[ivy_mooncake guide].
 

@@ -4,32 +4,262 @@
 
 `ivy_mooncake` 适合需要持续查询最新业务数据的场景，例如交易看板和实时运营报表。应用写入 IvorySQL 行存表，报表查询对应的 Iceberg 列存镜像。选用这条路径时，需要为镜像分配存储并监控同步进度。
 
-== 准备扩展和逻辑复制
+== 安装与配置
 
-选择与当前 IvorySQL 版本匹配的 https://github.com/IvorySQL/ivy_mooncake[ivy_mooncake 构建]，并安装它依赖的 `ivy_duckdb`。使用源码构建或部署镜像时，按同一发行版本的说明配置 `ivy_moonlink` 和镜像存储。
+=== 源码构建安装
 
-在 `postgresql.conf` 中将 `pg_duckdb` 和 `pg_mooncake` 加入 `shared_preload_libraries`，保留已有的库，并将 `wal_level` 设为 `logical`。如果所选版本按项目源码安装指南加载 DuckDB 社区版 Mooncake 扩展，还需将 `duckdb.allow_community_extensions` 设为 `true`。重启后，在目标数据库创建扩展。
+下面的命令以 Linux 上的 IvorySQL 6.0（PostgreSQL 19.0）为例。准备目标实例的开发环境，将其 `bin` 目录放在 `PATH` 前面，并使用有权写入 IvorySQL 安装目录的账号。构建需要 Rust 1.96.1、Clang/LLVM、libclang、支持 C++17 的编译器、GNU Make、CMake、Ninja 和 `pkg-config`。同时准备 OpenSSL、libcurl 和 LZ4 等系统库的开发文件。
+
+==== 构建并安装
+
+将 `PG_CONFIG` 设置为目标 IvorySQL 6.0 安装中的 `pg_config` 绝对路径，并确认它报告的 PostgreSQL 主版本为 19。
+
+[source,bash]
+----
+PG_CONFIG="/path/to/ivorysql-6/bin/pg_config"
+"$PG_CONFIG" --version
+
+git clone https://github.com/IvorySQL/ivy_mooncake.git
+cd ivy_mooncake
+git fetch origin refs/pull/7/head
+git switch --detach 27870fdca4d1d2adf26dfa588dd1be430bb0bc98
+git submodule update --init --recursive
+
+cargo install --locked cargo-pgrx@0.19.5
+cargo pgrx init --pg19="$PG_CONFIG"
+
+make ivy_duckdb PG_VERSION=pg19 PG_CONFIG="$PG_CONFIG"
+make install PG_VERSION=pg19 PG_CONFIG="$PG_CONFIG"
+----
+
+如果目标实例已安装用同一 `ivy_duckdb` 子模块提交构建的扩展（`pg_duckdb` 1.2.2，DuckDB 2.0.1），可以跳过 `make ivy_duckdb`。检查已有安装的构建来源，确保它与下面构建的扫描器使用兼容的 DuckDB ABI。
+
+==== 安装镜像扫描器
+
+在同一个源码目录和终端会话中构建 Mooncake 扫描器，并将它安装到 DuckDB 扩展目录。扫描器使用同一套源码中锁定的 DuckDB。
+
+[source,bash]
+----
+make ivy_duckdb_mooncake
+
+scanner_build=ivy_duckdb_mooncake/build/release
+platform="$(cat "$scanner_build/duckdb_platform_out")"
+duckdb_version="$(make -s duckdb-version)"
+extensions_dir="$("$PG_CONFIG" --sharedir)/pg_duckdb/extensions"
+
+install -D -m 644 \
+  "$scanner_build/extension/mooncake/mooncake.duckdb_extension" \
+  "$extensions_dir/$duckdb_version/$platform/mooncake.duckdb_extension"
+
+printf "duckdb.extension_directory = '%s'\n" "$extensions_dir"
+----
+
+==== 配置并验证
+
+在目标实例的 `postgresql.conf` 中加入上一条命令输出的 `duckdb.extension_directory` 配置，并按下例设置逻辑复制和扩展加载参数。合并预加载库列表，确保 `pg_duckdb` 排在 `pg_mooncake` 前面。Oracle 模式还需预加载 `liboracle_parser` 和 `ivorysql_ora`。`duckdb.allow_community_extensions` 允许从社区来源安装扩展，`duckdb.allow_unsigned_extensions` 允许加载本地构建的未签名扫描器。
+
+[source,ini]
+----
+shared_preload_libraries = 'pg_duckdb,pg_mooncake'
+wal_level = logical
+duckdb.allow_community_extensions = true
+duckdb.allow_unsigned_extensions = true
+----
+
+重启 IvorySQL 后，以数据库超级用户连接要使用镜像的数据库，创建扩展并检查后台工作进程。结果中的 `socket_listening` 应为 `true`。
 
 [source,sql]
 ----
 CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+SELECT mooncake.bgworker_status();
 ----
+
+=== 使用 Docker 镜像
+
+`ivy_mooncake:0.3` 镜像适用于 `linux/amd64`，基于 IvorySQL 6.0（PostgreSQL 19.0），预装 `ivy_duckdb` 和 `ivy_mooncake`。在终端输入测试密码并启动容器。
+
+[source,bash]
+----
+read -rsp 'IvorySQL 测试密码：' IVORYSQL_PASSWORD
+printf '\n'
+export IVORYSQL_PASSWORD
+docker run -d --name ivy_mooncake_03 \
+  -e IVORYSQL_PASSWORD \
+  -v ivy_mooncake_data:/var/lib/ivorysql/data \
+  -v ivy_mooncake_warehouse:/var/lib/ivorysql/mooncake \
+  registry.highgo.com/mooncake/ivy_mooncake:0.3
+unset IVORYSQL_PASSWORD
+
+docker exec -it ivy_mooncake_03 bash
+----
+
+命名卷 `ivy_mooncake_data` 保存数据库数据，`ivy_mooncake_warehouse` 保存 Mooncake 镜像数据。
+
+如果容器已在运行，执行 `docker exec -it ivy_mooncake_03 bash` 即可。使用镜像时，在容器内运行下方的 `psql` 命令。
 
 == 创建镜像并验证增量同步
 
-参见快速上手中的 xref:realtime_query.adoc#pg-mode[PG 模式]和 xref:realtime_query.adoc#oracle-mode[Oracle 模式]实测示例。两组示例都先向带主键的源表写入数据，再调用 `mooncake.create_table` 创建 Iceberg 列存镜像。查询镜像确认初始记录，然后更新源表的一条记录并再次查询。
+下面的两组示例分别检查 PG 和 Oracle 模式下镜像中的初始数据与源表的增量更新。首次执行时，请使用尚未创建示例表的测试数据库。如果客户端关闭了自动提交，请先提交源表更新，再等待镜像应用变更。
 
-PG 模式下的 `rows` 都为 2，金额合计从 `30` 变为 `35`。Oracle 模式下的 `rows` 都为 2，金额合计从 `30.50` 变为 `35.50`。如果客户端关闭了自动提交，请先提交源表更新，再等待镜像应用变更。
+=== PG 模式验证镜像同步
 
-== 检查同步
+镜像的 PG 模式端口为 `5432`。源码安装请使用目标实例的 PG 模式连接参数。
 
-镜像读取有时会晚于源表提交。如果结果迟迟未更新，先在源表确认该笔交易已提交，再检查 `ivy_moonlink` 工作进程、负责同步的逻辑复制槽和镜像存储。
+[source,bash]
+----
+psql -X -p 5432 -U ivorysql -d postgres -v ON_ERROR_STOP=1
+----
 
 [source,sql]
 ----
-SELECT slot_name, active, restart_lsn, confirmed_flush_lsn
-FROM pg_replication_slots
-WHERE slot_type = 'logical';
+SELECT version();
+SHOW ivorysql.compatible_mode;
+
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+
+SELECT extname, extversion
+FROM pg_extension
+WHERE extname IN ('pg_duckdb', 'pg_mooncake')
+ORDER BY extname;
+
+CREATE TABLE htap_test_source (id integer PRIMARY KEY, amount integer);
+INSERT INTO htap_test_source VALUES (1, 10), (2, 20);
+
+CALL mooncake.create_table('htap_test_mirror', 'htap_test_source');
+SELECT COUNT(*) AS rows, SUM(amount) AS total FROM htap_test_mirror;
+
+UPDATE htap_test_source SET amount = 25 WHERE id = 2;
+SELECT COUNT(*) AS rows, SUM(amount) AS total FROM htap_test_mirror;
 ----
 
-从结果中找到对应的复制槽。槽是否活跃和复制位置是否前进可帮助诊断摄取状态。镜像的实际新鲜度仍应通过查询已知变更来验证。数据链路和恢复边界参见 xref:htap/ivy_mooncake/design.adoc[ivy_mooncake 技术设计]。
+`ivorysql.compatible_mode` 应返回 `pg`。在 `ivy_mooncake:0.3` 镜像中，查询返回 `pg_duckdb 1.2.2` 和 `pg_mooncake 0.3.0`。两次镜像查询的 `rows` 值均为 2，金额合计从 `30` 变为 `35`。若镜像尚未应用变更，等待同步后再查询。
+
+=== Oracle 模式验证镜像和 DuckDB 执行计划
+
+在 `psql` 中输入 `\q` 返回终端。镜像的 Oracle 模式端口为 `1521`。源码安装请使用目标实例的 Oracle 模式连接参数。
+
+[source,bash]
+----
+psql -X -p 1521 -U ivorysql -d postgres -v ON_ERROR_STOP=1
+----
+
+[source,sql]
+----
+SHOW ivorysql.compatible_mode;
+SELECT CAST(42 AS NUMBER(10,0)) FROM dual;
+
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+
+CREATE TABLE htap_ora_source (
+    id NUMBER(10,0) PRIMARY KEY,
+    amount NUMBER(10,2),
+    channel VARCHAR2(12)
+);
+
+INSERT INTO htap_ora_source VALUES (1, 10.50, 'online');
+INSERT INTO htap_ora_source VALUES (2, 20.00, 'store');
+
+SET duckdb.force_execution = off;
+EXPLAIN (COSTS OFF)
+SELECT channel, SUM(amount) FROM htap_ora_source GROUP BY channel;
+
+SET duckdb.force_execution = on;
+EXPLAIN (COSTS OFF)
+SELECT channel, SUM(amount) FROM htap_ora_source GROUP BY channel;
+
+SELECT channel, SUM(amount)
+FROM htap_ora_source
+GROUP BY channel
+ORDER BY channel;
+
+SET duckdb.force_execution = off;
+
+CALL mooncake.create_table('htap_ora_mirror', 'htap_ora_source');
+SELECT COUNT(*) AS rows, SUM(amount) AS total FROM htap_ora_mirror;
+
+UPDATE htap_ora_source SET amount = 25.00 WHERE id = 2;
+SELECT COUNT(*) AS rows, SUM(amount) AS total FROM htap_ora_mirror;
+----
+
+`ivorysql.compatible_mode` 应返回 `oracle`。关闭强制执行时，本例的计划显示 `HashAggregate` 和 `Seq Scan`。开启后显示 `Custom Scan (DuckDBScan)`。两次镜像查询的 `rows` 值均为 2，金额合计从 `30.50` 变为 `35.50`。
+
+`duckdb.force_execution` 控制当前会话中符合条件的查询是否强制交给 DuckDB。设为 `off` 时，普通表查询走默认规划流程。Mooncake 镜像表由 DuckDB 扫描插件读取。
+
+== 用 200 万行数据对比查询耗时
+
+继续使用 Oracle 模式。在同一张业务原表上按区域统计去重客户数。
+
+[source,sql]
+----
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+
+CREATE TABLE htap_bench_orders (
+    region_id INT,
+    customer_id INT,
+    amount NUMBER(10,2)
+);
+
+INSERT INTO htap_bench_orders
+SELECT MOD(n, 32), MOD(n, 180013), MOD(n, 10000) / 100.0
+FROM pg_catalog.generate_series(1, 2000000) AS g(n);
+
+ANALYZE htap_bench_orders;
+----
+
+在 `psql` 中开启 `\timing`，记录两次 `SELECT` 后的 `Time`。可交替执行多轮，取每种设置的中位耗时。
+
+[source,sql]
+----
+\timing on
+
+SET duckdb.force_execution = off;
+
+SELECT region_id, COUNT(DISTINCT customer_id) AS unique_customers
+FROM htap_bench_orders
+GROUP BY region_id
+ORDER BY region_id;
+
+SET duckdb.force_execution = on;
+
+SELECT region_id, COUNT(DISTINCT customer_id) AS unique_customers
+FROM htap_bench_orders
+GROUP BY region_id
+ORDER BY region_id;
+
+EXPLAIN (COSTS OFF)
+SELECT region_id, COUNT(DISTINCT customer_id) AS unique_customers
+FROM htap_bench_orders
+GROUP BY region_id
+ORDER BY region_id;
+
+SET duckdb.force_execution = off;
+\timing off
+----
+
+在本地 `linux/amd64` 测试容器中，每种设置各执行三次。两种设置返回的 32 组结果一致。
+
+[cols="1,2,1",options="header"]
+|===
+| `duckdb.force_execution` | 三次查询耗时 | 中位耗时
+| `off` | 2.23 秒、1.83 秒、1.71 秒 | 1.83 秒
+| `on` | 0.52 秒、0.30 秒、0.45 秒 | 0.45 秒
+|===
+
+本次查询开启 DuckDB 强制执行后约加速 *4.1 倍*。用 `EXPLAIN` 中的 `Custom Scan (DuckDBScan)` 确认执行路径，用 `SELECT` 的实测耗时比较性能。
+
+== 检查同步
+
+如果镜像结果迟迟未更新，先确认源表事务已提交，再连接目标镜像所在的数据库，检查工作进程、镜像复制进度和逻辑复制槽。
+
+[source,sql]
+----
+SELECT mooncake.bgworker_status();
+SELECT * FROM mooncake.list_tables();
+
+SELECT slot_name, active, restart_lsn, confirmed_flush_lsn
+FROM pg_replication_slots
+WHERE slot_type = 'logical'
+  AND database = current_database();
+----
+
+在 `mooncake.bgworker_status()` 的结果中查看 `socket_listening`，确认工作进程的套接字是否在监听。在 `mooncake.list_tables()` 的结果中找到目标镜像，查看提交和刷盘的 LSN。最后检查当前数据库中对应复制槽的活跃状态和复制位置。数据链路和恢复边界参见 xref:htap/ivy_mooncake/design.adoc[ivy_mooncake 技术设计]。

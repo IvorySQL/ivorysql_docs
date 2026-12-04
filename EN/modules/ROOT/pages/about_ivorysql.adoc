@@ -60,27 +60,3 @@ Ivory database's main application scenarios.
 == Main, Basic Features
 
 IvorySQL is a powerful open source object-relational database management system (ORDBMS). Used to store data securely, support best practices, and allow them to be retrieved when requests are processed. In addition, it is also compatible with Oracle's syntax, which is suitable for scenarios where Oracle is used.
-
-== Compatibility with Oracle
-
-* Case conversion
-* LIKE operator
-* anonymous block
-* functions and stored procedures
-* Built-in data types and built-in functions
-* ports and IP
-* XML Function
-* sequence
-* Package
-* Invisible Columns
-* RowID Column
-* OUT Parameter
-* %Type & %Rowtype
-* NLS Parameters
-* Force View
-* Nested Subfunctions
-* sys_guid Function
-* Empty String to NULL
-* CALL INTO
-* View Read Only
-* WITH FUNCTION/PROCEDURE

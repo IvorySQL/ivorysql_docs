@@ -110,7 +110,7 @@ shared_preload_libraries = 'gb18030_2022, liboracle_parser, ivorysql_ora, age'
 ----
 # 重启 IvorySQL 使配置生效
 # 使用 systemd
-sudo systemctl restart ivorysql-5
+sudo systemctl restart ivorysql-6
 
 # 或手动重启
 pg_ctl restart -D /usr/ivory-5/data

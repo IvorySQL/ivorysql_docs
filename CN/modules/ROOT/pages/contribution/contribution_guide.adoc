@@ -129,7 +129,7 @@ IvorySQL 源码托管在 GitHub：<https://github.com/IvorySQL>。
 
 ==== 进入New issue 页面：
 
-1、进入 IvorySql官网：https://github.com/IvorySQL/IvorySQL 
+1、进入 IvorySql官网：https://github.com/IvorySQL/IvorySQL
 
 ​2、点击New issue
 
@@ -220,9 +220,8 @@ Title: 标题
 
 ==== 创建一个Pull Request
 
-1、打开你 Fork 的仓库（将 $user 替换为你的 GitHub ID）。
-
-    2、点击 Compare & pull request 按钮
+. 打开你 Fork 的仓库（将 `$user` 替换为你的 GitHub ID）。
+. 点击 *Compare & pull request* 按钮。
 
 ==== 填写PR信息
 
@@ -244,7 +243,7 @@ leave a comment
 
 === Fork IvorySQL 仓库
 
-1、打开ivorysql仓库 https://github.com/IvorySQL/IvorySQL 
+1、打开ivorysql仓库 https://github.com/IvorySQL/IvorySQL
 
 2、点击右上角fork按钮，等待fork完成
 
@@ -527,7 +526,7 @@ IvorySQL 文档使用 AsciiDoc 编写的，其语法与 Markdown 类似但功能
 == 安装
 
 [TIP]
-源码测试安装环境为 <操作系统版本>，环境中已安装 IvorySQL 5 及以上版本，安装路径为 /usr/local/ivorysql/ivorysql-5
+源码测试安装环境为 <操作系统版本>，环境中已安装 IvorySQL 6 及以上版本，安装路径为 /usr/ivory-6
 
 === 依赖
 <列出并说明安装所需的依赖>
@@ -540,7 +539,7 @@ git clone <仓库地址>
 cd <目录>
 
 # 设置 pg_config 路径
-export PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config
+export PG_CONFIG=/usr/ivory-6/bin/pg_config
 
 # 编译安装
 make
@@ -655,4 +654,3 @@ $PG_CONFIG --version
 ==== 不确定组件是否适合适配
 
 请先在 https://github.com/IvorySQL/IvorySQL/issues[Issues] 中发起讨论，描述组件的功能和您的适配计划，维护者会给出评估意见。
-

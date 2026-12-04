@@ -1,26 +1,91 @@
 = ivy_duckdb Technical Design
 :sectnums:
 :sectnumlevels: 5
+:ivy-duckdb-source: https://github.com/IvorySQL/ivy_duckdb/blob/41aa01cdeb6e977c290635c3d5f8a5fc82e4a249
 
-`ivy_duckdb` adapts `pg_duckdb` to IvorySQL. It embeds DuckDB's vectorized execution engine in IvorySQL and can analyze existing row-store tables directly.
+`ivy_duckdb` adapts `pg_duckdb` to IvorySQL. The build for IvorySQL 6.0 is based on `pg_duckdb` 1.2.2 and DuckDB 2.0.1. Its extension name in the database is `pg_duckdb`. Applications submit SQL through their existing IvorySQL connections. IvorySQL parses statements, resolves tables and column types, and establishes the transaction context. DuckDB runs eligible analytical operations. The extension can analyze IvorySQL row-store tables directly, query external files, and write query results to ordinary IvorySQL tables.
 
-== Query execution path
+== Query routing and execution plans
 
+After IvorySQL parses and rewrites the SQL, the `ivy_duckdb` planner hook checks the tables and functions in the query tree to decide whether to attempt a DuckDB plan.
+
+[cols="1,3",options="header"]
+|===
+| Query type | Routing rule
+
+| Queries on ordinary tables
+| IvorySQL plans these queries by default. With `duckdb.force_execution = on`, the extension attempts to build a DuckDB plan for eligible queries. If it cannot build the plan, it can fall back to the IvorySQL planner.
+
+| Queries that require DuckDB
+| Queries that call `read_parquet()` or read a Mooncake mirror through the DuckDB scan extension use the DuckDB path even when `duckdb.force_execution` is `off`. If the extension cannot build an executable plan, the query returns an error.
+|===
+
+The extension turns the IvorySQL query tree into SQL that DuckDB can parse. DuckDB determines the output column names and types when it prepares the statement. The extension maps the output types back to IvorySQL and builds a `Custom Scan (DuckDBScan)` node. At execution time, the node passes DuckDB results back to IvorySQL, which returns them over the existing connection. See the link:{ivy-duckdb-source}/src/pgduckdb_hooks.cpp#L264[planner hook] and link:{ivy-duckdb-source}/src/pgduckdb_planner.cpp#L435[plan node construction].
+
+[%unbreakable]
+--
 [literal]
 ----
-SQL client -> IvorySQL -> pg_duckdb / DuckDB -> Scan IvorySQL row-store tables
+SQL client
+  -> IvorySQL parses and rewrites SQL
+  -> ivy_duckdb planner hook
+     |-- Native or fallback plan -> IvorySQL executor -> Results
+     |-- DuckDB route -> Custom Scan (DuckDBScan)
+     |     -> DuckDB vectorized execution
+     |          |-- PostgresScan: snapshot-visible IvorySQL rows
+     |          |-- File scans: Parquet, CSV, JSON
+     |          +-- Scan extension: Mooncake mirrors
+     |     -> Results
+     +-- DuckDB required and planning fails -> Error
 ----
+--
 
-The client submits SQL over its existing database connection. For a query that accesses only IvorySQL tables, `duckdb.force_execution` controls whether the extension attempts DuckDB execution. The extension can also handle queries that use DuckDB-specific features. DuckDB runs supported scans, filters, and aggregations and returns the result through the IvorySQL connection. Applications can keep using their existing tables, indexes, and write interfaces.
+== Row-store scans and data visibility
 
-== SQL and data type boundaries
+DuckDB uses `PostgresScan` to read source tables. The extension builds a scan query from the columns it needs and the filters it can push down, then hands that query to the native IvorySQL planner. Applying the filters during the row-store scan can reduce the amount of data passed between engines. The scan uses the active transaction snapshot for the statement and reads rows that IvorySQL considers visible to that snapshot. See link:{ivy-duckdb-source}/src/scan/postgres_scan.cpp#L359[scan query construction] and the link:{ivy-duckdb-source}/src/scan/postgres_table_reader.cpp#L75[native scan and active snapshot].
 
-The extension passes queries, column types, and results between IvorySQL and DuckDB. `ivy_duckdb` includes adaptations for IvorySQL's Oracle-compatible types. Execution depends on the operators, functions, and data types in the query and the installed extension version.
+The extension converts batches of rows into DuckDB column vectors for operators such as aggregation, sorting, and joins. The row-store scan, type conversion, and vectorized execution all contribute to query time. To assess performance, compare broad scans and grouped reports as well as selective queries where the native planner can locate a few rows efficiently with an index.
 
-To validate a workload, compare `EXPLAIN`, results, and execution time for the same SQL on the IvorySQL and DuckDB paths. Include date and time types, numeric precision, and implicit conversions in the comparison.
+For a continuously maintained Iceberg mirror, `ivy_mooncake` creates the mirror, `ivy_moonlink` replicates source changes, and `ivy_duckdb` reads the mirror through the scan extension. The transaction snapshot determines which source rows are visible. Mirror queries reflect the changes the mirror has applied. See the xref:htap/ivy_mooncake/design.adoc[ivy_mooncake technical design].
 
-== Resource use and data access
+== External file queries and writeback
 
-DuckDB queries run inside the instance and share CPU, memory, and I/O with transactional workloads. DuckDB memory and thread settings apply to each connection that uses the engine, so account for the number of concurrent analytics sessions. Direct analysis reads the source tables. For a continuously maintained columnstore copy, see the xref:htap/ivy_mooncake/design.adoc[ivy_mooncake technical design].
+Use `read_parquet()`, `read_csv()`, and `read_json()` to filter or aggregate data from external files, or join it with IvorySQL tables. The database server resolves file paths. The DuckDB execution role, server filesystem permissions, and extension settings such as `duckdb.enable_external_access` and `duckdb.allowed_directories` govern external access. See the link:{ivy-duckdb-source}/docs/functions.md#data-lake-functions[file reader functions] and link:{ivy-duckdb-source}/docs/settings.md#duckdbpostgres_role[permissions and external access settings].
 
-See the https://github.com/IvorySQL/ivy_duckdb[ivy_duckdb project] and https://github.com/IvorySQL/ivy_duckdb/blob/main/docs/settings.md[DuckDB settings reference] for configuration and version details.
+For an eligible `INSERT INTO ... SELECT`, DuckDB executes the `SELECT` and IvorySQL keeps the native `ModifyTable` node. IvorySQL writes the rows produced by DuckDB and handles constraint checks, index maintenance, and the transaction commit. When selecting a dynamic column with `r['column_name']`, explicitly cast it in the `SELECT` to the type required by the target column. See the link:{ivy-duckdb-source}/src/pgduckdb_planner.cpp#L624[write plan] and the link:{ivy-duckdb-source}/test/regression/sql/postgres_insert_select.sql[writeback regression tests].
+
+== Oracle compatibility mode and type conversion
+
+In Oracle compatibility mode, IvorySQL parses Oracle-compatible syntax. `ivy_duckdb` maps types using type identifiers and type modifiers such as numeric precision, scale, and binary column length. See the link:{ivy-duckdb-source}/src/pgduckdb_types.cpp#L1457[Oracle type mapping].
+
+[cols="1,3",options="header"]
+|===
+| Type | Execution and validation notes
+
+| `NUMBER(p,s)`
+| Maps to `DECIMAL(p,s)` when precision `p` is 1 through 38 and scale `s` is 0 through `p`.
+
+| `NUMBER` without a precision or outside that range
+| Maps to `DOUBLE`. Compare monetary aggregates, equality checks, and large integer calculations against native IvorySQL results to verify precision.
+
+| `DATE` and timestamps with time zones
+| Oracle `DATE` includes the time of day. Test timestamp literals with numeric time zone offsets and check how session time zones affect comparisons after conversion.
+
+| `VARCHAR2` and `CHAR`
+| Map to DuckDB string types. Compare both execution paths for byte and character lengths, trailing spaces, sorting, and implicit casts.
+
+| `RAW(n)` and `LONG RAW`
+| Use binary values. The regression cases for creating a table from query results check type identity and the `RAW(n)` length.
+|===
+
+Validate type compatibility with application SQL. Check the results when the same type is used in filters, joins, aggregates, and writeback. See the link:{ivy-duckdb-source}/test/regression/sql/ivorysql_oracle_types.sql[Oracle type regression tests].
+
+== Concurrent resource use and validation
+
+Each IvorySQL backend session that uses DuckDB initializes its own DuckDB instance. `duckdb.memory_limit` and `duckdb.threads` set the memory budget and thread limit for that instance. `duckdb.max_workers_per_postgres_scan` and `duckdb.threads_for_postgres_scan` limit the PostgreSQL parallel workers and DuckDB threads used for a single source-table scan, respectively. Assess CPU, memory, temporary files, and row-store I/O against the number of analytics sessions. Measure transaction latency under a workload that combines transactions and analytics. See the link:{ivy-duckdb-source}/docs/settings.md#resource-management[resource settings].
+
+Compare both execution paths for application SQL that can run on either.
+
+. *Execution path.* Set `duckdb.force_execution` to `off` and `on` and run `EXPLAIN` under each setting to check for `Custom Scan (DuckDBScan)`. Enable `duckdb.log_pg_explain` to see the underlying IvorySQL scan plan.
+. *Result consistency.* Compare row counts, aggregate values, numeric precision, timestamps, and null handling. Specify `ORDER BY` when the result order matters.
+. *Query time.* Use `\timing` in `psql` to time a `SELECT` that returns its results. Keep the data and other session settings fixed, alternate between the two paths for several runs, and record the median for each path. Also measure transaction latency and resource use while analytics run concurrently when assessing deployment performance.

@@ -3,7 +3,7 @@
 :sectnumlevels: 5
 :imagesdir: ./_images
 
-= pg_cron 
+= pg_cron
 
 == 概述
 在 PostgreSQL 中运行周期性任务，例如执行 VACUUM或删除旧数据，是一种常见需求。实现这一点的简单方法是配置 cron或其他外部守护进程，使其定期连接到数据库并运行命令。然而，随着数据库越来越多地作为托管服务或独立容器运行，配置和运行一个单独的守护进程通常变得不切实际。此外，很难让您的 cron任务感知故障转移，或者跨集群节点调度任务。
@@ -13,7 +13,7 @@ pg_cron 是 PostgreSQL 的开源定时任务扩展，允许直接在数据库内
 == 安装配置
 
 [TIP]
-源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL5及以上版本，安装路径为/usr/local/ivorysql/ivorysql-5
+源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL6及以上版本，安装路径为/usr/ivory-6
 
 === 源码安装
 
@@ -23,7 +23,7 @@ pg_cron 是 PostgreSQL 的开源定时任务扩展，允许直接在数据库内
 git clone https://github.com/citusdata/pg_cron.git
 cd pg_cron
 # 将pg_config的路径设置到PATH环境变量里，eg：
-export PATH=/usr/local/ivorysql/ivorysql-5/bin/:$PATH
+export PATH=/usr/ivory-6/bin/:$PATH
 make
 make install
 ----
@@ -59,7 +59,7 @@ ivorysql=# CREATE extension pg_cron;
 CREATE EXTENSION
 
 ivorysql=# SELECT * FROM pg_available_extensions WHERE name = 'pg_cron';
-   name  | default_version | installed_version |         comment         
+   name  | default_version | installed_version |         comment
 ---------+-----------------+-------------------+---------------------------
  pg_cron | 1.6             |                   |Job scheduler for PostgreSQL
 (1 row)
@@ -74,7 +74,7 @@ ivorysql=# SELECT * FROM pg_available_extensions WHERE name = 'pg_cron';
 SELECT cron.schedule(
     'nightly-data-cleanup',        -- 任务名称（唯一标识）
     '0 3 * * *',                   -- cron表达式（每天UTC 3:00）
-    $$DELETE FROM logs 
+    $$DELETE FROM logs
       WHERE created_at < now() - interval '30 days'$$  -- 执行SQL
 );
 ----

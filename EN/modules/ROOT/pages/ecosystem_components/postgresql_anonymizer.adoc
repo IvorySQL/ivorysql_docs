@@ -10,7 +10,7 @@ postgresql_anonymizer is a PostgreSQL extension that provides dynamic or static 
 This document describes how to install the extension from source.
 
 [TIP]
-The source installation described here uses Ubuntu 24.04 (x86_64), with IvorySQL 5 or later already installed in /usr/ivory-5.
+The source installation described here uses Ubuntu 24.04 (x86_64), with IvorySQL 6 or later already installed in /usr/ivory-5.
 
 === Installing from Source
 Download the postgresql_anonymizer v3.2.3 source code from https://gitlab.com/dalibo/postgresql_anonymizer/-/archive/3.2.3/postgresql_anonymizer-3.2.3.tar.gz.

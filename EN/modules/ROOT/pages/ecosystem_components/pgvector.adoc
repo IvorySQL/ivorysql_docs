@@ -26,16 +26,16 @@ HNSW (Hierarchical Navigating Small World) is a graph-based indexing algorithm c
 == Installation
 [TIP]
 ====
-The IvorySQL 5(above version) has been installed in the environment, and the installation path is /usr/local/ivorysql/ivorysql-5
+The IvorySQL 6(above version) has been installed in the environment, and the installation path is /usr/ivory-6
 ====
 
 === Source Code Installation
 
-** Setting PG_CONFIG 
+** Setting PG_CONFIG
 +
 [literal]
 ----
-export PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config
+export PG_CONFIG=/usr/ivory-6/bin/pg_config
 ----
 
 ** Pull pg_vector source code
@@ -59,8 +59,8 @@ sudo --preserve-env=PG_CONFIG make install
 +
 [literal]
 ----
-[ivorysql@localhost ivorysql-5]$ psql
-psql (18.0)
+[ivorysql@localhost ivorysql-6]$ psql
+psql (19.0)
 Type "help" for help.
 
 ivorysql=# create extension vector;

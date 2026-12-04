@@ -2,6 +2,7 @@
 :sectnumlevels: 5
 
 = TO_BINARY_DOUBLE 函数
+:page-aliases: master/oracle_compatibility/compat_to_binary_double_function.adoc
 
 == 目的
 

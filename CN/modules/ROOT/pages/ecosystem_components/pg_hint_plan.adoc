@@ -12,7 +12,7 @@ pg_hint_plan 是一个扩展，允许通过 SQL 注释中的 hints 来控制 Pos
 == 安装
 
 [TIP]
-源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL 5及以上版本，安装路径为/usr/ivory-5
+源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL 6及以上版本，安装路径为/usr/ivory-6
 
 === 源码安装
 
@@ -209,4 +209,3 @@ SELECT * FROM employees WHERE last_name = 'SMITH';
 ----
 
 在 Oracle 兼容模式下，hint 的使用方法与 PostgreSQL 模式完全相同，可以正常控制包含 IvorySQL 特有数据类型和语法的查询执行计划。
-

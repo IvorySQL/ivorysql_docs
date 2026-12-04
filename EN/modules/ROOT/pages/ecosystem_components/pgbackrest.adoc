@@ -9,7 +9,7 @@ pgBackRest is a reliable backup and restore solution for PostgreSQL. At its core
 
 NOTE: pgBackRest introduced a CRC check of the pg_control file in v2.48.0. Since IvorySQL modifies the pg_control file layout, the pg-version-force option must be used in the stanza configuration to specify the PostgreSQL version corresponding to IvorySQL.
 
-NOTE: pgBackRest works with IvorySQL 5.x without modification, but this is merely a coincidence. In practice, it is still recommended to add the pg-version-force option.
+NOTE: pgBackRest works with IvorySQL 6.x without modification, but this is merely a coincidence. In practice, it is still recommended to add the pg-version-force option.
 
 Project URL: <https://github.com/pgbackrest/pgbackrest>
 
@@ -326,7 +326,7 @@ pg-version-force=$IVORY_PG_VERSION_MAJOR
 EOF
 ----
 
-TIP: `pg-version-force=$IVORY_PG_VERSION_MAJOR` — under IvorySQL 5.x things work even without setting this, but that is the result of a series of coincidences, so it is still recommended to make sure this option is set.
+TIP: `pg-version-force=$IVORY_PG_VERSION_MAJOR` — under IvorySQL 6.x things work even without setting this, but that is the result of a series of coincidences, so it is still recommended to make sure this option is set.
 
 Initialize the data:
 

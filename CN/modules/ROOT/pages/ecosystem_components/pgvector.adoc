@@ -23,7 +23,7 @@ HNSW (Hierarchical Navigating Small World) 是一种基于图的索引算法，�
 == 安装
 [TIP]
 ====
-环境中已经安装了IvorySQL5及以上版本，安装路径为/usr/local/ivorysql/ivorysql-5
+环境中已经安装了IvorySQL6及以上版本，安装路径为/usr/ivory-6
 ====
 
 === 源码安装
@@ -32,7 +32,7 @@ HNSW (Hierarchical Navigating Small World) 是一种基于图的索引算法，�
 +
 [literal]
 ----
-export PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config
+export PG_CONFIG=/usr/ivory-6/bin/pg_config
 ----
 
 ** 拉取pg_vector源码
@@ -56,8 +56,8 @@ sudo --preserve-env=PG_CONFIG make install
 +
 [literal]
 ----
-[ivorysql@localhost ivorysql-5]$ psql
-psql (18.0)
+[ivorysql@localhost ivorysql-6]$ psql
+psql (19.0)
 Type "help" for help.
 
 ivorysql=# create extension vector;

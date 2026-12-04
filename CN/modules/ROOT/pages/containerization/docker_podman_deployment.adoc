@@ -9,8 +9,6 @@
 除 Docker Hub 外，IvorySQL 社区还为国内用户提供 Harbor 镜像服务。将本章节中的镜像地址前缀替换为 `registry.highgo.com/` 即可使用，例如 `registry.highgo.com/ivorysql/ivorysql:6.0-ubi8`。
 ====
 
-NOTE: 镜像标签和命令输出参照 5.0 示例调整，仅供示意，需以 6.0 实际镜像及运行结果为准。
-
 == docker方式运行
 
 ** 从Docker Hub上获取IvorySQL镜像

@@ -2,10 +2,11 @@
 :sectnumlevels: 5
 
 = AUTHID DEFINER 过程事务控制设计
+:page-aliases: master/compatibility_features_design/authid_definer_transaction_control_impl.adoc
 
 == 目的
 
-允许 Oracle 兼容模式的 PL/iSQL DEFINER 过程在非原子调用上下文中执行事务控制，并在事务边界前后正确维护有效用户与安全上下文。使用示例见 xref:master/oracle_compatibility/compat_authid_definer_transaction_control.adoc[AUTHID DEFINER 过程中的事务控制]。
+允许 Oracle 兼容模式的 PL/iSQL DEFINER 过程在非原子调用上下文中执行事务控制，并在事务边界前后正确维护有效用户与安全上下文。使用示例见 xref:oracle_compatibility/compat_authid_definer_transaction_control.adoc[AUTHID DEFINER 过程中的事务控制]。
 
 原有实现对所有安全定义者过程强制使用原子执行上下文，导致 Oracle 语法默认的 DEFINER 过程无法执行 COMMIT 或 ROLLBACK。仅放开该检查仍不够：新事务要求安全上下文为空，必须同时处理定义者身份切换。
 

@@ -9,8 +9,6 @@
 In addition to Docker Hub, the IvorySQL community also provides a Harbor registry for users in China. Replace the image prefix used in this chapter with `registry.highgo.com/`, e.g. `registry.highgo.com/ivorysql/ivorysql:6.0-ubi8`.
 ====
 
-NOTE: Image tags and command output are illustrative adaptations of the 5.0 examples; verify them against the actual 6.0 images and output.
-
 == Running IvorySQL in docker
 
 ** Get IvorySQL image from Docker Hub

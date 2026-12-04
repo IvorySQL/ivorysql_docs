@@ -2,12 +2,13 @@
 :sectnumlevels: 5
 
 = TO_BINARY_FLOAT 函数设计
+:page-aliases: master/compatibility_features_design/to_binary_float_function_impl.adoc
 
 == 目的
 
 `TO_BINARY_FLOAT` 复用 BINARY_FLOAT 类型的输入函数、数值转换和 TO_NUMBER 的格式模型解析。直接输入浮点文本时保留科学计数法与特殊值支持。
 
-使用示例见 xref:master/oracle_compatibility/compat_to_binary_float_function.adoc[TO_BINARY_FLOAT 函数].
+使用示例见 xref:oracle_compatibility/compat_to_binary_float_function.adoc[TO_BINARY_FLOAT 函数].
 
 == 实现说明
 

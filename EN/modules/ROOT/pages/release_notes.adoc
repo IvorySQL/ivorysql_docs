@@ -4,7 +4,7 @@
 
 == Version Overview
 
-[*Release Date: December 2, 2026*]
+[*Release Date: December 4, 2026*]
 
 IvorySQL 6.0 upgrades the PostgreSQL core to version 19.0 and introduces major upgrades in Oracle compatibility, ecosystem component integration, and cloud-native capabilities. The release delivers 48 Oracle compatibility updates, including object types and typed references, PL/iSQL autonomous transactions, and job scheduling through `DBMS_SCHEDULER`. It corrects Oracle numeric and string behavior, improves backup and restore for Oracle objects, and fixes concurrent FORCE VIEW invalidation.
 
@@ -194,15 +194,15 @@ For further details, visit https://www.postgresql.org/docs/release/19.0/[Postgre
 - IvorySQL Cloud 6.0 released (Visual Database Lifecycle Management Platform) +
   Offers a fully managed, graphical control plane that handles IvorySQL 6.0 database subscriptions, orchestrates end-to-end lifecycle operations, and integrates surrounding ecosystem services.
 
-- Ivy_duckdb support for IvorySQL 6.0 +
+- ivy_duckdb support for IvorySQL 6.0 +
   Updates ivy_duckdb to upstream pg_duckdb v1.2.2 and DuckDB 2.0.1, adding PostgreSQL 19 support. The update expands file and data type support, enables DuckDB-backed `INSERT INTO ... SELECT` into PostgreSQL tables, and improves transaction and parallel scan reliability.
 
-- Ivy_mooncake support for IvorySQL 6.0 +
-  Updates ivy_mooncake to upstream pg_mooncake v0.3 and adds PostgreSQL 19 support. The update allows mirror tables to be dropped while Ivy_moonlink is unavailable and lets existing sessions reconnect after a worker restart. It also updates ivy_moonlink to upstream Moonlink v0.3 for logical replication and Iceberg-based recovery.
+- ivy_mooncake support for IvorySQL 6.0 +
+  Updates ivy_mooncake to upstream pg_mooncake v0.3 and adds PostgreSQL 19 support. The update allows mirror tables to be dropped while ivy_moonlink is unavailable and lets existing sessions reconnect after a worker restart. It also updates ivy_moonlink to upstream Moonlink v0.3 for logical replication and Iceberg-based recovery.
 
 == Components
 
-Support for 31 Extensions and Tools: AGE, ddlx, pgagent, pgaudit, pgBackRest, pg_bigm, pgBouncer, pg_cron, pg_curl, PgDog, pg_hint_plan, pg_jieba, pg_partman, pg_profile, pg_readonly, pg_repack, PGroonga, pgRouting, pg_show_plans, pgsql-http, pg_stat_monitor, pg_textsearch, pg_track_settings, pgtt, plpgsql_check, PostGIS, redis_fdw, set_user, system_stats, wal2json, zhparser.
+Support for 34 Extensions and Tools: AGE, ddlx, ivy_duckdb, ivy_mooncake, ivy_moonlink, pgagent, pgaudit, pgBackRest, pg_bigm, pgBouncer, pg_cron, pg_curl, PgDog, pg_hint_plan, pg_jieba, pg_partman, pg_profile, pg_readonly, pg_repack, PGroonga, pgRouting, pg_show_plans, pgsql-http, pg_stat_monitor, pg_textsearch, pg_track_settings, pgtt, plpgsql_check, PostGIS, redis_fdw, set_user, system_stats, wal2json, zhparser.
 
 == Fixed Issues
 

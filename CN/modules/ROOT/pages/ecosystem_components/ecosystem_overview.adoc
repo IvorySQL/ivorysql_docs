@@ -41,6 +41,7 @@ IvorySQL 作为一款兼容 Oracle 且基于 PostgreSQL 的高级开源数据库
 | 28 | xref:ecosystem_components/pg_jieba.adoc[pg_jieba] | master branch | 中文分词扩展，能够将连续的中文文本切分成有意义的词语序列，为中文全文搜索提供基础支持 | 全文搜索、自然语言处理
 | 29 | xref:ecosystem_components/pg_track_settings.adoc[pg_track_settings] | 2.1.2 | PostgreSQL 配置跟踪扩展，记录配置变更历史 | 配置审计、变更追踪
 | 30 | xref:ecosystem_components/postgresql_anonymizer.adoc[postgresql_anonymizer] | 3.2.3 | 对敏感数据进行动态或静态脱敏与匿名化 | 保障数据安全、隐私合规
+| 31 | xref:ecosystem_components/pgtt.adoc[pgtt] | 4.5 | 创建、管理与使用Oracle风格临时表 | 业务开发
 |====
 
 这些插件均经过 IvorySQL 团队的测试和适配，确保在 IvorySQL 环境下稳定运行。用户可以根据业务需求选择合适的插件，进一步提升数据库系统的能力和灵活性。

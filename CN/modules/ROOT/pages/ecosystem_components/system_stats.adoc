@@ -10,7 +10,7 @@ system_stats 是一个 PostgreSQL 扩展，提供用于访问系统级统计信�
 == 安装
 
 [TIP]
-源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL5及以上版本，安装路径为/usr/local/ivorysql/ivorysql-5
+源码安装环境为 Ubuntu 24.04(x86_64)，环境中已经安装了IvorySQL6及以上版本，安装路径为/usr/ivory-6
 
 === 源码安装
 
@@ -21,8 +21,8 @@ unzip v3.2.zip
 cd system_stats-3.2
 
 # 编译安装插件
-make PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config
-make PG_CONFIG=/usr/local/ivorysql/ivorysql-5/bin/pg_config install
+make PG_CONFIG=/usr/ivory-6/bin/pg_config
+make PG_CONFIG=/usr/ivory-6/bin/pg_config install
 ----
 
 == 创建插件并确认版本
@@ -34,7 +34,7 @@ ivorysql=# CREATE EXTENSION system_stats;
 CREATE EXTENSION
 
 ivorysql=# SELECT * FROM pg_available_extensions WHERE name = 'system_stats';
-     name     | default_version | installed_version |                    comment                    
+     name     | default_version | installed_version |                    comment
 --------------+-----------------+-------------------+-----------------------------------------------
  system_stats | 3.0             | 3.0               | EnterpriseDB system statistics for PostgreSQL
 (1 row)
@@ -45,7 +45,7 @@ ivorysql=# SELECT * FROM pg_available_extensions WHERE name = 'system_stats';
 [literal]
 ----
 ivorysql=> select pg_sys_os_info() from dual;
-                              pg_sys_os_info                              
+                              pg_sys_os_info
 --------------------------------------------------------------------------
  ("""Ubuntu 24.04.1 LTS""                                                +
  ","Linux 6.14.0-29-generic",Ubuntu,"(none)",5568,292,532,x86_64,,864122)
@@ -54,28 +54,28 @@ ivorysql=> select pg_sys_os_info() from dual;
 
 
 ivorysql=> select pg_sys_cpu_info() from dual;
-                                                           pg_sys_cpu_info                                                           
+                                                           pg_sys_cpu_info
 -------------------------------------------------------------------------------------------------------------------------------------
  (GenuineIntel,"GenuineIntel model 154 family 6","12th Gen Intel(R) Core(TM) i7-1260P",,0,2,1,x86_64,2496000000,,,,48,32,1280,18432)
 (1 row)
 
 
 ivorysql=> select pg_sys_cpu_usage_info() from dual;
- pg_sys_cpu_usage_info 
+ pg_sys_cpu_usage_info
 -----------------------
  (0,0,0,100,0,0,0,,,,)
 (1 row)
 
 
 ivorysql=> select pg_sys_memory_info() from dual;
-                                pg_sys_memory_info                                 
+                                pg_sys_memory_info
 -----------------------------------------------------------------------------------
  (4055482368,3911159808,144322560,4055887872,233725952,3822161920,2638602240,,,,,)
 (1 row)
 
 
 ivorysql=> select pg_sys_io_analysis_info() from dual;
-                    pg_sys_io_analysis_info                    
+                    pg_sys_io_analysis_info
 ---------------------------------------------------------------
  (loop0,15,0,21504,0,1,0)
  (loop1,1362,0,27916288,0,680,0)
@@ -107,28 +107,28 @@ ivorysql=> select pg_sys_io_analysis_info() from dual;
 
 
 ivorysql=> select pg_sys_disk_info() from dual;
-                                 pg_sys_disk_info                                 
+                                 pg_sys_disk_info
 ----------------------------------------------------------------------------------
  (/,/dev/sda2,,,ext4,105086115840,50903396352,48797392896,6553600,619735,5933865)
 (1 row)
 
 
 ivorysql=> select pg_sys_load_avg_info() from dual;
- pg_sys_load_avg_info 
+ pg_sys_load_avg_info
 ----------------------
  (0,0,0,)
 (1 row)
 
 
 ivorysql=> select pg_sys_process_info() from dual;
- pg_sys_process_info 
+ pg_sys_process_info
 ---------------------
  (294,1,201,0,0)
 (1 row)
 
 
 ivorysql=> select pg_sys_network_info() from dual;
-                             pg_sys_network_info                             
+                             pg_sys_network_info
 -----------------------------------------------------------------------------
  (lo,127.0.0.1,1071575,5643,0,0,1071575,5643,0,0,0)
  (ens33,192.168.198.128,619877515,1490961,0,161,5540250106,4345449,0,0,1000)
@@ -136,7 +136,7 @@ ivorysql=> select pg_sys_network_info() from dual;
 
 
 ivorysql=> select pg_sys_cpu_memory_by_process() from dual;
-                     pg_sys_cpu_memory_by_process                      
+                     pg_sys_cpu_memory_by_process
 -----------------------------------------------------------------------
  (1,"(systemd)",864793,0,0.34,13840384)
  (2,"(kthreadd)",864793,0,0,0)

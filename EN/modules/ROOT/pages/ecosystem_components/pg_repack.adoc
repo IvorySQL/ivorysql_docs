@@ -7,7 +7,7 @@
 == Overview
 pg_repack is an extension for PostgreSQL used to rebuild tables and indexes online and eliminate storage bloat. It can achieve effects similar to `VACUUM FULL` (reclaiming space), while barely blocking business read/write operations.
 
-Both the PG mode and Oracle compatibility mode of IvorySQL have been adapted for pg_repack. 
+Both the PG mode and Oracle compatibility mode of IvorySQL have been adapted for pg_repack.
 
 Github: <https://github.com/reorg/pg_repack>
 
@@ -36,9 +36,9 @@ Prerequisites for use: the target table must have a primary key or a non-null un
 ====
 
 == Installation and Enabling
-IvorySQL 5 or above is already installed in the environment. pg_repack consists of two parts: the server-side extension (`pg_repack.so` and SQL scripts) and the client-side command-line tool `pg_repack`.
+IvorySQL 6 or above is already installed in the environment. pg_repack consists of two parts: the server-side extension (`pg_repack.so` and SQL scripts) and the client-side command-line tool `pg_repack`.
 
-It is assumed that IvorySQL 5 is currently installed and the `pg_config` tool is available.
+It is assumed that IvorySQL 6 is currently installed and the `pg_config` tool is available.
 
 === Source Code Installation
 Pull the pg_repack source code:
@@ -59,7 +59,7 @@ make install
 [literal]
 ----
 [ivorysql@localhost ivorysql]$ psql
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=# CREATE EXTENSION pg_repack;

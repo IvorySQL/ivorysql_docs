@@ -21,8 +21,6 @@ iv17o6m9t9e06vd9iu1o6damd     manager-node2   Ready     Active         Leader   
 vjnax76qj812mlvut6cv4qotl     manager-node3   Ready     Active         Reachable        24.0.6
 ```
 
-NOTE: 镜像标签和命令输出参照 5.0 示例调整，仅供示意，需以 6.0 实际镜像及运行结果为准。
-
 == docker swarm搭建IvorySQL HA Cluster
 下载源码
 ```

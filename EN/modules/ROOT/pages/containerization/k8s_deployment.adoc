@@ -21,6 +21,8 @@ Enter the single-node directory
 [root@k8s-master single]# vim statefulset.yaml #Update the PVC information and database password in the StatefulSet to match your actual environment.
 ```
 
+The `statefulset.yaml` manifest uses `ivorysql/ivorysql:6.0-ubi8`.
+
 Use statefulset.yaml to create a single-node pod.
 ```
 [root@k8s-master single]# kubectl apply -f statefulset.yaml
@@ -50,16 +52,12 @@ NAME                        READY   AGE
 statefulset.apps/ivorysql   1/1     2m39s
 ```
 
+After connecting to either port, run `SELECT version();` to check the deployment. The 6.0 image should report IvorySQL 6.0 and PostgreSQL 19.0.
+
 Connect to IvorySQL via its PostgreSQL port using the psql
 ```
 [root@k8s-master single]# psql -U ivorysql -p 32106 -h 127.0.0.1 -d ivorysql
 Password for user ivorysql:
-
-ivorysql=# select version();
-                                                        version
-------------------------------------------------------------------------------------------------------------------------
- PostgreSQL 18.0 (IvorySQL 5.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
-(1 row)
 
 ivorysql=# show ivorysql.compatible_mode;
  ivorysql.compatible_mode
@@ -74,12 +72,6 @@ Connect to IvorySQL's Oracle-compatible port using psql.
 ```
 [root@k8s-master single]# psql -U ivorysql -p 31887 -h 127.0.0.1 -d ivorysql
 Password for user ivorysql:
-
-ivorysql=# select version();
-                                                        version
-------------------------------------------------------------------------------------------------------------------------
- PostgreSQL 18.0 (IvorySQL 5.0) on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-28), 64-bit
-(1 row)
 
 ivorysql=# show ivorysql.compatible_mode;
  ivorysql.compatible_mode
@@ -108,8 +100,10 @@ Download the latest docker_library code.
 Enter the high-availability cluster directory.
 ```
 [root@k8s-master ~]# cd docker_library/k8s-cluster/ha-cluster/helm_charts
-[root@k8s-master single]# vim values.yaml #Adjust the PVC settings, cluster size, and other configurations in values.yaml according to your environment. For the database password, check templates/secret.yaml and modify it as needed.
+[root@k8s-master helm_charts]# vim values.yaml #Adjust the PVC settings, cluster size, and other configurations in values.yaml according to your environment. For the database password, check templates/secret.yaml and modify it as needed.
 ```
+
+The high-availability Helm chart defaults to `ivorysql/k8s-ha-cluster:6.0-4.0.6-ubi8`. This tag is available for `linux/amd64`.
 
 Deploy the high-availability cluster using https://helm.sh/docs/intro/install/[Helm] commands.
 ```

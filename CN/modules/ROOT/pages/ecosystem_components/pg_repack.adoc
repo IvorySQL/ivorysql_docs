@@ -36,9 +36,9 @@ VACUUM FULL 因没有"重写期间的并发变更捕获机制"，重写整表时
 ====
 
 == 安装启用
-环境中已经安装了 IvorySQL5 及以上版本。pg_repack 由两部分组成：服务端扩展（`pg_repack.so` 与 SQL 脚本）和客户端命令行工具 `pg_repack`。
+环境中已经安装了 IvorySQL6 及以上版本。pg_repack 由两部分组成：服务端扩展（`pg_repack.so` 与 SQL 脚本）和客户端命令行工具 `pg_repack`。
 
-假设当前已安装 IvorySQL5，并且 pg_config 工具可用。
+假设当前已安装 IvorySQL6，并且 pg_config 工具可用。
 
 === 源码安装
 拉取 pg_repack 源码：
@@ -59,7 +59,7 @@ make install
 [literal]
 ----
 [ivorysql@localhost ivorysql]$ psql
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=# CREATE EXTENSION pg_repack;

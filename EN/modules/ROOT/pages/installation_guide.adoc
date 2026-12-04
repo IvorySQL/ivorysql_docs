@@ -4,8 +4,6 @@
 
 = **Installation**
 
-NOTE: The 6.0 package names, repository URLs, and example paths below follow the 5.0 format and must be checked against the actual release before use.
-
 == Introduction
 
 The installation methods for IvorySQL include the following five:
@@ -46,6 +44,8 @@ $ sudo dnf install -y ivorysql6-6.0
 $ docker pull ivorysql/ivorysql:6.0-ubi8
 ```
 
+Docker Hub also provides `ivorysql/ivorysql:6.0-trixie` for Debian Trixie and `ivorysql/ivorysql:6.0-bookworm` for Debian Bookworm. Both tags and `6.0-ubi8` are available for `linux/amd64` and `linux/arm64`.
+
 TIP: Users in China can also pull from the IvorySQL community Harbor registry for faster downloads — replace the image reference above with `registry.highgo.com/ivorysql/ivorysql:6.0-ubi8`.
 
 ** Run IvorySQL
@@ -82,11 +82,11 @@ $ sudo wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_6.0/
 ```
 ** Installing rpms
 
-+ 
++
 
 Use the following command to install all the rpms:
 ```
-$ sudo yum --disablerepo=* localinstall *.rpm 
+$ sudo yum --disablerepo=* localinstall *.rpm
 ```
 IvorySQL then will be installed in the /usr/ivory-6/ directory.
 
@@ -109,7 +109,7 @@ $ git checkout -b IVORY_REL_6_STABLE origin/IVORY_REL_6_STABLE
 
 In the IvorySQL directory run the following command with --prefix to specify the directory where you want the database to be installed:
 ```
-$ ./configure --prefix=/usr/local/ivorysql/ivorysql-6
+$ ./configure --prefix=/usr/ivory-6
 ```
 ** Compiling
 
@@ -184,7 +184,7 @@ $ mkdir /usr/ivory-6/data
 $ initdb -D /usr/ivory-6/data
 ```
 ....
-  The -D option specifies the directory where the database cluster should be stored. This is the only information required by initdb, but you can avoid writing it by setting the PGDATA environment variable, which can be convenient since the database server can find the database directory later by the same variable. 
+  The -D option specifies the directory where the database cluster should be stored. This is the only information required by initdb, but you can avoid writing it by setting the PGDATA environment variable, which can be convenient since the database server can find the database directory later by the same variable.
 
   For more options, refer to initdb --help.
 ....
@@ -204,11 +204,11 @@ Confirm it's successfully started:
 ```
 $ ps -ef | grep postgres
 ivorysql  130427       1  0 02:45 ?        00:00:00 /usr/ivory-6/bin/postgres -D /usr/ivory-6/data
-ivorysql  130428  130427  0 02:45 ?        00:00:00 postgres: checkpointer 
-ivorysql  130429  130427  0 02:45 ?        00:00:00 postgres: background writer 
-ivorysql  130431  130427  0 02:45 ?        00:00:00 postgres: walwriter 
-ivorysql  130432  130427  0 02:45 ?        00:00:00 postgres: autovacuum launcher 
-ivorysql  130433  130427  0 02:45 ?        00:00:00 postgres: logical replication launcher 
+ivorysql  130428  130427  0 02:45 ?        00:00:00 postgres: checkpointer
+ivorysql  130429  130427  0 02:45 ?        00:00:00 postgres: background writer
+ivorysql  130431  130427  0 02:45 ?        00:00:00 postgres: walwriter
+ivorysql  130432  130427  0 02:45 ?        00:00:00 postgres: autovacuum launcher
+ivorysql  130433  130427  0 02:45 ?        00:00:00 postgres: logical replication launcher
 ivorysql  130445  130274  0 02:45 pts/1    00:00:00 grep --color=auto postgres
 ```
 
@@ -217,7 +217,7 @@ ivorysql  130445  130274  0 02:45 pts/1    00:00:00 grep --color=auto postgres
 Connect to IovrySQL via psql:
 ```
 $ psql -d <database>
-psql (18.0)
+psql (19.0)
 Type "help" for help.
 
 ivorysql=#
