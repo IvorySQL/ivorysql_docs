@@ -66,27 +66,3 @@ IvorySQL数据库的主要应用场景：
 == 主要、基本功能
 
 IvorySQL是一个功能强大的开源对象关系数据库管理系统(ORDBMS)。 用于安全地存储数据，支持最佳做法，并允许在处理请求时检索它们。除此之外，还兼容了Oracle的语法，适用于使用Oracle的场景。
-
-== 与Oracle的兼容性
-
-* 大小写转换
-* LIKE操作符
-* 匿名块
-* 函数与存储过程
-* 内置数据类型与内置函数
-* 端口与IP
-* XML函数
-* sequence
-* 包
-* 不可见列
-* RowID
-* OUT 参数
-* %TYPE、%ROWTYPE
-* NLS 参数
-* Force View
-* 嵌套子函数
-* sys_guid 函数
-* 空字符串转null
-* CALL INTO
-* 视图只读
-* WITH FUNCTION/PROCEDURE
