@@ -13,8 +13,8 @@
 
 == Documentation Downloads
 
-* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/EN/modules/ROOT/attachments/ivy_mooncake-technical-whitepaper-v1.0beta1.docx[ivy_mooncake Technical White Paper (v0.3)]
-* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/EN/modules/ROOT/attachments/ivy_mooncake-user-manual-v1.0beta1.docx[ivy_mooncake User Manual (v0.3)]
+* xref:attachment$ivy_mooncake-technical-whitepaper-v0.3.docx[ivy_mooncake Technical White Paper (v0.3)]
+* xref:attachment$ivy_mooncake-user-manual-v0.3.docx[ivy_mooncake User Manual (v0.3)]
 
 == Installation
 

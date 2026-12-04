@@ -169,11 +169,12 @@ jobs:
             page=":$page"
           fi
 
-          START_PAGE="$component:$page" UI_BUNDLE="./${PDF_LANGUAGE}templates.zip" yq -i '
+          START_PAGE="$component:$page" UI_BUNDLE="./${PDF_LANGUAGE}templates.zip" SITE_URL="https://docs.ivorysql.org/$PDF_LANGUAGE" yq -i '
             .content.sources[0].url = "../ivorysql_doc" |
             .content.sources[0].branches = ["HEAD"] |
             .runtime.fetch = false |
             .site.start_page = strenv(START_PAGE) |
+            .site.url = strenv(SITE_URL) |
             .ui.bundle.url = strenv(UI_BUNDLE) |
             del(.urls.latest_version_segment, .urls.latest_version_segment_strategy) |
             del(.antora.extensions[] | select(. == "@antora/lunr-extension" or .require == "@antora/lunr-extension"))

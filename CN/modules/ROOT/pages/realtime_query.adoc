@@ -13,8 +13,8 @@
 
 == 文档下载
 
-* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E6%8A%80%E6%9C%AF%E7%99%BD%E7%9A%AE%E4%B9%A6-v1.0beta1.docx[ivy_mooncake 技术白皮书（v0.3）]
-* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E7%94%A8%E6%88%B7%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C-v1.0beta1.docx[ivy_mooncake 用户使用手册（v0.3）]
+* xref:attachment$ivy_mooncake技术白皮书-v0.3.docx[ivy_mooncake 技术白皮书（v0.3）]
+* xref:attachment$ivy_mooncake用户使用手册-v0.3.docx[ivy_mooncake 用户使用手册（v0.3）]
 
 == 安装
 
