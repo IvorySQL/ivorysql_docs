@@ -242,10 +242,6 @@ IvorySQL's development is maintained across four main repositories:
 
 The following individuals (in alphabetical order) have contributed to this release as patch authors, committers, reviewers, testers, or reporters of issues.
 
-* 0xlally
-* 123123213weqw
-* 3296442201
-* 89799969
 * 920032148
 * ai-yang
 * Aias00
@@ -255,92 +251,82 @@ The following individuals (in alphabetical order) have contributed to this relea
 * Aoxuan Ren
 * ASUKAAAAA1204
 * balckwell
-* bigplaice
+* Bei Fu
 * Botao Li
-* btlqql
-* c2main
 * Cédric Villemain
 * chennaji9
+* Chuancheng Li
+* Ci Nie
 * coder999o
-* codezzzsleep
 * coo-moon
-* Cornation
-* darshan-s-44
-* db-nikhil
+* cyberslack_lee
+* DARSHAN S
+* Dengyu Yang
 * dfx-123
-* digoal
+* Digoal zhou
 * DoubleCore
 * doufupiya
 * dxz0069
-* Dyu-young
 * elephone-184
-* elodiefb
-* enkilee
-* evanchaoli
+* Evan Li
 * Fawei Zhao
-* feitiansiyan
-* Felix-Gong
+* Felix Gong
 * flyingbeecd
+* Francesco Bilotta
 * Ge Sui
 * goeason-world
+* Gong Wang
 * Grant Zhou
-* haarse
+* Hai Zhao
 * Haipei Mou
-* Hanabi9248
-* hanjianqiao
+* Håkan Arpfors
+* halaxy
+* Hanabi
+* Hangrui Zhang
+* Haoran Li
 * Haotian Guo
-* Hayne01
 * Hejun Lin
 * henryzsx163
-* highgo-sunrk
-* himmel001
+* Hongyuan Zhang
 * houzhongyu
-* huang-zirun
 * huier5635-cmd
 * Huyvux12
-* iambilotta
-* iloveeyjafjalla
 * im-mu-table
 * jayjay9191
-* jerome-peng
+* Jerome Peng
 * JerseyYee
 * Jiabin Wang
 * jiangdaoli11
 * JiangJiaqi90
+* Jianing Zhao
+* Jianqiao Han
 * JINITAIMEI121
+* Jinyang Liu
 * joejoy-oss
 * jokerzsd
-* kaix-rbq
-* killerwzb
+* Kaixiang Hu
 * leangjia
 * liketoochao
 * Linfeng Ge
 * Lingyun Xu
 * Linner1987
 * lispking
-* liujinyang-highgo
 * lsb666666
-* maoruiqi-hub
+* Mengxuan Bai
 * Mengyan Qiao
 * messere1
-* Metastarx
-* movead123
-* msdnchina
 * Muchang Li
-* Muzzammil242
+* Muzzammil Sarwar
 * myzhen
 * nawei123
 * Nerdlet369
-* neu-hsc
-* NotHimmel
+* Nikhil
 * NUAAwqy
-* OreoYang
-* Oxalc Eguabil (xinger-dev)
+* Oxalc Eguabil
 * peach-Li-y
 * Peixiang Ma
-* pierreforstmann
+* Pierre Forstmann
 * pilichoumao
-* PointerL
 * project-nju-learner
 * Qiming Hou
 * qqtq-dev
@@ -348,64 +334,70 @@ The following individuals (in alphabetical order) have contributed to this relea
 * QuincyXiang
 * R0CKing666
 * Raja Sai Pranav
+* Renli Zou
 * rophy
+* Rubén Cabrera
+* Ruike Sun
+* Ruiqi Mao
 * Ruohan Xia
+* Ruohang Feng
 * scmysxb-git
 * shawn0915
+* Shihua Yang
+* Shiji Niu
 * Shiyan Wang
+* Shuhao Liu
 * Shuntian Jiao
-* sixhui
+* Sicheng Han
 * Sixian Gao
 * sleep282
 * sportswang
 * sriray
-* Steven Niu
-* suige
 * suns32886-hash
 * Tao Lin
-* tju-yxq
 * TNHTH
 * unbridled-41
 * unlawfulairf
-* v999dka
-* Vonng
 * Wang1rrr
-* X-LightYear
 * Xiangyu Liang
 * Xiangyu Lu
 * Xiaohui Liu
+* Xiaoyu Yang
 * Xinchen Li
 * Xinjie LYU
 * Xinman Du
+* Xinqiang Yu
 * xu090
 * Xuexin Li
 * Xueyu Gao
 * xuhuicai
 * Yanghanrui666
+* Yanliang Lei
 * Yasir Hussain Shah
 * yes7rose
+* Yexi Xiang
+* Yifan Zhang
 * Yongqi Chen
 * youngkermit8-coder
-* yuanyl630
+* Yuan Li
+* YuChang Huang
+* Yue Wang
 * Yue Zheng
 * Yuky-499
 * yuluo-yx
 * yydawx
-* yyqdbngt
 * z20081120087
 * Z95-cmyk
 * Zehao Wang
 * Zeyang Cao
 * zhang-632xin
 * zhang1939
-* zhaohai666
-* Zhe Zhang
 * Zheng Tao
+* Zhenglin Wang
 * Zhenhao Pan
+* Zhiben Wang
 * zhouxj52
 * Zhuoyan Shi
-* zjncs
-* zourenli
 * ZQ051031
 
 == Changelog

@@ -240,173 +240,165 @@ IvorySQL 的开发工作主要在以下四个代码仓库中进行：
 
 == 贡献者名单
 
-以下人员作为补丁作者、提交者、审阅者、测试者或问题报告者，为本次发布做出了贡献。英文名和用户名按字母顺序排列，中文姓名按拼音顺序排列。
+以下人员作为补丁作者、提交者、审阅者、测试者或问题报告者，为本次发布做出了贡献。名单按英文版顺序排列。
 
-* 123123213weqw
-* 89799969
 * 920032148
 * ai-yang
 * Aias00
 * Amberwww-DBnotes
+* 翟傲寒
 * aoright
+* 任傲轩
 * ASUKAAAAA1204
 * balckwell
-* bigplaice
+* Bei Fu
 * Botao Li
-* btlqql
-* c2main
 * Cédric Villemain
 * chennaji9
+* Chuancheng Li
+* Ci Nie
 * coder999o
-* codezzzsleep
 * coo-moon
-* darshan-s-44
-* db-nikhil
+* cyberslack_lee
+* DARSHAN S
+* Dengyu Yang
 * dfx-123
-* digoal
+* Digoal zhou
 * DoubleCore
 * doufupiya
 * dxz0069
-* Dyu-young
 * elephone-184
-* elodiefb
-* enkilee
-* evanchaoli
-* Felix-Gong
+* Evan Li
+* 赵法威
+* Felix Gong
 * flyingbeecd
+* Francesco Bilotta
+* 隋戈
 * goeason-world
+* 龚旺
 * Grant Zhou
-* haarse
-* Hanabi9248
-* hanjianqiao
+* Hai Zhao
+* 牟海沛
+* Håkan Arpfors
+* halaxy
+* Hanabi
+* 张航睿
+* Haoran Li
+* 郭昊添
+* 林赫俊
 * henryzsx163
-* highgo-sunrk
-* himmel001
+* Hongyuan Zhang
 * houzhongyu
-* huang-zirun
 * huier5635-cmd
 * Huyvux12
-* iambilotta
-* iloveeyjafjalla
 * im-mu-table
 * jayjay9191
-* jerome-peng
+* Jerome Peng
 * JerseyYee
+* Jiabin Wang
 * jiangdaoli11
 * JiangJiaqi90
+* Jianing Zhao
+* Jianqiao Han
 * JINITAIMEI121
+* Jinyang Liu
 * joejoy-oss
 * jokerzsd
-* killerwzb
+* 胡凯翔
 * leangjia
-* liketoochao
+* 付超
+* 葛林锋
+* 许龄允
 * Linner1987
 * lispking
-* liujinyang-highgo
 * lsb666666
-* maoruiqi-hub
+* Mengxuan Bai
+* 乔梦妍
 * messere1
-* Metastarx
-* movead123
-* msdnchina
-* Muzzammil242
-* myzhen
+* 李木长
+* Muzzammil Sarwar
+* 甄明洋
 * nawei123
 * Nerdlet369
-* neu-hsc
-* NotHimmel
+* Nikhil
 * NUAAwqy
-* OreoYang
-* Oxalc Eguabil（xinger-dev）
+* Oxalc Eguabil
 * peach-Li-y
-* pierreforstmann
+* 马培翔
+* Pierre Forstmann
 * pilichoumao
 * project-nju-learner
+* 侯启明
 * qqtq-dev
 * quentinliu
 * QuincyXiang
 * R0CKing666
 * Raja Sai Pranav
-* Rophy Tsai（rophy）
+* Renli Zou
+* rophy
+* Rubén Cabrera
+* Ruike Sun
+* Ruiqi Mao
+* 夏若涵
+* Ruohang Feng
 * scmysxb-git
 * shawn0915
-* sixhui
+* Shihua Yang
+* Shiji Niu
+* 王诗焱
+* 刘书豪
+* 矫顺田
+* Sicheng Han
+* 高思贤
 * sleep282
 * sportswang
 * sriray
-* Steven Niu
-* suige
 * suns32886-hash
-* tju-yxq
+* 林涛
 * TNHTH
 * unbridled-41
 * unlawfulairf
-* v999dka
-* Vonng
-* wang jiabin（Jiabin Wang）
 * Wang1rrr
-* X-LightYear
+* 梁翔宇
+* 路翔宇
+* 刘晓辉
+* 杨笑语
+* 李欣晨
+* 吕新杰
+* 杜欣蔓
+* Xinqiang Yu
 * xu090
-* Xuexin Li
+* 李学辛
+* 高雪玉
 * xuhuicai
 * Yanghanrui666
+* Yanliang Lei
 * Yasir Hussain Shah
 * yes7rose
+* Yexi Xiang
+* Yifan Zhang
+* 陈永祺
 * youngkermit8-coder
-* yuanyl630
+* Yuan Li
+* YuChang Huang
+* Yue Wang
+* 郑悦
 * Yuky-499
 * yuluo-yx
 * yydawx
-* yyqdbngt
 * z20081120087
 * Z95-cmyk
+* 王泽浩
+* 曹泽阳
 * zhang-632xin
 * zhang1939
-* zhaohai666
-* zhouxj52
-* zjncs
-* zourenli
-* ZQ051031
-* 曹泽阳
-* 陈永祺
-* 杜欣蔓
-* 高思贤
-* 高雪玉
-* 葛林锋
-* 龚旺
-* 郭昊添
-* 侯启明
-* 胡凯翔
-* 矫顺田
-* 李木长
-* 李欣晨
-* 李学辛
-* 梁翔宇
-* 林赫俊
-* 林涛
-* 刘书豪
-* 刘晓辉
-* 路翔宇
-* 吕新杰
-* 马培翔
-* 牟海沛
-* 潘振浩
-* 乔梦妍
-* 任傲轩
-* 石卓妍
-* 隋戈
 * 陶郑
-* 王诗焱
-* 王泽浩
 * 王正林
-* 夏若涵
-* 许龄允
-* 杨笑语
-* 翟傲寒
-* 张航睿
-* 张哲
-* 赵法威
-* 郑悦
+* 潘振浩
+* Zhiben Wang
+* zhouxj52
+* 石卓妍
+* ZQ051031
 
 == 变更记录
 
