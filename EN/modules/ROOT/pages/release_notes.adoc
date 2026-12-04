@@ -4,7 +4,7 @@
 
 == Version Overview
 
-[*Release Date: December 2, 2026*]
+[*Release Date: December 4, 2026*]
 
 IvorySQL 6.0 upgrades the PostgreSQL core to version 19.0 and introduces major upgrades in Oracle compatibility, ecosystem component integration, and cloud-native capabilities. The release delivers 48 Oracle compatibility updates, including object types and typed references, PL/iSQL autonomous transactions, and job scheduling through `DBMS_SCHEDULER`. It corrects Oracle numeric and string behavior, improves backup and restore for Oracle objects, and fixes concurrent FORCE VIEW invalidation.
 

@@ -6,21 +6,21 @@
 
 `ivy_mooncake` 是 https://github.com/Mooncake-Labs/pg_mooncake[pg_mooncake] 的 IvorySQL 发行版。这个 PostgreSQL 扩展为事务表创建 Apache Iceberg 列存镜像，支持低延迟的分析（OLAP）查询，面向亚秒级数据新鲜度。
 
-* *实时摄取*：`ivy_moonlink` 将源表已提交的 `INSERT`、`UPDATE` 和 `DELETE` 同步到镜像，支持流式和批量写入。
+* *实时同步*：`ivy_moonlink` 将源表已提交的 `INSERT`、`UPDATE` 和 `DELETE` 同步到镜像，支持流式和批量写入。
 * *快速分析*：由 DuckDB 加速。本页用 Oracle 模式下的实测对比说明如何检查执行计划和查询耗时。
 * *PostgreSQL 原生*：可以用查询普通 PostgreSQL 表的方式查询列存镜像。
 * *Iceberg 原生*：兼容的查询引擎可以通过相应的目录和存储配置访问已发布的 Iceberg 数据。
 
 == 文档下载
 
-* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E6%8A%80%E6%9C%AF%E7%99%BD%E7%9A%AE%E4%B9%A6-v1.0beta1.docx[ivy_mooncake 技术白皮书（V1.0 beta1）]
-* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E7%94%A8%E6%88%B7%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C-v1.0beta1.docx[ivy_mooncake 用户使用手册（V1.0 beta1）]
+* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E6%8A%80%E6%9C%AF%E7%99%BD%E7%9A%AE%E4%B9%A6-v1.0beta1.docx[ivy_mooncake 技术白皮书（v0.3）]
+* https://github.com/IvorySQL/ivorysql_docs/blob/v5.6/CN/modules/ROOT/attachments/ivy_mooncake%E7%94%A8%E6%88%B7%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C-v1.0beta1.docx[ivy_mooncake 用户使用手册（v0.3）]
 
 == 安装
 
 === 使用 Docker 运行（预览版）
 
-`ivy_mooncake:0.3` 基于 IvorySQL 6.0（PostgreSQL 19.0），预装 `pg_duckdb` 和 `pg_mooncake`。在终端输入测试密码并启动容器。
+`ivy_mooncake:0.3` 基于 IvorySQL 6.0（PostgreSQL 19.0），预装 `ivy_duckdb` 和 `ivy_mooncake`。在终端输入测试密码并启动容器。
 
 [source,bash]
 ----
