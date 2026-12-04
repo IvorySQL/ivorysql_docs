@@ -1,0 +1,160 @@
+:sectnums:
+:sectnumlevels: 5
+
+= FOR 循环隐式 RECORD 声明
+
+== 目的
+
+IvorySQL 支持在 PL/iSQL 查询 FOR 循环中隐式创建 RECORD 变量。循环头使用尚未声明的单个变量名时，无需在 DECLARE 部分提前声明 RECORD，即可在循环体中通过 `变量名.字段名` 访问当前行，便于迁移 Oracle 游标 FOR 循环。
+
+== 功能说明
+
+[source,text]
+----
+FOR record_name IN (SELECT column_name FROM table_name) LOOP
+    statements;
+END LOOP;
+----
+
+查询每返回一行，循环变量就接收该行。字段名称和类型由查询结果决定；计算表达式宜使用明确的列别名，以便通过字段名引用。
+
+* 隐式记录只在当前循环的作用域中可见，不能在 END LOOP 后继续访问。
+* 嵌套循环可以各自使用不同的未声明变量名；同一个名字也可以在前后两个独立循环中重新使用。
+* 该用法适用于 PL/iSQL 匿名块及包过程等 PL/iSQL 程序。
+* 查询没有返回行时不执行循环体。需要在循环结束后使用累计结果时，应另外声明接收变量。
+
+隐式创建针对未声明的单个名字，不会把已有标量变量自动改成 RECORD。已有记录变量、标量变量列表以及整数范围 FOR 循环仍按各自的规则处理。
+
+== 使用示例
+
+=== 准备数据
+
+在 Oracle 兼容模式的 psql 会话中按顺序执行以下示例。先确认兼容模式为 oracle，再创建示例共用的表和数据。
+
+[source,sql]
+----
+SHOW ivorysql.compatible_mode;
+
+CREATE TABLE for_record_demo (
+    id NUMBER,
+    item_name VARCHAR2(50),
+    amount NUMBER
+);
+INSERT INTO for_record_demo VALUES (1, 'Item A', 100);
+INSERT INTO for_record_demo VALUES (2, 'Item B', 200);
+INSERT INTO for_record_demo VALUES (3, 'Item C', 300);
+----
+
+=== 遍历查询结果并累计
+
+仅声明累计变量，循环记录 rec 由 FOR 隐式创建：
+
+[source,sql]
+----
+DECLARE
+    total_amount NUMBER := 0;
+BEGIN
+    FOR rec IN (SELECT id, item_name, amount FROM for_record_demo ORDER BY id) LOOP
+        RAISE INFO 'id=%, name=%, amount=%', rec.id, rec.item_name, rec.amount;
+        total_amount := total_amount + rec.amount;
+    END LOOP;
+    RAISE INFO 'Total amount: %', total_amount;
+END;
+/
+----
+
+输出为：
+
+[source,text]
+----
+INFO:  id=1, name=Item A, amount=100
+INFO:  id=2, name=Item B, amount=200
+INFO:  id=3, name=Item C, amount=300
+INFO:  Total amount: 600
+----
+
+=== 嵌套循环
+
+内层查询可以引用外层循环记录。使用不同的变量名区分两层记录：
+
+[source,sql]
+----
+BEGIN
+    FOR outer_rec IN (SELECT id FROM for_record_demo WHERE id <= 2 ORDER BY id) LOOP
+        FOR inner_rec IN (
+            SELECT d.amount FROM for_record_demo d WHERE d.id = outer_rec.id
+        ) LOOP
+            RAISE INFO 'id=%, amount=%', outer_rec.id, inner_rec.amount;
+        END LOOP;
+    END LOOP;
+END;
+/
+----
+
+依次输出 `id=1, amount=100` 和 `id=2, amount=200`。
+
+=== 在包过程中使用
+
+先创建包规范，再创建包体，最后调用包过程：
+
+[source,sql]
+----
+CREATE OR REPLACE PACKAGE for_record_pkg IS
+    PROCEDURE summarize;
+END for_record_pkg;
+/
+
+CREATE OR REPLACE PACKAGE BODY for_record_pkg IS
+    PROCEDURE summarize IS
+        total_amount NUMBER := 0;
+    BEGIN
+        FOR item IN (SELECT amount FROM for_record_demo ORDER BY id) LOOP
+            total_amount := total_amount + item.amount;
+        END LOOP;
+        RAISE INFO 'Package total: %', total_amount;
+    END summarize;
+END for_record_pkg;
+/
+
+BEGIN
+    for_record_pkg.summarize();
+END;
+/
+----
+
+输出 `Package total: 600`。包过程中的 item 同样不需要显式声明。
+
+=== 在独立循环中重用名字
+
+[source,sql]
+----
+DECLARE
+    first_total NUMBER := 0;
+    second_total NUMBER := 0;
+BEGIN
+    FOR rec IN (SELECT amount FROM for_record_demo WHERE id <= 2) LOOP
+        first_total := first_total + rec.amount;
+    END LOOP;
+    FOR rec IN (SELECT amount FROM for_record_demo WHERE id > 2) LOOP
+        second_total := second_total + rec.amount;
+    END LOOP;
+    RAISE INFO 'First total: %, second total: %', first_total, second_total;
+END;
+/
+----
+
+输出 `First total: 300, second total: 300`。两个 rec 分别属于各自的循环作用域。
+
+=== 清理示例对象
+
+[source,sql]
+----
+DROP PACKAGE for_record_pkg;
+DROP TABLE for_record_demo;
+----
+
+== 使用说明
+
+* 只访问查询实际返回的字段；若查询使用列别名，应通过该别名引用记录字段。
+* 不依赖查询默认返回顺序；需要固定处理顺序时显式使用 ORDER BY。
+* 隐式记录不是块级共享变量。若要在循环外保留某个字段值，应在循环内赋给已声明的变量。
