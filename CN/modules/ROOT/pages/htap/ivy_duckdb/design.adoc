@@ -7,7 +7,7 @@
 
 == 查询路由与执行计划
 
-IvorySQL 解析和改写 SQL 后，`ivy_duckdb` 的规划钩子检查查询树中的表和函数，决定是否尝试生成 DuckDB 计划。
+IvorySQL 解析和改写 SQL 后，`ivy_duckdb` 的规划 Hooks 检查查询树中的表和函数，决定是否尝试生成 DuckDB 计划。
 
 [cols="1,3",options="header"]
 |===
@@ -20,25 +20,10 @@ IvorySQL 解析和改写 SQL 后，`ivy_duckdb` 的规划钩子检查查询树�
 | 调用 `read_parquet()` 或读取通过 DuckDB 扫描插件访问的 Mooncake 镜像时，查询使用 DuckDB 路径，即使 `duckdb.force_execution` 为 `off`。无法生成可执行计划时返回错误。
 |===
 
-扩展把 IvorySQL 查询树转换成 DuckDB 可解析的 SQL。DuckDB 在准备语句时确定输出列名和类型，扩展将输出类型映射回 IvorySQL，并构造 `Custom Scan (DuckDBScan)` 节点。执行时，该节点接收 DuckDB 结果，再通过应用原有的 IvorySQL 连接返回。参见 link:{ivy-duckdb-source}/src/pgduckdb_hooks.cpp#L264[规划钩子]和 link:{ivy-duckdb-source}/src/pgduckdb_planner.cpp#L435[计划节点构造]。
+扩展把 IvorySQL 查询树转换成 DuckDB 可解析的 SQL。DuckDB 在准备语句时确定输出列名和类型，扩展将输出类型映射回 IvorySQL，并构造 `Custom Scan (DuckDBScan)` 节点。执行时，该节点接收 DuckDB 结果，再通过应用原有的 IvorySQL 连接返回。参见 link:{ivy-duckdb-source}/src/pgduckdb_hooks.cpp#L264[规划 Hooks]和 link:{ivy-duckdb-source}/src/pgduckdb_planner.cpp#L435[计划节点构造]。
 
-[%unbreakable]
---
-[literal]
-----
-SQL 客户端
-  -> IvorySQL 解析与改写
-  -> ivy_duckdb 规划钩子
-     |-- 原生执行或规划回退 -> IvorySQL 执行器 -> 返回结果
-     |-- DuckDB 执行 -> Custom Scan (DuckDBScan)
-     |     -> DuckDB 向量化执行
-     |          |-- PostgresScan：按快照读取 IvorySQL 行存表
-     |          |-- 文件扫描：Parquet、CSV、JSON
-     |          +-- 扫描插件：Mooncake 镜像
-     |     -> 返回结果
-     +-- 必须使用 DuckDB 且无法生成计划 -> 返回错误
-----
---
+.ivy_duckdb 查询路由与执行流程
+image::htap/ivy_duckdb_query_routing.png[IvorySQL 解析 SQL 后，规划 Hooks 选择原生执行或 DuckDB 执行，必须使用 DuckDB 且规划失败时返回错误,width=760,pdfwidth=100%]
 
 == 行存表扫描与数据可见性
 

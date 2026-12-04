@@ -25,20 +25,11 @@
 
 IvorySQL 中的镜像表保存列定义、关系名和访问方法，供分析 SQL 引用。Moonlink 管理镜像数据，DuckDB 扫描器负责读取。业务 `INSERT`、`UPDATE` 和 `DELETE` 在源表上执行。查询路由参见 xref:htap/ivy_duckdb/design.adoc[ivy_duckdb 技术设计]。
 
-[%unbreakable]
---
-[literal]
-----
-业务写入 -> IvorySQL 行存表
-  -> 初始快照与 WAL 逻辑复制 -> Moonlink -> 已应用增量
-     |-- 发布 Iceberg 快照与数据文件
-     +-- 扫描时生成临时 Parquet
+.ivy_mooncake 架构与读写链路
+image::htap/ivy_mooncake_data_flow.png[Moonlink 同步 IvorySQL 源表，DuckDB 通过 Mooncake 扫描插件读取镜像,width=760,pdfwidth=100%]
 
-分析 SQL -> ivy_duckdb / DuckDB -> Mooncake 扫描插件
-  |-- 通过 Unix socket 向 Moonlink 请求扫描状态
-  +-- 读取持久化文件和临时文件，应用删除信息
-----
---
+* *写入与同步*。业务写入 IvorySQL 行存源表。Moonlink 先读取初始快照，再通过 WAL 逻辑复制同步已提交的变更，并将数据持久化为 Iceberg 快照。
+* *分析查询*。DuckDB 通过 Mooncake 扫描插件查询镜像。扫描器通过 Unix socket 向 Moonlink 请求扫描状态，读取 Iceberg 快照引用的文件及为本次扫描生成的临时 Parquet，并应用删除信息。
 
 == 镜像创建与增量同步
 
@@ -91,7 +82,14 @@ Moonlink 0.3 利用 Iceberg 快照和源库 WAL 恢复镜像。对于共享同�
 
 == Oracle 兼容模式与镜像边界
 
-Moonlink 在同步数据时转换 Oracle 兼容类型。Moonlink 识别源表中的 `NUMBER`、`VARCHAR2`、Oracle 日期时间和 `RAW` 等类型，转换为相应的 Arrow 类型，并为需要保留原始类型语义的列附加元数据，再写入 Iceberg。精度和小数位在支持范围内的 `NUMBER(p,s)` 映射为对应的定点数，未指定精度的 `NUMBER` 使用 `Decimal128(38,10)`。应使用实际金额精度、时间戳和字符数据，对照源表验证镜像结果。Oracle 模式下已验证普通未加引号表名的初始复制和增量更新，带引号的混合大小写标识符存在兼容限制。
+Moonlink 根据 `sys` 模式下的内部类型名和列的类型修饰信息，将初始复制和 WAL 逻辑复制中的 Oracle 兼容列转换为 Arrow 类型。扫描器通过 Unix socket 获取 Arrow 表结构和扫描状态，再读取 Iceberg 快照引用的 Parquet 文件与为本次扫描生成的临时 Parquet。
+
+.Oracle 兼容类型从源表到镜像查询的处理流程
+image::htap/ivy_mooncake_oracle_type_flow.png[Moonlink 将 Oracle 兼容列转换为 Arrow 类型，DuckDB 通过 Mooncake 扫描插件查询镜像,width=760,pdfwidth=100%]
+
+精度和小数位在支持范围内的 `NUMBER(p,s)` 映射为对应的 `Decimal128(p,s)`，未指定精度的 `NUMBER` 使用 `Decimal128(38,10)`。Oracle `DATE` 包含时分秒，映射为微秒精度的无时区时间戳，并在 Arrow 字段元数据中写入 `ivory_original_type=DATE`，供下游区分 Oracle `DATE` 和普通时间戳。直接查询行存源表时的类型映射见 xref:htap/ivy_duckdb/design.adoc[ivy_duckdb 技术设计]。
+
+应使用实际金额精度、时间戳和字符数据，对照源表验证镜像结果。Oracle 模式下已验证普通未加引号表名的初始复制和增量更新，带引号的混合大小写标识符存在兼容限制。
 
 源表 `TRUNCATE`、部分结构变更或无法存储的值可能使镜像进入错误状态。对该镜像的查询会返回错误。处理源表结构或数据问题后，应删除并重建镜像。镜像读取面向受信任的分析角色，访问受 DuckDB 执行角色和服务端文件权限控制。当前版本读取镜像时跳过单表授权检查，应通过角色控制镜像访问范围。
 
