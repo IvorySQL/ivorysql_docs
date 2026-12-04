@@ -392,6 +392,7 @@ The following individuals (in alphabetical order) have contributed to this relea
 * Zeyang Cao
 * zhang-632xin
 * zhang1939
+* Zhe zhang
 * Zheng Tao
 * Zhenglin Wang
 * Zhenhao Pan
