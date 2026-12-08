@@ -31,8 +31,8 @@ git clone https://github.com/amutu/zhparser
 cd zhparser
 
 # Compile and install
-make PG_CONFIF=/path-to/ivorysql/bin/pg_config
-make PG_CONFIF=/path-to/ivorysql/bin/pg_config install
+make PG_CONFIG=/path-to/ivorysql/bin/pg_config
+make PG_CONFIG=/path-to/ivorysql/bin/pg_config install
 ----
 
 == Create Extension and Full-Text Search Configuration, Bind Dictionary Rules to Token Pos Tags
