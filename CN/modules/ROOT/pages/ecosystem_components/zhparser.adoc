@@ -31,8 +31,8 @@ git clone https://github.com/amutu/zhparser
 cd zhparser
 
 # 编译安装
-make PG_CONFIF=/path-to/ivorysql/bin/pg_config 
-make PG_CONFIF=/path-to/ivorysql/bin/pg_config install
+make PG_CONFIG=/path-to/ivorysql/bin/pg_config
+make PG_CONFIG=/path-to/ivorysql/bin/pg_config install
 ----
 
 == 创建Extension以及全文检索配置，给分词词性绑定词典规则
