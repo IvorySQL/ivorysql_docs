@@ -1,0 +1,4898 @@
+= PostgreSQL 19 新特性：实例详解（正式版）
+Noriyoshi Shinoda
+2026 年 11 月 20 日
+:doctype: book
+:toc: left
+:lang: zh-CN
+:toc-title: 目录
+:toclevels: 3
+:sectanchors:
+:table-caption!:
+:example-caption!:
+:listing-caption!:
+:experimental:
+
+© 2025–2026 Noriyoshi Shinoda
+
+// 转换自 postgresql19_ga_new_features_en_20261120-1.pdf.
+// 原 PDF 页码保留在注释中；原页码目录已替换为自动目录。
+
+
+// 原 PDF 第 5 页
+
+== 1. 关于本文档
+
+=== 1.1. 目的
+
+本文档旨在介绍开源关系数据库管理系统 PostgreSQL 19（19.0）的主要新特性。
+
+=== 1.2. 读者对象
+
+本文档面向已了解 PostgreSQL 安装、基本管理等知识的工程师。
+
+=== 1.3. 范围
+
+本文档介绍 PostgreSQL 18（18.7）与 PostgreSQL 19（19.0）之间的主要差异，重点考察会引起行为变化的特性，并不介绍或验证所有新特性。特别是，本文档不涵盖以下内容。
+
+* 缺陷修复
+
+* 通过改变内部行为实现的性能改进
+
+* 回归测试改进
+
+* psql 命令 Tab 补全功能带来的操作便利性改进
+
+* pgbench 命令改进
+
+* 文档改进及源代码拼写错误修正
+
+* 不改变行为的代码重构
+
+=== 1.4. 软件版本
+
+本文档的内容已在以下版本和平台上验证。
+
+
+// 原 PDF 第 6 页
+
+.表 1 版本
+[cols="138,514", options="header"]
+|===
+|软件
+|版本
+
+|PostgreSQL
+|PostgreSQL 18.7（用于对比）；PostgreSQL 19（19.0）（2026/11/16 20:05:53）
+
+|操作系统
+|Red Hat Enterprise Linux 9 Update 6 (x86-64)
+
+|编译配置选项
+|--with-ssl=openssl --with-lz4 --with-zstd --with-llvm +
+--with-libxml --enable-injection-points +
+--with-libnuma --with-liburing
+
+|===
+
+
+=== 1.5. 问题、意见与责任说明
+
+本文档的内容不代表 PostgreSQL 全球开发组的官方意见。对于本文档内容错误所引起的问题，作者及其所属公司不承担任何责任。如有意见，请联系 Noriyoshi Shinoda（link:mailto:noriyoshi.shinoda@gmail.com[noriyoshi.shinoda@gmail.com]）。
+
+=== 1.6. 符号约定
+
+本文档包含命令或 SQL 语句的执行示例，示例遵循以下约定。
+
+.表 2 示例中的符号约定
+[cols="136,516", options="header"]
+|===
+|符号
+|说明
+
+|#
+|Linux root 用户的 Shell 提示符。
+
+|$
+|Linux 普通用户的 Shell 提示符。
+
+|粗体
+|用户输入的字符串。
+
+|postgres=#
+|具有 SUPERUSER 属性的 PostgreSQL 用户所使用的 psql 命令提示符。
+
+|postgres=>
+|不具有 SUPERUSER 属性的 PostgreSQL 用户所使用的 psql 命令提示符。
+
+|下划线
+|重要的输出内容。
+
+|\<<PASSWORD>>
+|替换为密码字符串。
+
+|…
+|表示省略。
+
+|===
+
+
+语法说明遵循以下约定。
+
+
+// 原 PDF 第 7 页
+
+.表 3 语法规则
+[cols="85,567", options="header"]
+|===
+|符号
+|说明
+
+|斜体
+|替换为用户使用的对象名称或其他语法元素。
+
+|[ ]
+|表示可以省略。
+
+|\{ A \| B }
+|表示可以选择 A 或 B。
+
+|…
+|通用语法，与先前版本相同。
+
+|===
+
+
+
+// 原 PDF 第 8 页
+
+== 2. 新特性概览
+
+PostgreSQL 19 新增了 200 多项特性。本章概述其中具有代表性的特性及其优势，详细内容见“3. 新特性详解”。
+
+=== 2.1. 适应大规模环境的改进
+
+新增了以下适用于大规模环境的特性。
+
+*动态修改表配置*
+
+现在可以使用 ALTER TABLE 语句修改虚拟列的求值方式，以及 CHECK 约束的 ENFORCED 设置。
+
+*自动 VACUUM 使用并行工作进程*
+
+先前版本在自动 VACUUM 期间不使用并行工作进程。PostgreSQL 19 的自动 VACUUM 现已支持并行处理。
+
+=== 2.2. 可靠性改进
+
+PostgreSQL 19 通过以下增强功能提高可靠性。
+
+*SSL/SNI 支持*
+
+新增 PostgreSQL 服务端的 SSL/SNI 支持，可通过 pg\_hosts.conf 文件配置 SNI 设置。
+
+=== 2.3. 可维护性改进
+
+新增了以下改善操作便利性的特性。
+
+*序列复制与排除表*
+
+逻辑复制环境现已支持序列复制，并可在发布端指定不参与复制的表。
+
+*REPACK 语句*
+
+新增 REPACK 语句，用于同时执行 VACUUM FULL 和 CLUSTER 语句。
+
+
+// 原 PDF 第 9 页
+
+=== 2.4. 编程功能改进
+
+SQL 语句新增了以下特性。
+
+*INSERT 语句增强*
+
+现在可以在 INSERT ON CONFLICT 语句中指定 DO SELECT 子句。
+
+*新增 Contrib 模块*
+
+新增用于控制执行计划的 Contrib 模块 pg\_plan\_advice 和 pg\_stash\_advice。
+
+=== 2.5. 不兼容变更
+
+与 PostgreSQL 18 相比，PostgreSQL 19 更改了以下行为或要求。
+
+==== 2.5.1. 支持信息
+
+PostgreSQL 19 调整了对以下平台和工具版本的支持。构建 PostgreSQL 19 所需组件的版本要求变化如下。
+
+* Meson 0.57.2 或更高版本 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f039c2244110a55e966e8538b6be8bf83458a0fb[f039c22]]
+
+* gcc 4.7 或更高版本 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4fbe0151455fefbef7abc9d507adb04c978beb0d[4fbe015]]
+
+* C11 标准 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f5e0186f865cc188ef6f4b2bc77d0c028f78195e[f5e0186]]
+
+* Visual Studio 2019 或更高版本 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8fd9bb1d9654c59d40613232ad964e9a648e4202[8fd9bb1]]
+
+PostgreSQL 19 新增对以下组件的支持。
+
+* 新增 Tcl 9 支持 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=32a2aa77ef7eec5ca46cfdbe6b175435cac1af61[32a2aa7]]
+
+* 时区数据支持 tzdata 2026c 版本 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=6ca405938d4d65d1979460421ac3327a98a42d44[6ca4059]]
+
+PostgreSQL 19 恢复了对以下操作系统的支持。
+
+* IBM AIX [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4a1b05caa55dc14a1f936af78d8d19c843bfd8b9[4a1b05c]]
+
+PostgreSQL 19 现已支持以下标准。
+
+* UNICODE 17.0.link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=57ee397953985feb95cffa65a06fcaf6a2cd5367[0 []link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=57ee397953985feb95cffa65a06fcaf6a2cd5367[57ee397]]
+
+* GB18030 20link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5334620eef8f7b429594e6cf9dc97331eda2a8bd[22 []link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5334620eef8f7b429594e6cf9dc97331eda2a8bd[5334620]]
+
+* C23 标准 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=76f4b92bac87fa54bd6dd8bd53e59f93127ec2ef[76f4b92]]
+
+
+// 原 PDF 第 10 页
+
+==== 2.5.2. 事务 ID 回卷警告
+
+事务 ID 回卷警告的 DETAIL 日志现已包含剩余事务 ID 的百分比。此外，触发警告的阈值由剩余 4000 万个 ID 调整为剩余 1 亿个 ID。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e646450e609d690ced30d9e8e3fdc27ee6c3ff4c[e646450], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=48f11bfa06c6bc15369a2a0c89f7594392e02e2d[48f11bf]]
+
+.示例 1 事务 ID 回卷警告日志消息
+[listing]
+----
+WARNING: database "postgres" must be vacuumed within 3001666 transactions
+DETAIL:    Approximately 0.14% of transaction ID space remains before wraparound.
+HINT:     To avoid transaction ID assignment failures, execute a database-wide
+VACUUM in that database.
+You might also need to commit or roll back old prepared transactions, or drop
+stale replication slots.
+----
+
+==== 2.5.3. LSN 表示形式
+
+LSN 的表示形式已统一，显示时低 32 位始终补齐前导零。此变化使部分视图和函数返回值的表示形式与先前版本不兼容。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=2633dae2e4876a9b7cb90ba025e930a553e5107f[2633dae]]
+
+.示例 2 LSN 表示形式
+[listing]
+----
+postgres=# SELECT * FROM
+                pg_create_logical_replication_slot('slot1', 'pgoutput') ;
+ slot_name |    lsn
+-----------+------------
+ slot1     | 0/019D2F30
+(1 row)
+----
+
+==== 2.5.4. LDAP 协议
+
+连接 LDAP 服务器时现在使用 LDAP 第 3 版，先前使用第 2 版。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5f19d13dfed35d8d4ed80d555f2d32b106771b61[5f19d13]]
+
+
+// 原 PDF 第 11 页
+
+==== 2.5.5. 对象名称
+
+数据库、角色和表空间的名称中不再允许使用 CR 和 LF 字符。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b380a56a3f9556588a89013b765d67947d54f7d0[b380a56]]
+
+==== 2.5.6. GUC
+
+PostgreSQL 19 对参数（GUC）设置引入了以下不兼容变更。
+
+*standard\_conforming\_strings 参数*
+
+此参数不再允许设置为“off”。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=45762084545ec14dbbe66ace1d69d7e89f8978ac[4576208]]
+
+.示例 3 standard\_conforming\_strings 参数的变化
+[listing]
+----
+postgres=> SET standard_conforming_strings = off ;
+ERROR: non-standard string literals are not supported
+----
+
+*重置参数*
+
+在 ALTER DATABASE RESET 或 ALTER USER RESET 语句中指定不存在的参数将导致错误，先前版本不会报错。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=9a71989a8f61d7ee003c443a979a1bd43a08ff63[9a71989]]
+
+.示例 4 执行 ALTER DATABASE/USER RESET 语句
+[listing]
+----
+postgres=# ALTER DATABASE postgres RESET foo ;
+ERROR: unrecognized configuration parameter "foo"
+postgres=# ALTER USER postgres RESET foo ;
+ERROR: unrecognized configuration parameter "foo"
+----
+
+==== 2.5.7. MD5 身份验证
+
+当 md5\_password\_warnings 参数设为“on”（默认值）时，使用 MD5 密码进行身份验证会输出警告。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=bc60ee86066520ee0f86abd3d47bb8ab9757842f[bc60ee8]]
+
+
+// 原 PDF 第 12 页
+
+.示例 5 使用 MD5 身份验证时的警告
+[listing]
+----
+$ psql -d postgres -U user1 -h dbsvr1
+Password for user user1: <<PASSWORD>>
+WARNING: authenticated with an MD5-encrypted password
+DETAIL:   MD5 password support is deprecated and will be removed in a future
+release of PostgreSQL.
+psql (19.0)
+Type "help" for help.
+----
+
+==== 2.5.8. RADIUS 身份验证
+
+不再支持 RADIUS/UDP 身份验证。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a1643d40b308911cc725e62d3c5f7904b426aa09[a1643d4]]
+
+==== 2.5.9. MULE\_INTERNAL 编码
+
+已移除 MULT\_INTERNAL 字符编码。相应地，pg\_upgrade 命令现会检查不受支持的编码。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=77645d44e3552ca0690e158ce5c51dc75c4934a4[77645d4]]
+
+==== 2.5.10. pg\_statistic\_ext\_data 系统目录
+
+pg\_statistic\_ext\_data 系统目录中 stxdndistinct 和 stxddependencies 列的 JSON 输出格式已更改。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1f927cce44983ed59a3c1eccc95ad2946ac13b42[1f927cc], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e76defbcf09e22941d8cea462e2deef36d43fa04[e76defb]]
+
+.示例 6 PostgreSQL 18 的输出格式
+[listing]
+----
+postgres=# SELECT jsonb_pretty(d.stxdndistinct::text::jsonb) AS stxdndistinct,
+jsonb_pretty(d.stxddependencies::text::jsonb) AS stxddependencies
+FROM pg_statistic_ext s LEFT JOIN pg_statistic_ext_data d ON (d.stxoid = s.oid)
+WHERE s.stxname = 'data1_col1_col2' ;
+ stxdndistinct |      stxddependencies
+----------------+------------------------
+ {             +| {                      +
+     "1, 2": 10+|     "1 => 2": 1.000000+
+ }              | }
+(1 row)
+----
+
+
+// 原 PDF 第 13 页
+
+.示例 7 PostgreSQL 19 的输出格式
+[listing]
+----
+postgres=# SELECT jsonb_pretty(d.stxdndistinct::text::jsonb) AS stxdndistinct,
+jsonb_pretty(d.stxddependencies::text::jsonb) AS stxddependencies
+FROM pg_statistic_ext s LEFT JOIN pg_statistic_ext_data d ON (d.stxoid = s.oid)
+WHERE s.stxname = 'data1_col1_col2' ;
+      stxdndistinct       |      stxddependencies
+--------------------------+-----------------------------
+ [                       +| [                          +
+     {                   +|     {                      +
+          "ndistinct": 10,+|        "degree": 1.000000,+
+          "attributes": [ +|        "attributes": [    +
+              1,         +|              1             +
+              2          +|         ],                 +
+          ]              +|         "dependency": 2    +
+     }                   +|     }                      +
+ ]                        | ]
+(1 row)
+----
+
+==== 2.5.11. psql 命令
+
+分区表和继承表的 \\d+ 元命令输出已更改。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=7bff9f106a5ec36bd97829ca7eb97fc2a4705406[7bff9f1], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1a11405a436038293f425f2ffc41b02235eda912[1a11405]]
+
+
+// 原 PDF 第 14 页
+
+.示例 8 PostgreSQL 18 的输出格式
+[listing]
+----
+postgres=> CREATE TABLE part1(col1 INT, col2 INT) PARTITION BY LIST (col1) ;
+CREATE TABLE
+postgres=> CREATE TABLE part1v1 PARTITION OF part1 FOR VALUES IN (100) ;
+CREATE TABLE
+postgres=> \d+ part1
+                                    Partitioned table "public.part1"
+ Column | Type    | Collation | Nullable | Default | Storage | Compress    …
+--------+---------+-----------+----------+---------+---------+---------    …
+ col1   | integer |           |           |        | plain   |             …
+ col2   | integer |           |           |        | plain   |             …
+Partition key: LIST (col1)
+Partitions: part1v1 FOR VALUES IN (100)
+----
+
+.示例 9 PostgreSQL 19 的输出格式
+[listing]
+----
+postgres=> CREATE TABLE part1(col1 INT, col2 INT) PARTITION BY LIST (col1) ;
+CREATE TABLE
+postgres=> CREATE TABLE part1v1 PARTITION OF part1 FOR VALUES IN (100) ;
+CREATE TABLE
+postgres=> \d+ part1
+                                    Partitioned table "public.part1"
+ Column | Type    | Collation | Nullable | Default | Storage | Compress    …
+--------+---------+-----------+----------+---------+---------+---------    …
+ col1   | integer |           |          |         | plain   |             …
+ col2   | integer |           |          |         | plain   |             …
+Partition key: LIST (col1)
+Partitions:
+    part1v1 FOR VALUES IN (100)
+----
+
+==== 2.5.12. vacuumdb 命令
+
+如果为 vacuumdb 命令指定 --analyze-only 或 --analyze-in-stages 选项，则针对分区表执行的 ANALYZE 语句中会指定 ONLY 子句。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=72e6184cd5fe82620693a2aae9e34452d1984459[72e6184]]
+
+
+// 原 PDF 第 15 页
+
+.示例 10 针对分区表的 ANALYZE 语句
+[listing]
+----
+$ vacuumdb --analyze-only --echo --schema public --dbname postgres
+SELECT pg_catalog.set_config('search_path', '', false);
+…
+SELECT pg_catalog.set_config('search_path', '', false);
+ANALYZE public.data1;
+ANALYZE public.part1v1;
+ANALYZE public.part1v2;
+ANALYZE ONLY public.part1;
+----
+
+==== 2.5.13. INSERT 语句
+
+在 PostgreSQL 19 中，在 INSERT ON CONFLICT 语句中指定操作符类会导致错误。以下 INSERT 语句在 PostgreSQL 18 中可以成功执行。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=630a93799d538c35c94187e07ef64d566a573a4e[630a937]]
+
+.示例 11 指定 ON CONFLICT 子句和操作符类
+[listing]
+----
+postgres=> INSERT INTO data1 VALUES (1, 'data1') ON CONFLICT
+        (col1 INT4_OPS (fillfactor=10)) DO NOTHING ;
+ERROR: operator class options are not allowed in ON CONFLICT clause
+LINE 1: INSERT INTO data1 VALUES (1, 'data1') ON CONFLICT (col1 INT4_OPS (fi...
+                                                          ^
+----
+
+==== 2.5.14. CLUSTER 语句
+
+CLUSTER 语句中不再允许指定 ANALYZE 选项，应改用 REPACK 语句。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ac5cea86e8a474e13d7dcd22a4a7fabf722c5514[ac5cea8]]
+
+.示例 12 指定 ANALYZE 选项
+[listing]
+----
+postgres=> CLUSTER (ANALYZE) data1 ;
+ERROR: ANALYZE option not supported for CLUSTER
+----
+
+
+// 原 PDF 第 16 页
+
+==== 2.5.15. COPY FROM 语句
+
+COPY FROM 语句的 WHERE 子句中不再允许使用系统列。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=21c69dc73f9d0af6a11f13ef61522577126a8674[21c69dc]]
+
+.示例 13 使用系统列的 WHERE 子句
+[listing]
+----
+postgres=# COPY data1 FROM stdin WHERE xmin = 100 ;
+ERROR: system columns are not supported in COPY FROM WHERE conditions
+DETAIL:   Column "xmin" is a system column.
+----
+
+==== 2.5.16. SELECT 语句
+
+窗口 OVER 子句中不再允许使用返回集合的函数（SRF），应改为在 FROM 子句中结合 LATERAL 使用 SRF。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1de468099d27f44c1998c9c2251cd2aefcfab524[1de4680]]
+
+.示例 14 使用 OVER 子句和 SRF
+[listing]
+----
+postgres=> SELECT SUM(col1) OVER (ORDER BY generate_series(1, 3)) FROM data1 ;
+ERROR: set-returning functions are not allowed in window definitions
+LINE 1: SELECT SUM(col1) OVER (ORDER BY generate_series(1, 3)) FROM ...
+                                       ^
+----
+
+==== 2.5.17. JSON\_ARRAY 函数
+
+在 PostgreSQL 18 及更早版本中，向 JSON\_ARRAY 函数传入空结果集时会返回 NULL。在 PostgreSQL 19 中，该函数按照 SQL/JSON 标准返回空 JSON 数组。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8d829f5a0203ed4395e2d4d3931cd225a00c1b14[8d829f5]]
+
+.示例 15 PostgreSQL 18 的输出
+[listing]
+----
+postgres=> \pset null
+Null display is "NULL".
+postgres=> SELECT JSON_ARRAY(SELECT i FROM (VALUES (1), (2), (NULL), (4)) foo(i)
+WHERE i > 4) ;
+ json_array
+------------
+ NULL
+(1 row)
+----
+
+
+// 原 PDF 第 17 页
+
+.示例 16 PostgreSQL 19 的输出
+[listing]
+----
+postgres=> SELECT JSON_ARRAY(SELECT i FROM (VALUES (1), (2), (NULL), (4)) foo(i)
+WHERE i > 4) ;
+ json_array
+------------
+ []
+(1 row)
+----
+
+
+// 原 PDF 第 18 页
+
+== 3. 新特性详解
+
+=== 3.1. 架构
+
+本节介绍 PostgreSQL 19 的架构改进及相关特性。
+
+==== 3.1.1. 系统目录变更
+
+以下系统目录和视图已更改。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commitdiff;h=228c3708685542d34e6f02c74240656327a5c622;hp=039f7ee0fe9a25cf26d915d4b68091e080c6c6ec[228c370], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=167ed8082f40ee1f3f4cd18cf02bd6d17df57dab[167ed80], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=fd5a1a0c3e566f7fc860838084466a1c25944281[fd5a1a0], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=deb674454c5cb7ecabecee2e04ca929eee570df4[deb6744], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b71bae41a0cdda879db39d9946d2cc4af910bed1[b71bae4], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a5b543258aa29e181abe59b3183b685650d24651[a5b5432], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a850be2fe653b3b529969946c1cefe0fd9e34a8d[a850be2], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=185e304263347d0979832f7a08a812872d136b18[185e304], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d3b6183dd988928dd369b4b7d641917e77f1ae4e[d3b6183], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=96b37849734673e7c82fb86c4f0a46a28f500ac8[96b3784], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f9a09aa2952039a9956b44d929b9df74d62a4cd4[f9a09aa], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f6a4c498dcf6f05b4ef79051e95de12cc48bdeee[f6a4c49], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=3edaf29fa5e0d4fd6419c7eb73fd6df5b0406789[3edaf29], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=76b78721ca49c16dfcbfbd2f4f87fcdb2db2bbb6[76b7872], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e68b6adad96d414fdf24e072fdb1d41fb4b8f0b7[e68b6ad], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5db6a344abc2dfbc5df454cd93a096443ea4dd3e[5db6a34], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ab40db3852dfa093b64c9266dd372fee414e993f[ab40db3], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=0d789520619803cf6629ebf980e116d733b6756f[0d78952], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f3c9e341cdf167ae3378e74e770558e81f9aa48e[f3c9e34], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=c257ba83971892723c5c89955ab0dd1ef7c077d8[c257ba8], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a36164e7465fd1e10e94569e9c1c07656e38a9de[a36164e], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=307447e6dbc035c0e6e7a8ce9cee704a3b710ee9[307447e], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=fb80f388f4a140934f51f68578ba321152332ce7[fb80f38], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ac58465e0618941842439eb3f5a2cf8bebd5a3f1[ac58465], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=723619eaa3a85f32ce8c2d32c063da26f89ca8d2[723619e], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8fe315f18d4181d37385c8e62ea3009084ba303a[8fe315f], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=3b88e50d6c2ef972748378a10fc444efae90ed14[3b88e50], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4019f725f5d43f37b23222d06d20e3da1038d373[4019f72], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=01d485b142e4c89aef79da9fd60f203c1bd4458b[01d485b], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=87f61f0c82806b7e4201f15bd77920e9e7108b11[87f61f0]]
+
+.表 4 新增的系统目录和视图
+[cols="212,440", options="header"]
+|===
+|系统目录／视图名称
+|说明
+
+|pg\_dsm\_registry\_allocations
+|提供动态共享内存（DSM）的相关信息
+
+|pg\_publication\_sequences
+|发布（PUBLICATION）所包含的序列
+
+|pg\_stat\_autovacuum\_scores
+|各表的 VACUUM 评分数据
+
+|pg\_stat\_lock
+|锁状态的运行时统计信息
+
+|pg\_stat\_progress\_repack
+|REPACK 语句的进度报告
+
+|pg\_stat\_recovery
+|启动进程的恢复状态报告
+
+|===
+
+
+.表 5 新增列的系统目录／视图
+[cols="180,128,95,249", options="header"]
+|===
+|系统目录／视图名称
+|新增列
+|数据类型
+|说明
+
+|pg\_available\_extensions
+|location
+|text
+|存放扩展模块的目录
+
+|pg\_available\_extension\_ +
+versions
+|location
+|text
+|存放扩展模块的目录
+
+|pg\_foreign\_data\_wrapper
+|fdwconnection
+|oid
+|外部数据包装器连接函数的 OID
+
+|pg\_publication
+|puballsequences
+|boolean
+|是否指定了 FOR ALL SEQUENCES
+
+|pg\_publication\_rel
+|prexcept
+|boolean
+|是否为复制排除表
+
+|pg\_range
+|rngconstruct2
+|regproc
+|双参数构造函数的 OID
+
+|===
+
+
+
+// 原 PDF 第 19 页
+
+// 续前一 PDF 页的表格。
+[cols="180,128,95,249", options="header"]
+|===
+|系统目录／视图名称
+|新增列
+|数据类型
+|说明
+
+|
+|rngconstruct3
+|regproc
+|三参数构造函数的 OID
+
+|
+|rngmltconstruct0
+|regproc
+|无参数多范围构造函数的 OID
+
+|
+|rngmltconstruct1
+|regproc
+|单参数多范围构造函数的 OID
+
+|
+|rngmltconstruct2
+|regproc
+|双参数多范围构造函数的 OID
+
+|pg\_replication\_slots
+|slotsync\_skip\_re +
+ason
+|text
+|跳过复制槽同步的原因
+
+|pg\_stats
+|tableid
+|oid
+|表的 OID
+
+|
+|attnum
+|smallint
+|列数
+
+|pg\_stats\_ext
+|tableid
+|oid
+|表的 OID
+
+|
+|statistics\_id
+|oid
+|扩展统计信息对象的 OID
+
+|pg\_stats\_ext\_exprs
+|tableid
+|oid
+|表的 OID
+
+|
+|statistics\_id
+|oid
+|扩展统计信息对象的 OID
+
+|
+|range\_length\_his +
+togram
+|anyarray
+|非空范围长度的直方图
+
+|
+|range\_empty\_fra +
+c
+|real
+|空值的比例
+
+|
+|range\_bounds\_hi +
+stogram
+|anyarray
+|范围上下界的直方图
+
+|pg\_stat\_database\_conflict +
+s
+|stats\_reset
+|timestamptz
+|数据重置时间戳
+
+|pg\_stat\_progress\_analyze
+|started\_by
+|text
+|ANALYZE 的触发方式（manual、autovacuum）
+
+|pg\_stat\_progress\_baseba +
+ckup
+|backup\_type
+|text
+|备份类型（全量或增量）
+
+|pg\_stat\_progress\_vacuu +
+m
+|mode
+|text
+|VACUUM 执行模式（normal、aggressive、failsafe）
+
+|
+|started\_by
+|text
+|VACUUM 的触发方式（manual、autovacuum、autovacuum\_wraparound）
+
+|pg\_stat\_replication\_slots
+|mem\_exceeded\_ +
+count
+|bigint
+|解码内存使用量超过以下参数限制的次数：
+
+|===
+
+
+
+// 原 PDF 第 20 页
+
+// 续前一 PDF 页的表格。
+[cols="180,128,95,249", options="header"]
+|===
+|系统目录／视图名称
+|新增列
+|数据类型
+|说明
+
+|
+|
+|
+|logical\_decoding\_work\_mem
+
+|
+|slotsync\_skip\_co +
+unt
+|bigint
+|跳过复制槽同步的次数
+
+|
+|slotsync\_last\_ski +
+p
+|timestamptz
+|最近一次跳过复制槽同步的时间戳
+
+|pg\_stat\_subscription\_stat +
+s
+|confl\_update\_del +
+eted
+|bigint
+|待更新记录已在其他源端删除的次数
+
+|
+|sync\_seq\_error\_c +
+ount
+|bigint
+|序列同步错误次数
+
+|
+|sync\_table\_error +
+\_count
+|bigint
+|表同步错误次数
+
+|pg\_stat\_user\_functions
+|stats\_reset
+|timestamptz
+|统计信息重置时间戳
+
+|pg\_stat\_wal
+|wal\_fpi\_bytes
+|numeric
+|整页写入的字节数
+
+|pg\_subscription
+|subretaindeadtup +
+les
+|boolean
+|是否启用 update\_deleted 检测
+
+|
+|submaxretention
+|int
+|死元组的最长保留时间
+
+|
+|subretentionactiv +
+e
+|boolean
+|是否保留死元组
+
+|
+|subserver
+|oid
+|用于连接发布端的 FOREIGN SERVER 的 OID
+
+|
+|subwalrcvtimeou +
+t
+|text
+|WAL 接收进程超时时间
+
+|pg\_stat\_\{all\|sys\|user}\_\{ta +
+bles\|indexes}
+|stats\_reset
+|timestamptz
+|统计信息重置时间戳
+
+|pg\_statio\_\{all\|sys\|user}\_ +
+\{tables\|indexes}
+|stats\_reset
+|timestamptz
+|统计信息重置时间戳
+
+|===
+
+
+.表 6 pg\_catalog 模式中删除了列的视图
+[cols="191,128,333", options="header"]
+|===
+|系统目录／视图名称
+|删除的列
+|说明
+
+|pg\_stat\_subscription\_stats
+|sync\_error\_count
+|重命名为 sync\_table\_error\_count
+
+|===
+
+
+
+// 原 PDF 第 21 页
+
+.表 7 内容发生变化的系统目录／视图
+[cols="159,493", options="header"]
+|===
+|系统目录／视图名称
+|说明
+
+|pg\_aggregate
+|aggtransspace 列允许为负值，用于无法预测转换状态大小的情况，例如 array\_agg 函数。
+
+|pg\_subscription\_rel
+|新增待复制序列的相关信息
+
+|pg\_stat\_wal\_receiver
+|status 列中可能出现“connecting”状态
+
+|===
+
+
+*pg\_dsm\_registry\_allocations 视图*
+
+pg\_dsm\_registry\_allocations 视图提供动态共享内存（DSM）的相关信息。只有具有 SUPERUSER 权限或属于 pg\_read\_all\_stats 角色的用户才能访问此视图。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=167ed8082f40ee1f3f4cd18cf02bd6d17df57dab[167ed80]]
+
+.表 8 pg\_dsm\_registry\_allocations 视图的结构
+[cols="117,95,440", options="header"]
+|===
+|列名
+|数据类型
+|说明
+
+|name
+|text
+|条目名称
+
+|type
+|text
+|条目类型，返回值包括 segment、area 和 hash。
+
+|size
+|bigint
+|条目大小
+
+|===
+
+
+.示例 17 查询 pg\_dsm\_registry\_allocations 视图
+[listing]
+----
+postgres=# SELECT * FROM pg_dsm_registry_allocations ;
+    name     | type   | size
+-------------+---------+------
+ autoprewarm | segment |   44
+(1 row)
+----
+
+*pg\_stat\_lock 视图*
+
+pg\_stat\_lock 视图提供锁持续时间的累计信息，所有用户均可访问此视图。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4019f725f5d43f37b23222d06d20e3da1038d373[4019f72], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=c776550e4662385b0ebeac653ae86755008d29f3[c776550]]
+
+
+// 原 PDF 第 22 页
+
+.表 9 pg\_stat\_lock 视图的结构
+[cols="138,127,387", options="header"]
+|===
+|列名
+|数据类型
+|说明
+
+|locktype
+|text
+|锁类型
+
+|waits
+|bigint
+|总等待次数
+
+|wait\_time
+|double precision
+|总等待时间
+
+|fastpath\_exceeded
+|bigint
+|无法通过快速路径获取锁的次数
+
+|stats\_reset
+|timestamp with +
+time zone
+|统计信息重置时间戳
+
+|===
+
+
+.示例 18 查询 pg\_stat\_lock 视图
+[listing]
+----
+postgres=# SELECT locktype, waits, wait_time, fastpath_exceeded FROM
+                 pg_stat_lock ;
+     locktype     | waits | wait_time | fastpath_exceeded
+------------------+-------+-----------+-------------------
+ relation         |     1 |       1000 |               0
+ extend           |     0 |          0 |               0
+ frozenid         |     0 |          0 |               0
+ page             |     0 |          0 |               0
+ tuple            |     0 |          0 |               0
+ transactionid    |     0 |          0 |               0
+ virtualxid       |     0 |          0 |               0
+ spectoken        |     0 |          0 |               0
+ object           |     0 |          0 |               0
+ userlock         |     0 |          0 |               0
+ advisory         |     0 |          0 |               0
+ applytransaction |     0 |          0 |               0
+(12 rows)
+----
+
+*pg\_stat\_progress\_repack 视图*
+
+通过 pg\_stat\_progress\_repack 视图可实时监控 REPACK 语句的执行状态。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ac58465e0618941842439eb3f5a2cf8bebd5a3f1[ac58465]]
+
+
+// 原 PDF 第 23 页
+
+.表 10 pg\_stat\_progress\_repack 视图的结构
+[cols="159,96,397", options="header"]
+|===
+|列名
+|数据类型
+|说明
+
+|pid
+|integer
+|后端服务进程的进程 ID
+
+|datid
+|oid
+|数据库的 OID
+
+|datname
+|name
+|数据库名称
+
+|relid
+|oid
+|REPACK 语句目标对象的 OID
+
+|command
+|text
+|SQL 语句（REPACK、VACUUM FULL 等）
+
+|phase
+|text
+|处理阶段
+
+|repack\_index\_relid
+|oid
+|正在处理的索引的 OID
+
+|heap\_tuples\_scanned
+|bigint
+|已扫描的元组数
+
+|heap\_tuples\_written
+|bigint
+|已写入的元组数
+
+|heap\_blks\_total
+|bigint
+|表中的块数
+
+|heap\_blks\_scanned
+|bigint
+|已扫描的块数
+
+|index\_rebuild\_count
+|bigint
+|索引重建次数
+
+|===
+
+
+.示例 19 查询 pg\_stat\_progress\_repack 视图
+[listing]
+----
+postgres=> SELECT * FROM pg_stat_progress_repack ;
+-[ RECORD 1 ]--------+------------------
+pid                   | 53203
+datid                 | 5
+datname               | postgres
+relid                 | 16390
+command               | REPACK
+phase                 | seq scanning heap
+repack_index_relid    | 0
+heap_tuples_scanned   | 4141595
+heap_tuples_inserted | 4141595
+heap_tuples_updated   | 0
+heap_tuples_deleted   | 0
+heap_blks_total       | 54055
+heap_blks_scanned     | 22387
+index_rebuild_count   | 0
+----
+
+
+// 原 PDF 第 24 页
+
+*pg\_stat\_recovery 视图*
+
+pg\_stat\_recovery 视图提供备用数据库的恢复状态。具有 SUPERUSER 权限或属于 pg\_monitor 角色的用户可以查询此视图。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=01d485b142e4c89aef79da9fd60f203c1bd4458b[01d485b]]
+
+.表 11 pg\_stat\_recovery 视图的结构
+[cols="191,149,312", options="header"]
+|===
+|列名
+|数据类型
+|说明
+
+|promote\_triggered
+|boolean
+|是否发生主库提升
+
+|last\_replayed\_read\_lsn
+|pg\_lsn
+|最近一次重放的 WAL 起始位置
+
+|last\_replayed\_end\_lsn
+|pg\_lsn
+|最近一次重放的 WAL 结束位置
+
+|last\_replayed\_tli
+|integer
+|最近一次重放的时间线
+
+|replay\_end\_lsn
+|pg\_lsn
+|当前正在重放的记录在 WAL 日志中的位置
+
+|replay\_end\_tli
+|integer
+|已重放 WAL 记录所属的时间线
+
+|recovery\_last\_xact\_time
+|timestamp with time +
+zone
+|最近一次事务提交的时间戳
+
+|current\_chunk\_start\_time
+|timestamp with time +
+zone
+|启动进程观测到的时间
+
+|pause\_state
+|text
+|恢复暂停状态
+
+|===
+
+
+.示例 20 查询 pg\_stat\_recovery 视图
+[listing]
+----
+postgres=# SELECT * FROM pg_stat_recovery ;
+-[ RECORD 1 ]------------+-----------------------------
+promote_triggered        | f
+last_replayed_read_lsn   | 0/030005D8
+last_replayed_end_lsn    | 0/03000610
+last_replayed_tli        | 1
+replay_end_lsn           | 0/03000610
+replay_end_tli           | 1
+recovery_last_xact_time | 2026-11-20 14:43:09.97718+09
+current_chunk_start_time | 2026-11-20 14:45:43.83114+09
+pause_state              | not paused
+----
+
+==== 3.1.2. 逻辑复制增强
+
+逻辑复制新增了以下特性。
+
+
+// 原 PDF 第 25 页
+
+*序列复制*
+
+逻辑复制现已支持序列复制。在发布端，创建发布时指定 ALL SEQUENCES 子句。发布所包含的序列名称存储在 pg\_publication\_sequences 视图中。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5509055d6956745532e65ab218e15b99d87d66ce[5509055]]
+
+.示例 21 创建包含序列的发布
+[listing]
+----
+postgres=# CREATE PUBLICATION pub1 FOR ALL SEQUENCES ;
+CREATE PUBLICATION
+postgres=# SELECT * FROM pg_publication_sequences ;
+ pubname | schemaname | sequencename
+---------+------------+--------------
+ pub1     | public   | seq01
+(1 row)
+----
+
+在订阅端，先创建需要复制的序列，再创建订阅。目标序列存储在 pg\_subscription\_rel 视图中。
+
+.示例 22 创建订阅
+[listing]
+----
+postgres=# CREATE SUBSCRIPTION sub1 CONNECTION
+                'host=dbsvr1 port=5432 dbname=postgres' PUBLICATION pub1 ;
+NOTICE:   created replication slot "sub1" on publisher
+CREATE SUBSCRIPTION
+postgres=# SELECT * FROM pg_subscription_rel ;
+ srsubid | srrelid | srsubstate | srsublsn
+---------+---------+------------+------------
+   16390 |    16389 | r          | 0/030659C0
+(1 row)
+----
+
+要同步序列值，请在订阅端执行 ALTER SUBSCRIPTION REFRESH SEQUENCES 语句。
+
+
+// 原 PDF 第 26 页
+
+.示例 23 同步序列值
+[listing]
+----
+postgres=# SELECT setval('seq01', 1) ;
+ setval
+--------
+     1
+(1 row)
+
+
+postgres=# ALTER SUBSCRIPTION sub1 REFRESH SEQUENCES ;
+ALTER SUBSCRIPTION
+postgres=# SELECT nextval('seq01') ;
+ nextval
+---------
+     11
+(1 row)
+----
+
+*CREATE SUBSCRIPTION 语句中的 SERVER 子句*
+
+以前，连接发布端所需的信息直接在 CREATE SUBSCRIPTION 语句的 CONNECTION 子句中指定。在 PostgreSQL 19 中，可以在 SERVER 子句中指定已有的 SERVER 对象。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8185bb53476378443240d57f7d844347d5fae1bf[8185bb5]]
+
+.示例 24 指定 SERVER 子句
+[listing]
+----
+postgres=# CREATE EXTENSION postgres_fdw ;
+CREATE EXTENSION
+postgres=# CREATE SERVER dbsvr1 FOREIGN DATA WRAPPER postgres_fdw OPTIONS
+                (host 'dbsvr1', port '5432', dbname 'postgres') ;
+CREATE SERVER
+postgres=# CREATE USER MAPPING FOR PUBLIC SERVER dbsvr1 OPTIONS
+                (user 'postgres', password '<<Password>>') ;
+CREATE USER MAPPING
+postgres=# CREATE SUBSCRIPTION sub1 SERVER dbsvr1 PUBLICATION pub1 ;
+NOTICE:   created replication slot "sub1" on publisher
+CREATE SUBSCRIPTION
+----
+
+
+// 原 PDF 第 27 页
+
+*指定排除表*
+
+对于使用 ALL TABLES 子句的发布，可以通过 EXCEPT 子句指定不参与复制的表。EXCEPT 子句可用于 CREATE PUBLICATION 或 ALTER PUBLICATION 语句。pg\_publication\_rel 系统目录新增 prexcept 列，用于标识排除表。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5984ea868eeeb202bddedfbdaca81adfe7ea6779[5984ea8], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=fd366065e06ae953c4f2d973d5c5f0474f3b87b6[fd36606], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=493f8c6439cf64d75883c650b5dd573d8fe0664b[493f8c6]]
+
+.示例 25 指定排除表
+[listing]
+----
+postgres=# CREATE PUBLICATION pub1 FOR ALL TABLES EXCEPT (TABLE extable1) ;
+CREATE PUBLICATION
+postgres=# SELECT * FROM pg_publication_rel ;
+  oid | prpubid | prrelid | prexcept | prqual | prattrs
+-------+---------+---------+----------+--------+---------
+ 16414 |   16413 |   16402 | t        |         |
+(1 row)
+----
+
+*订阅选项 retain\_dead\_tuples*
+
+订阅新增 retain\_dead\_tuples 选项。启用此选项后，订阅端会保留已删除的元组，直至远程事务完成。将 retain\_dead\_tuples 设为“true”时，还必须将 track\_commit\_timestamp 参数设为“true”（默认值为“false”）。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=228c3708685542d34e6f02c74240656327a5c622[228c370]]
+
+.示例 26 设置 retain\_dead\_tuples 选项
+[listing]
+----
+postgres=# CREATE SUBSCRIPTION sub1 CONNECTION 'port=5432 dbname=postgres'
+                PUBLICATION pub1 WITH (RETAIN_DEAD_TUPLES = TRUE) ;
+NOTICE:   created replication slot "sub1" on publisher
+CREATE SUBSCRIPTION
+postgres=# SELECT subname, subretaindeadtuples FROM pg_subscription ;
+-[ RECORD 1 ]-------+-----
+subname               | sub1
+subretaindeadtuples | t
+----
+
+如果将 retain\_dead\_tuples 选项设为“on”，订阅端会自动创建名为 pg\_conflict\_detection 的物理复制槽。
+
+
+// 原 PDF 第 28 页
+
+.示例 27 自动创建的复制槽
+[listing]
+----
+postgres=# SELECT slot_name, slot_type, temporary, active FROM
+               pg_replication_slots ;
+       slot_name      | slot_type | temporary | active
+-----------------------+-----------+-----------+--------
+ pg_conflict_detection | physical | f         | t
+(1 row)
+----
+
+*订阅选项 max\_retention\_duration*
+
+订阅新增 max\_retention\_duration 选项。在启用 retain\_dead\_tuples 的环境中，该选项设置不可清除的事务 ID 的最长保留时间。超过此阈值后，应用工作进程将停止保留冲突检测信息。可通过 pg\_subscription 系统目录的 submaxretention 列查看该选项的设置。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a850be2fe653b3b529969946c1cefe0fd9e34a8d[a850be2]]
+
+.示例 28 设置 max\_retention\_duration 选项
+[listing]
+----
+postgres=# CREATE SUBSCRIPTION sub1 CONNECTION 'port=5432 dbname=postgres'
+PUBLICATION pub1 WITH (MAX_RETENTION_DURATION = 10, RETAIN_DEAD_TUPLES =
+TRUE) ;
+NOTICE:   created replication slot "sub1" on publisher
+CREATE SUBSCRIPTION
+postgres=# SELECT subname, submaxretention, subretentionactive FROM
+                pg_subscription ;
+ subname | submaxretention | subretentionactive
+---------+-----------------+--------------------
+ sub1     |             10 | t
+(1 row)
+----
+
+*检测解码内存使用量*
+
+pg\_stat\_replication\_slots 视图新增 mem\_exceeded\_count 列，记录逻辑解码所用内存超过 logical\_decoding\_work\_mem 参数限制的次数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d3b6183dd988928dd369b4b7d641917e77f1ae4e[d3b6183]]
+
+
+// 原 PDF 第 29 页
+
+.示例 29 查询 pg\_stat\_replication\_slots 视图
+[listing]
+----
+postgres=# SELECT slot_name, mem_exceeded_count FROM
+               pg_stat_replication_slots ;
+-[ RECORD 1 ]------+-----
+slot_name          | sub1
+mem_exceeded_count | 0
+----
+
+*冲突检测*
+
+当订阅端的更新操作与本地删除操作冲突时，现在可以检测到 update\_deleted 冲突。要使用此功能，必须在订阅端启用 retain\_dead\_tuples 选项。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=fd5a1a0c3e566f7fc860838084466a1c25944281[fd5a1a0]]
+
+*自动调整 WAL 级别*
+
+即使 wal\_level 参数设为默认值“replica”，创建逻辑复制槽时，WAL 输出级别也会自动切换为“logical”。新增内部参数 effective\_wal\_level 用于表示此状态。删除所有逻辑复制槽后，effective\_wal\_level 的值会恢复原状。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=67c20979ce72b8c236622e5603f9775968ff501c[67c2097]]
+
+
+// 原 PDF 第 30 页
+
+.示例 30 自动更新 WAL 输出级别
+[listing]
+----
+postgres=# SHOW wal_level ;
+ wal_level
+-----------
+ replica
+(1 row)
+
+
+postgres=# SHOW effective_wal_level ;
+ effective_wal_level
+---------------------
+ replica
+(1 row)
+
+
+postgres=# SELECT
+           pg_create_logical_replication_slot('slot1', 'test_decoding') ;
+ slot_name |      lsn
+-----------+------------
+ slot1       | 0/95033BD8
+(1 row)
+
+
+postgres=# SHOW effective_wal_level ;
+ effective_wal_level
+---------------------
+ logical
+(1 row)
+----
+
+==== 3.1.3. SSL/SNI
+
+PostgreSQL 服务端现已支持 SSL 服务器名称指示（SNI）。将 ssl\_sni 参数设为“on”即可启用此功能，默认值为“off”。使用数据库集簇中的 pg\_hosts.conf 文件配置 SNI，在文件中逐行填写以下条目。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4f433025f666fa4a6209f0e847715767fb1c7ace[4f43302]]
+
+
+// 原 PDF 第 31 页
+
+.表 12 pg\_hosts.conf 文件的内容
+[cols="276,234,142", options="header"]
+|===
+|配置项
+|说明
+|备注
+
+|HOSTNAME
+|主机名（必填）
+|
+
+|SSL CERTIFICATE
+|SSL 证书文件（必填）
+|
+
+|SSL KEY
+|SSL 私钥文件（必填）
+|
+
+|SSL CA
+|SSL 认证文件（可选）
+|
+
+|PASSPHRASE COMMAND
+|口令（可选）
+|
+
+|PASSPHRASE COMMAND RELOAD
+|重新加载口令（可选）
+|
+
+|===
+
+
+==== 3.1.4. 角色
+
+pg\_read\_all\_data 和 pg\_write\_all\_data 现在支持读写大对象。在先前版本中，此类操作会出现“ERROR: permission denied for large object \{OID}”错误。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d98197602790e60ddb63e491cd9768ab9fc410ed[d981976]]
+
+
+// 原 PDF 第 32 页
+
+.示例 31 大对象权限
+[listing]
+----
+postgres=# SELECT lo_create(-1) ;
+ lo_create
+------------
+ 4294967295
+(1 row)
+
+
+postgres=# SELECT lo_put(4294967295, 1, E'\\xaa') ;
+ lo_put
+--------
+
+
+(1 row)
+
+
+postgres=# GRANT pg_read_all_data TO user1 ;
+GRANT ROLE
+postgres=# \connect postgres user1
+You are now connected to database "postgres" as user "user1".
+postgres=> SELECT lo_get(4294967295) ;
+ lo_get
+--------
+ \x00aa
+(1 row)
+----
+
+==== 3.1.5. Libpq
+
+新增或增强了以下 API。
+
+*连接字符串选项 oauth\_ca\_file*
+
+连接字符串新增 oauth\_ca\_file 选项，用于指定 OAuth 证书。PGOAUTHCAFILE 环境变量现在也可在非调试模式下使用。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=993368113c432832862db29f927c206dab0c0b8a[9933681]]
+
+
+// 原 PDF 第 33 页
+
+*获取版本信息*
+
+新增 get\_pg\_version 函数，用于从 PG\_VERSION 文件获取版本信息。pg\_resetwal、pg\_combinebackup、pg\_createsubscriber 和 pg\_upgrade 等命令使用此函数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=cd0be131ba6f7e8b1323d188db20d15c2504b021[cd0be13]]
+
+*其他 API*
+
+新增了以下 API。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=fe07100e82b096d3c848cace790d4b4daf0c4131[fe07100], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=750816971b35270971dd77f37ed1e9655fce4ed9[7508169], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e533524b23b8dd504d38c09c9f84b38289ca635d[e533524], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b8d76858353e40f888c809eb14a974cf13bf23ab[b8d7685]]
+
+.表 13 新增的 API 名称
+[cols="159,493", options="header"]
+|===
+|API 名称
+|说明
+
+|pg\_database\_locale
+|获取数据库的默认区域设置
+
+|GetNamedDSA
+|分配 DSA
+
+|GetNamedDSHash
+|分配 DSA 哈希
+
+|ParallelSlotSetIdle
+|将 ParallelSlot 标记为空闲
+
+|PQgetThreadLock
+|获取当前线程的锁信息
+
+|===
+
+
+==== 3.1.6. I/O 处理
+
+PostgreSQL 19 对 I/O 处理进行了以下改进。
+
+*异步 I/O 工作进程自动伸缩*
+
+I/O 工作进程数量现在会随负载自动增减。运行中的 I/O 工作进程数量由以下参数决定：I/O 队列增长时增加工作进程；工作进程空闲达到一定时间后将停止。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d1c01b79d4ae90e52bf9db9c05c9de17b7313e85[d1c01b7]]
+
+.表 14 I/O 工作进程相关参数
+[cols="191,266,195", options="header"]
+|===
+|参数名
+|说明
+|默认值
+
+|io\_min\_workers
+|I/O 工作进程的最小数量
+|2
+
+|io\_max\_workers
+|I/O 工作进程的最大数量
+|8
+
+|io\_worker\_idle\_timeout
+|工作进程终止前允许的空闲时间
+|60s
+
+|io\_worker\_launch\_interval
+|启动工作进程的时间间隔
+|100ms
+
+|===
+
+
+*流式 I/O 增强*
+
+PostgreSQL 19 扩大了流式 I/O 的适用范围。
+
+
+// 原 PDF 第 34 页
+
+* BRIN 索引的 VACUUM 操作 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a6eac2273e6e762003e763f45b880261fbd473a4[a6eac22]]
+
+* 哈希索引删除数据时的读取操作 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=bfa3c4f106b1fb858ead1c8f05332f09d34f664a[bfa3c4f]]
+
+* Contrib 模块 bloom 中的索引读取 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4c910f3bbe92aa4e84ff15fa27b4de2da0d7ae50[4c910f3], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d841ca2d149666b823525e7f5258efd9ef9d7fb1[d841ca2]]
+
+* Contrib 模块 pgstattuple 中的索引读取 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=213f0079b3415ad8f5f0a62d119ed1f0a448ad8f[213f007]]
+
+*异步 I/O 处理改进*
+
+使用 io\_uring 作为 I/O 方法时，读取不超过 4 个块的操作现改为采用同步 I/O。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a9ee66881744d67193b56964b8398e5f83130956[a9ee668], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8ca147d582a5a9f3345478654408c46314758b50[8ca147d], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f63ca3379025ee4547865182da6cae14aec35d58[f63ca33]]
+
+==== 3.1.7. 自动 VACUUM
+
+自动 VACUUM 处理新增了以下特性。
+
+*使用并行工作进程*
+
+现在可以在自动 VACUUM 操作期间使用并行工作进程，其处理方式与 VACUUM (PARALLEL) 语句相同。工作进程的最大数量由 autovacuum\_max\_parallel\_workers 参数决定，该参数的默认值为 0。要按表设置并行工作进程数量，请修改 autovacuum\_parallel\_workers 表属性。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1ff3180ca0169556984ab83759477f593129794d[1ff3180], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=2a3d2f9f68da0c430c497bf29f60373f5214307d[2a3d2f9]]
+
+.示例 32 指定并行工作进程数量
+[listing]
+----
+postgres=> ALTER TABLE data1 SET (autovacuum_parallel_workers = 2) ;
+ALTER TABLE
+----
+
+可通过自动 VACUUM 日志确认并行工作进程是否已启动。
+
+.示例 33 自动 VACUUM 日志
+[listing]
+----
+LOG: automatic vacuum of table "postgres.public.data1": index scans: 1
+…
+index scan needed: 5406 pages from table (100.00% of total) had 500000 dead …
+parallel workers: index vacuum: 1 planned, 1 launched in total
+…
+----
+
+
+// 原 PDF 第 35 页
+
+*通过评分确定优先级*
+
+PostgreSQL 19 引入评分机制，以确定自动 VACUUM 操作的执行顺序。优先处理偏离 VACUUM 和 ANALYZE 触发阈值最多的表。新增的 pg\_stat\_autovacuum\_scores 视图提供评分信息。例如，UPDATE 语句更新了 100 个元组，而 VACUUM 阈值为 80，则评分为 1.25。将该值乘以下列相应权重参数，即得到实际评分。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=87f61f0c82806b7e4201f15bd77920e9e7108b11[87f61f0]]
+
+.表 15 评分相关参数
+[cols="308,106,238", options="header"]
+|===
+|参数名
+|默认值
+|说明
+
+|autovacuum\_analyze\_score\_weight
+|1.0
+|ANALYZE 评分权重
+
+|autovacuum\_freeze\_score\_weight
+|1.0
+|FREEZE 评分权重
+
+|autovacuum\_multixact\_freeze\_score\_weight
+|1.0
+|多事务 FREEZE 评分权重
+
+|autovacuum\_vacuum\_insert\_score\_weight
+|1.0
+|由插入操作触发的 VACUUM 评分权重
+
+|autovacuum\_vacuum\_score\_weight
+|1.0
+|VACUUM 评分权重
+
+|===
+
+
+pg\_stat\_autovacuum\_scores 视图的结构如下。
+
+.表 16 pg\_stat\_autovacuum\_scores 视图的结构
+[cols="159,128,365", options="header"]
+|===
+|列名
+|数据类型
+|说明
+
+|relid
+|oid
+|表的 OID
+
+|schemaname
+|name
+|模式名称
+
+|relname
+|name
+|表名
+
+|score
+|double precision
+|各分项评分中的最大值
+
+|xid\_score
+|double precision
+|事务 ID 年龄评分
+
+|mxid\_score
+|double precision
+|多事务 ID 年龄评分
+
+|vacuum\_score
+|double precision
+|VACUUM 评分
+
+|vacuum\_insert\_score
+|double precision
+|由插入操作触发的 VACUUM 评分
+
+|analyze\_score
+|double precision
+|ANALYZE 评分
+
+|do\_vacuum
+|boolean
+|autovacuum 是否会对该表执行 VACUUM
+
+|do\_analyze
+|boolean
+|autovacuum 是否会对该表执行 ANALYZE
+
+|for\_wraparound
+|boolean
+|autovacuum 是否会为防止事务 ID 回卷而对该表执行 VACUUM
+
+|===
+
+
+
+// 原 PDF 第 36 页
+
+.示例 34 查询 pg\_stat\_autovacuum\_scores 视图
+[listing]
+----
+postgres=> SELECT * FROM pg_stat_autovacuum_scores WHERE relname='data1' ;
+-[ RECORD 1 ]-------+------------------
+relid               | 16385
+schemaname          | public
+relname             | data1
+score               | 9.99000999000999
+xid_score           | 2e-08
+mxid_score          | 0
+vacuum_score        | 4.997501249375312
+vacuum_insert_score | 0
+analyze_score       | 9.99000999000999
+do_vacuum           | t
+do_analyze          | t
+for_wraparound      | f
+----
+
+==== 3.1.8. 钩子
+
+规划器新增了以下钩子。
+
+*planner\_setup\_hook、planner\_shutdown\_hook 钩子*
+
+新增 planner\_setup\_hook 和 planner\_shutdown\_hook 钩子，分别在初始化 PlannerGlobal 对象时和销毁该对象之前执行。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=94f3ad3961a2cb32d30c79f01a70db4caff13318[94f3ad3], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=0f4c8d33d49da012a04076159a008c9fa80bcc47[0f4c8d3]]
+
+*joinrel\_setup\_hook、join\_path\_setup\_hook 钩子*
+
+新增 joinrel\_setup\_hook 和 join\_path\_setup\_hook 钩子，前者在创建表连接关系（joinrel）时执行，后者在向 joinrel 添加路径时执行。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4020b370f214315b8c10430301898ac21658143f[4020b37]]
+
+==== 3.1.9. 性能改进
+
+通过调整处理器指令和排序算法实现了性能改进。
+
+
+// 原 PDF 第 37 页
+
+*排序*
+
+部分排序算法由快速排序改为基数排序。待排序项少于 40 个时，仍使用快速排序。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ef3c3cf6d021ff9884c513afd850a9fe85cad736[ef3c3cf]]
+
+*内部函数 hex\_encode / hex\_decode*
+
+hex\_encode 和 hex\_decode 函数现已支持 x86-64 和 Aarch64 架构的 SIMD 指令。预计输入值越大，性能提升越明显。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ec8719ccbfcd78c6b40b5f2b94f60769f3bd08aa[ec8719c]]
+
+*数据页校验和*
+
+如果可用，则使用 AVX2 指令计算数据页校验和。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5e13b0f240397b210a0af11f83204d0b4f1713c2[5e13b0f]]
+
+*CRC32C*
+
+如果 Arm v8 处理器支持 Crypto Extension，则使用该扩展计算 CRC32C。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=fbc57f2bc2ee498958a4c5326002af39dd99c90b[fbc57f2]]
+
+*COPY FROM 语句*
+
+通过使用 SIMD 指令检查特殊字符是否存在，提高了性能。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e0a3a3fd5361913502ff696ecf47770ca55975ae[e0a3a3f]]
+
+==== 3.1.10. 日志输出
+
+自动 ANALYZE 操作生成的日志现在包含整页镜像的字节数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ad25744f436ed7809fc754e1a44630b087812fbc[ad25744]]
+
+.示例 35 自动 ANALYZE 日志
+[listing]
+----
+LOG: automatic analyze of table "postgres.public.data1"
+        avg read rate: 1.486 MB/s, avg write rate: 0.255 MB/s
+        buffer usage: 10994 hits, 35 reads, 6 dirtied
+        WAL usage: 14 records, 3 full page images, 27293 bytes, 24576 full page
+image bytes, 0 buffers full
+        system usage: CPU: user: 0.03 s, system: 0.01 s, elapsed: 0.18 s
+----
+
+==== 3.1.11. OAuth 身份验证
+
+OAuth 身份验证新增了以下特性。
+
+
+// 原 PDF 第 38 页
+
+*pg\_hba.conf 文件设置*
+
+现在可以在 pg\_hba.conf 选项中指定 OAuth 验证器信息。以下是手册中的 pg\_hba.conf 示例。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b977bd308a09e8a70db1776db80e8abd84ca2b7e[b977bd3]]
+
+.示例 36 pg\_hba.conf 文件中的 OAuth 设置
+[listing]
+----
+hostssl   postgres   admin   0.0.0.0/0 oauth issuer=https://admin.example.com \
+                                               scope="pg-admin openid email" \
+                                               map=oauth-email \
+                                               validator=my_validator \
+                                               validator.foo="admin access" \
+     validator.bar=https://magic.example.com
+----
+
+*验证器错误输出*
+
+新增以下参数，用于控制验证器产生的错误如何记录到日志中。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d438a36591c58f60e0748b341855ec5519e1e3b4[d438a36]]
+
+.表 17 新增参数
+[cols="212,277,163", options="header"]
+|===
+|参数名
+|说明
+|默认值
+
+|oauth\_validator.error\_detail
+|DETAIL 中包含的错误信息
+|''
+
+|oauth\_validator.internal\_error
+|是否输出内部错误
+|false
+
+|===
+
+
+==== 3.1.12. 等待事件
+
+新增了以下等待事件。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=6c5c393b74031351721f8a44e55bfaf6f249eefb[6c5c393], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e05a24c2d4eab3dd76741dc6e6c18bb0584771c5[e05a24c], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=7a39f43d885b44a78f366aa50535944c4e38bdbb[7a39f43]]
+
+.表 18 新增的等待事件
+[cols="202,244,206", options="header"]
+|===
+|等待事件名
+|说明
+|备注
+
+|WaitEventBuffer
+|等待数据缓冲区
+|由 WaitEventBufferPin 更名而来
+
+|COPY\_FROM\_READ
+|等待 COPY FROM 读取
+|
+
+|COPY\_TO\_WRITE
+|等待 COPY TO 写入
+|
+
+|WAIT\_FOR\_WAL\_WRITE
+|等待向备库写入
+|
+
+|===
+
+
+
+// 原 PDF 第 39 页
+
+=== 3.2. SQL 语句
+
+本节介绍 SQL 语句相关的新特性。
+
+==== 3.2.1. ALTER FOREIGN DATA WRAPPER 语句
+
+新增 CONNECTION 子句，用于指定建立新连接的函数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8185bb53476378443240d57f7d844347d5fae1bf[8185bb5]]
+
+.语法 1 ALTER FOREIGN DATA WAPPER CONNECTION 语句
+[listing]
+----
+ALTER FOREIGN DATA WAPPER fdw_name CONNECTION function_name
+ALTER FOREIGN DATA WAPPER fdw_name NO CONNECTION
+----
+
+==== 3.2.2. ALTER PUBLICATION 语句
+
+现在可以在 ALTER PUBLICATION 语句中指定 SET ALL TABLES 和 SET ALL SEQUENCES 子句，但仅适用于已指定 ALL TABLES 或 ALL SEQUENCES 子句的发布，或空发布。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5984ea868eeeb202bddedfbdaca81adfe7ea6779[5984ea8], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=fd366065e06ae953c4f2d973d5c5f0474f3b87b6[fd36606], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=493f8c6439cf64d75883c650b5dd573d8fe0664b[493f8c6], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5509055d6956745532e65ab218e15b99d87d66ce[5509055]]
+
+.语法 2 ALTER PUBLICATION 语句
+[listing]
+----
+ALTER PUBLICATION publication_name SET ALL TABLES [EXCEPT (TABLE expression)]
+ALTER PUBLICATION publication_name SET ALL SEQUENCES
+----
+
+.示例 37 执行 ALTER PUBLICATION 语句
+[listing]
+----
+postgres=# CREATE PUBLICATION pub1 FOR ALL TABLES ;
+CREATE PUBLICATION
+postgres=# ALTER PUBLICATION pub1 SET ALL TABLES EXCEPT (TABLE data2) ;
+ALTER PUBLICATION
+postgres=# CREATE PUBLICATION pub2 ;
+CREATE PUBLICATION
+postgres=# ALTER PUBLICATION pub2 SET ALL SEQUENCES ;
+ALTER PUBLICATION
+----
+
+
+// 原 PDF 第 40 页
+
+==== 3.2.3. ALTER SUBSCRIPTION 语句
+
+新增 ALTER SUBSCRIPTION REFRESH SEQUENCES 语句，用于更新订阅包含的序列信息。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f0b3573c3aac6c0ea4cbc278f98178516579d370[f0b3573]]
+
+.语法 3 ALTER SUBSCRIPTION REFRESH SEQUENCES 语句
+[listing]
+----
+ALTER SUBSCRIPTION subscription_name REFRESH SEQUENCES
+----
+
+.示例 38 指定 REFRESH SEQUENCES 子句
+[listing]
+----
+postgres=# ALTER SUBSCRIPTION sub1 REFRESH SEQUENCES ;
+ALTER SUBSCRIPTION
+----
+
+==== 3.2.4. ALTER TABLE 语句
+
+ALTER TABLE 语句新增了以下增强功能。
+
+*修改虚拟生成列的表达式*
+
+现在可以使用 SET EXPRESSION 子句修改带 CHECK 约束的虚拟生成列的表达式。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f80bedd52b1501de51b7180cd817e3e1fc31429d[f80bedd]]
+
+.语法 4 SET EXPRESSION 子句
+[listing]
+----
+ALTER TABLE table_name ALTER COLUMN column_name SET EXPRESSION AS expression
+----
+
+.示例 39 修改带 CHECK 约束的虚拟列
+[listing]
+----
+postgres=> CREATE TABLE data1(col1 INT, col2 INT GENERATED ALWAYS AS
+               (col1 * 100) VIRTUAL CHECK (col2 < 10000)) ;
+CREATE TABLE
+postgres=> ALTER TABLE data1 ALTER COLUMN col2 SET EXPRESSION AS
+               (col1 * 200) ;
+ALTER TABLE
+----
+
+*设置 CHECK 约束的 ENFORCED 属性*
+
+现在可以修改 CHECK 约束的 ENFORCED 子句设置。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=342051d73b386ad763e13930e15031f7ba5367f5[342051d]]
+
+
+// 原 PDF 第 41 页
+
+.语法 5 ENFORCED 子句
+[listing]
+----
+ALTER TABLE table_name ALTER CONSTRAINT constraint_name [NOT] ENFORCED
+----
+
+.示例 40 设置 CHECK 约束的 ENFORCED 子句
+[listing]
+----
+postgres=> CREATE TABLE data1(col1 INT PRIMARY KEY, col2 INT) ;
+CREATE TABLE
+postgres=> ALTER TABLE data1 ADD CONSTRAINT data1_col2_check1
+       CHECK(col2 < 1000) ;
+ALTER TABLE
+postgres=> INSERT INTO data1 SELECT g1, g1 FROM generate_series(1, 999) g1 ;
+INSERT 0 999
+postgres=> ALTER TABLE data1 ALTER CONSTRAINT data1_col2_check1 NOT ENFORCED ;
+ALTER TABLE
+postgres=> INSERT INTO data1 VALUES (1000, 1000) ;
+INSERT 0 1
+postgres=> ALTER TABLE data1 ALTER CONSTRAINT data1_col2_check1 ENFORCED ;
+ERROR: check constraint "data1_col2_check1" of relation "data1" is violated by
+some row
+postgres=> DELETE FROM data1 WHERE col2=1000 ;
+DELETE 1
+postgres=> ALTER TABLE data1 ALTER CONSTRAINT data1_col2_check1 ENFORCED ;
+ALTER TABLE
+----
+
+*autovacuum\_parallel\_workers 选项*
+
+表新增 autovacuum\_parallel\_workers 选项，也可在 CREATE TABLE 语句中指定。此选项用于设置并行 VACUUM 工作进程的数量。默认值为 -1，表示继承 autovacuum\_max\_parallel\_workers 参数的值。设为 0 时禁用并行 VACUUM。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1ff3180ca0169556984ab83759477f593129794d[1ff3180]]
+
+.示例 41 配置自动 VACUUM 的并行工作进程数量
+[listing]
+----
+postgres=> ALTER TABLE data1 SET (autovacuum_parallel_workers = 4) ;
+ALTER TABLE
+----
+
+
+// 原 PDF 第 42 页
+
+*ALTER TABLE 语句优化*
+
+使用 ALTER TABLE ADD COLUMN 语句添加带 CHECK 约束或域 NOT NULL 约束的列时，现在会检查是否需要重写表；不需要时将避免重写。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a0b6ef29a51818a4073a5f390ed10ef6453d5c11[a0b6ef2]]
+
+==== 3.2.5. CHECKPOINT 语句
+
+CHECKPOINT 语句新增了以下选项。
+
+*MODE 选项*
+
+MODE 选项决定检查点的执行方式。MODE FAST 是默认行为，尽可能快速地执行检查点。指定 MODE SPREAD 时，则依据相关参数分散执行检查点，以降低负载。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=2f698d7f4b7b4c49c3649b2fcc063eb66f9d2e6c[2f698d7]]
+
+.语法 6 CHECKPOINT 语句
+[listing]
+----
+CHECKPOINT [(MODE {FAST|SPREAD})]
+----
+
+.示例 42 MODE 选项
+[listing]
+----
+postgres=# CHECKPOINT (MODE FAST) ;
+CHECKPOINT
+postgres=# CHECKPOINT (MODE SPREAD) ;
+CHECKPOINT
+----
+
+根据所指定的选项，输出日志会发生以下变化。
+
+.表 19 输出日志
+[cols="86,566", options="header"]
+|===
+|选项
+|日志消息
+
+|FAST
+|LOG: checkpoint starting: fast force wait
+
+|SPREAD
+|LOG: checkpoint starting: force wait
+
+|===
+
+
+*FLUSH\_UNLOGGED 选项*
+
+指定 FLUSH\_UNLOGGED 选项后，还会刷写 UNLOGGED 表的脏缓冲区；默认情况下不会刷写这些缓冲区。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8d33fbacbac93ed70757ea47cd8a4b4fae61528a[8d33fba], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a4f126516e688736bfed332b44a0c221b8dc118a[a4f1265]]
+
+
+// 原 PDF 第 43 页
+
+.语法 7 FLUSH\_UNLOGGED 选项
+[listing]
+----
+CHECKPOINT [(FLUSH_UNLOGGED [boolean])]
+----
+
+.示例 43 FLUSH\_UNLOGGED 选项
+[listing]
+----
+postgres=# CHECKPOINT (FLUSH_UNLOGGED) ;
+CHECKPOINT
+----
+
+根据所指定的选项，输出日志会发生以下变化。
+
+.表 20 输出日志
+[cols="170,482", options="header"]
+|===
+|选项
+|日志消息
+
+|未指定
+|LOG: checkpoint starting: fast force wait
+
+|FLUSH\_UNLOGGED
+|LOG: checkpoint starting: fast force wait flush-unlogged
+
+|===
+
+
+==== 3.2.6. COPY 语句
+
+COPY 语句新增了以下特性。
+
+*ON\_ERROR 选项设置*
+
+现在可以将 COPY FROM 语句的 on\_error 选项设为“set\_null”。发生数据类型转换错误时，此选项会将该列的值设为 NULL。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=2a525cc97e19868940c533787165bc7e7de3a80a[2a525cc]]
+
+
+// 原 PDF 第 44 页
+
+.示例 44 ON\_ERROR 选项
+[listing]
+----
+postgres=# \d data1
+                 Table "public.data1"
+ Column | Type     | Collation | Nullable | Default
+--------+---------+-----------+----------+---------
+ col1     | integer |          |          |
+ col2     | integer |          |          |
+
+
+postgres=# COPY data1 FROM stdin WITH (format 'csv', on_error 'set_null') ;
+Enter data to be copied followed by a newline.
+End with a backslash and a period on a line by itself, or an EOF signal.
+>> 100,100
+>> 200,bad_data
+>> 300,300
+>> \.
+NOTICE:    in 1 row, columns were set to null due to data type incompatibility
+COPY 3
+postgres=# SELECT * FROM data1 ;
+ col1 | col2
+------+------
+  100 |    100
+  200 | null
+  300 |    300
+(3 rows)
+----
+
+*分区表支持*
+
+现在可以对分区表执行 COPY TO 语句。先前版本不能直接使用分区表名称，必须改为执行 COPY (SELECT …) TO 语句。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4bea91f21f61d01bd40a4191a4a8c82d0959fffe[4bea91f]]
+
+
+// 原 PDF 第 45 页
+
+.示例 45 指定分区表
+[listing]
+----
+postgres=# \d part1
+                Partitioned table "public.part1"
+ Column |           Type        | Collation | Nullable | Default
+--------+-----------------------+-----------+----------+---------
+ col    | integer               |            | not null |
+ col2   | character varying(10) |            |         |
+Partition key: RANGE (c1)
+Indexes:
+    "part1_pkey" PRIMARY KEY, btree (col1)
+Number of partitions: 2 (Use \d+ to list them.)
+
+
+postgres=# COPY part1 TO '/tmp/part1.csv' CSV ;
+COPY 2000000
+----
+
+*表头行数*
+
+现在可以指定数据中的表头行数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=bc2f348e87c02de63647dbe290d64ff088880dbe[bc2f348]]
+
+.示例 46 指定表头行数
+[listing]
+----
+postgres=# COPY data1 FROM stdin WITH (FORMAT CSV, HEADER 2) ;
+Enter data to be copied followed by a newline.
+End with a backslash and a period on a line by itself, or an EOF signal.
+>> HEADER1
+>> HEADER2
+>> 100,data1
+>> 200,data2
+>> \.
+COPY 2
+----
+
+*JSON 格式输出*
+
+COPY TO 语句的 FORMAT 选项现在可以设为“json”，还可以指定附加选项“force\_array”。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=7dadd38cda95bf5bc0c4715d9ab71766d1693379[7dadd38], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4c0390ac53b745c2800f6aa3d9ee2515d6ab499b[4c0390a]]
+
+
+// 原 PDF 第 46 页
+
+.示例 47 输出为 JSON 格式
+[listing]
+----
+postgres=# COPY data1 TO stdout WITH (FORMAT json) ;
+{"col1":1,"col2":"data1"}
+{"col1":2,"col2":"data2"}
+{"col1":3,"col2":"data3"}
+{"col1":4,"col2":"data4"}
+{"col1":5,"col2":"data5"}
+postgres=# COPY data1 TO stdout WITH (FORMAT json, FORCE_ARRAY) ;
+[
+ {"col1":1,"col2":"data1"}
+,{"col1":2,"col2":"data2"}
+,{"col1":3,"col2":"data3"}
+,{"col1":4,"col2":"data4"}
+,{"col1":5,"col2":"data5"}
+]
+----
+
+==== 3.2.7. CREATE PUBLICATION 语句
+
+现在可以指定适用于所有序列的 FOR ALL SEQUENCES 子句。使用此子句执行 CREATE PUBLICATION 语句需要 SUPERUSER 权限。pg\_publication 系统目录新增 puballsequences 列，用于标识是否指定了该子句。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=96b37849734673e7c82fb86c4f0a46a28f500ac8[96b3784]]
+
+.语法 8 FOR ALL SEQUENCES 子句
+[listing]
+----
+CREATE PUBLICATION publication_name FOR ALL SEQUENCES
+----
+
+
+// 原 PDF 第 47 页
+
+.示例 48 指定 FOR ALL SEQUENCES 子句
+[listing]
+----
+postgres=# CREATE PUBLICATION pub1 FOR ALL SEQUENCES ;
+CREATE PUBLICATION
+postgres=# \dRp
+                                                    List of publications
+ Name | Owner     | All tables | All sequences | Inserts | Updates | Deletes…
+------+----------+------------+---------------+---------+---------+--------…
+ pub1 | postgres | f          | t             | t         | t        | t   …
+(1 row)
+----
+
+不能向指定了 ALL SEQUENCES 子句的发布添加表。
+
+.示例 49 向发布添加表
+[listing]
+----
+postgres=# ALTER PUBLICATION pub1 ADD TABLE data1 ;
+ERROR: publication "pub1" is defined as FOR ALL SEQUENCES
+DETAIL:   Tables or sequences cannot be added to or dropped from FOR ALL SEQUENCES
+publications.
+----
+
+==== 3.2.8. CREATE STATISTICS 语句
+
+现在可以指定虚拟列来创建扩展统计信息。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f7f4052a4e959ded803417b14af2b45316445940[f7f4052]]
+
+.示例 50 为虚拟生成列创建扩展统计信息
+[listing]
+----
+ postgres=> CREATE TABLE data1(col1 INT, col2 INT GENERATED ALWAYS AS
+               (col1 + 100) VIRTUAL) ;
+CREATE TABLE
+postgres=> CREATE STATISTICS data1_stat1 ON (col2) FROM data1 ;
+CREATE STATISTICS
+----
+
+
+// 原 PDF 第 48 页
+
+==== 3.2.9. EXPLAIN 语句
+
+EXPLAIN 语句新增了以下特性。
+
+*输出 I/O 统计信息*
+
+EXPLAIN 语句新增 IO 选项，用于输出 I/O 统计信息。IO 选项必须与 ANALYZE 选项一起指定。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=681daed93169ff5bed2796dd5c8c76ee2fae1ebd[681daed], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=3b1117d6e2e47d86cdbd978b79434c630cb0ef52[3b1117d], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e157fe6f76e0be4f05a725b3099cf53949a2c2af[e157fe6]]
+
+.示例 51 执行 EXPLAIN (IO) 语句
+[listing]
+----
+postgres=> EXPLAIN (ANALYZE, IO, COSTS OFF) SELECT COUNT(*) FROM data1 ;
+                                    QUERY PLAN
+------------------------------------------------------------------------------
+ Aggregate (actual time=425.023..425.024 rows=1.00 loops=1)
+   Buffers: shared hit=1099 read=52956
+   -> Seq Scan on data1 (actual time=0.416..235.808 rows=10000000.00 loops=1)
+           Prefetch: avg=70.84 max=91 capacity=94
+           I/O: count=3314 waits=7 size=15.98 in-progress=4.54
+           Buffers: shared hit=1099 read=52956
+ Planning Time: 0.059 ms
+ Execution Time: 425.056 ms
+(8 rows)
+----
+
+*输出 Memoize 估算信息*
+
+当执行计划包含 Memoize 节点时，现在会输出估算信息（Estimates:）。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4bc62b86849065939a6b85273fece6b92d6e97bf[4bc62b8]]
+
+
+// 原 PDF 第 49 页
+
+.示例 52 输出 Memoize 估算信息
+[listing]
+----
+postgres=> EXPLAIN SELECT * FROM data1 AS d1 INNER JOIN data1 AS d2
+       ON d1.col1 = d2.col2::numeric AND d1.col2::numeric = d2.col1 ;
+                                           QUERY PLAN
+-----------------------------------------------------------------------------
+ Nested Loop (cost=0.15..10.49 rows=1 width=36)
+   -> Seq Scan on data1 d1 (cost=0.00..1.40 rows=40 width=18)
+   -> Memoize (cost=0.15..0.41 rows=1 width=18)
+           Cache Key: d1.col1, (d1.col2)::numeric
+           Cache Mode: logical
+           Estimates: capacity=20 distinct keys=20 lookups=40 hit percent=50.00%
+           ->   Index Only Scan using idx1_data1 on data1 d2 (cost=0.14..0.40…
+                 Index Cond: (col1 = (d1.col2)::numeric)
+                 Filter: (d1.col1 = (col2)::numeric)
+(9 rows)
+----
+
+*输出 WAL 整页镜像字节数*
+
+WAL 数据现在包含整页镜像（FPI）的字节数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5ab0b6a248076bf373a80bc7e83a5dfa4edf13aa[5ab0b6a]]
+
+.示例 53 输出 FPI 字节数信息
+[listing]
+----
+postgres=> EXPLAIN (ANALYZE, WAL) UPDATE data1 SET col2='update'
+       WHERE col1 < 100 ;
+                                    QUERY PLAN
+------------------------------------------------------------------------------
+ Update on data1 (cost=0.00..1.50 rows=0 width=0) (actual time=0.225..0.225…
+   Buffers: shared hit=121 read=1 dirtied=3
+   WAL: records=80 fpi=2 bytes=9790 fpi bytes=3656
+   -> Seq Scan on data1     (cost=0.00..1.50 rows=40 width=38) (actual time=0.…
+           Filter: (col1 < '100'::numeric)
+           Buffers: shared hit=1
+ Planning Time: 0.281 ms
+ Execution Time: 0.363 ms
+(8 rows)
+----
+
+
+// 原 PDF 第 50 页
+
+*子查询名称*
+
+执行计划中的子查询块现在显示唯一名称，先前仅显示编号。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8c49a484e8ebb0199fba4bd68eaaedaf49b48ed0[8c49a48]]
+
+.示例 54 PostgreSQL 19 的输出
+[listing]
+----
+postgres=> EXPLAIN (COSTS OFF) SELECT COUNT(*) FROM data1 WHERE col1 =
+                    (SELECT MAX(col1) FROM data1) ;
+                                         QUERY PLAN
+------------------------------------------------------------------------------
+ Aggregate
+   InitPlan expr_1
+     -> Result
+             Replaces: MinMaxAggregate
+             InitPlan minmax_1
+               ->    Limit
+                      ->     Index Only Scan Backward using data1_pkey on data1
+data1_1
+   -> Index Only Scan using data1_pkey on data1
+           Index Cond: (col1 = (InitPlan expr_1).col1)
+(9 rows)
+----
+
+.示例 55 PostgreSQL 18 的输出
+[listing]
+----
+postgres=> EXPLAIN (COSTS OFF) SELECT COUNT(*) FROM data1 WHERE col1 =
+                    (SELECT MAX(col1) FROM data1) ;
+                                       QUERY PLAN
+------------------------------------------------------------------------------
+ Aggregate
+   InitPlan 2
+     -> Result
+             InitPlan 1
+               ->    Limit
+                      ->     Index Only Scan Backward using data1_pkey on data1
+data1_1
+   -> Index Only Scan using data1_pkey on data1
+           Index Cond: (col1 = (InitPlan 2).col1)
+(8 rows)
+----
+
+
+// 原 PDF 第 51 页
+
+==== 3.2.10. GRANT 语句
+
+现在可以在 GRANT 和 REVOKE 语句的 GRANTED BY 子句中指定当前用户以外的授权者。先前版本会产生“ERROR: grantor must be current user.”错误。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=dd1398f1378799acc60c3ed85d82439b2ff69141[dd1398f]]
+
+.示例 56 指定 GRANTED BY 子句
+[listing]
+----
+postgres=> CREATE TABLE data1(col1 INT PRIMARY KEY, col2 VARCHAR(10)) ;
+CREATE TABLE
+postgres=> GRANT SELECT ON data1 TO demo2 WITH GRANT OPTION ;
+GRANT
+postgres=> \connect postgres postgres
+You are now connected to database "postgres" as user "postgres".
+postgres=# GRANT SELECT ON data1 TO demo3 GRANTED BY demo2 ;
+GRANT
+postgres=# \dp+
+                             Access privileges
+ Schema | Name | Type | Access privileges | Column privileges | Policies
+--------+-------+-------+--------------------+-------------------+----------
+ public | data1 | table | demo=arwdDxtm/demo+|                     |
+          |       |    | demo2=r*/demo      +|                     |
+          |       |    | demo3=r/demo2       |                     |
+(1 row)
+----
+
+==== 3.2.11. INSERT 语句
+
+现在可以在 INSERT ON CONFLICT 语句中指定 DO SELECT 子句。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=88327092ff06c48676d2a603420089bf493770f3[8832709]]
+
+.语法 9 ON CONFLICT DO SELECT
+[listing]
+----
+INSERT INTO table_name VALUES (…) ON CONFLICT (column_name)
+       DO SELECT [FOR {UPDATE}|{SHARE}] [RETURNING …]
+----
+
+
+// 原 PDF 第 52 页
+
+.示例 57 INSERT ON CONFLICT DO SELECT 语句
+[listing]
+----
+postgres=> INSERT INTO data1 VALUES (100, 'coflict100') ON CONFLICT (col1)
+                    DO SELECT FOR UPDATE RETURNING * ;
+ col1 |      col2
+------+------------
+  100 | data1
+(1 row)
+
+
+INSERT 0 1
+----
+
+==== 3.2.12. REPACK 语句
+
+PostgreSQL 19 新增 REPACK 语句，将 VACUUM FULL 和 CLUSTER 的功能合并到一条 SQL 命令中。单独执行 REPACK 语句时，其目标为当前用户具有 MAINTAIN 权限的所有表和物化视图。USING INDEX 子句根据指定索引的信息对数据排序。可通过 pg\_stat\_progress\_repack 视图监控 REPACK 语句的进度。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ac58465e0618941842439eb3f5a2cf8bebd5a3f1[ac58465], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=28d534e2ae0ac888b5460f977a10cd9bb017ef98[28d534e], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e76d8c749c3152657711ed733f0aea61c0e36a91[e76d8c7], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5dbb63fc82b72ccc6f9e7be0361efdeee5deeb50[5dbb63f], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=25b21c0bb712b615f22cf5fcc176764a416368bd[25b21c0]]
+
+.语法 10 REPACK 语句
+[listing]
+----
+REPACK [(options)] [object] [USING INDEX [index_name]]
+----
+
+REPACK 语句可指定以下选项。
+
+.表 21 REPACK 语句的选项
+[cols="149,503", options="header"]
+|===
+|选项
+|说明
+
+|ANALYZE
+|REPACK 操作完成后执行 ANALYZE 语句
+
+|CONCURRENTLY
+|尽量减少锁定，允许其他 SQL 语句访问
+
+|VERBOSE
+|输出详细的执行日志
+
+|===
+
+
+
+// 原 PDF 第 53 页
+
+.示例 58 执行 REPACK 语句
+[listing]
+----
+postgres=> REPACK (ANALYZE, VERBOSE) data1 ;
+INFO: repacking "public.data1" in physical order
+INFO:      "public.data1": found 1666667 removable, 3333333 nonremovable row
+versions in 27028 pages
+DETAIL:    0 dead row versions cannot be removed yet.
+CPU: user: 0.58 s, system: 0.20 s, elapsed: 0.94 s.
+INFO: analyzing "public.data1"
+INFO:     "data1": scanned 18019 of 18019 pages, containing 3333333 live rows and
+0 dead rows; 30000 rows in sample, 3333333 estimated total rows
+INFO: finished analyzing table "postgres.public.data1"
+avg read rate: 1582.075 MB/s, avg write rate: 0.088 MB/s
+buffer usage: 23 hits, 18023 reads, 1 dirtied
+WAL usage: 3 records, 1 full page images, 2165 bytes, 1560 full page image
+bytes, 0 buffers full
+system usage: CPU: user: 0.06 s, system: 0.01 s, elapsed: 0.08 s
+REPACK
+----
+
+如果在 REPACK 语句中指定 CONCURRENTY 选项，则对表使用 SHARE UPDATE EXCLUSIVE 锁。REPACK 执行期间发生的更新事务会通过 pgrepack 插件提供的逻辑解码功能生成差异，最终将这些更新应用于新表。因此，effective\_wal\_level 参数会临时设为“logical”。执行 REPACK 期间，内部会自动创建名为“pg\_repack\_\{PID}”的临时逻辑复制槽。max\_repack\_replication\_slots 参数用于预留 REPACK 语句所使用的复制槽数量。
+
+执行 REPACK 语句存在以下限制。
+
+* ANALYZE 选项不能在事务块中使用。
+
+* CONCURRENTLY 选项不能用于指定了 user\_catalog\_table 选项的表。
+
+* CONCURRENTLY 选项只能用于采用 heap 访问方法的表。
+
+* CONCURRENTLY 选项只能在采用“heap”访问方法的表上执行。
+
+* 对物化视图指定 CONCURRENTLY 选项时，必须具有提供复制标识的索引。
+
+
+// 原 PDF 第 54 页
+
+==== 3.2.13. SELECT 语句
+
+新增对在 SELECT 语句的子查询中引用 GROUPING SETS 列的支持。以下语法在先前版本中会报错。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=415100aa62bff1402672eec4b68deef2cd436126[415100a]]
+
+.示例 59 GROUPING SETS 与子查询
+[listing]
+----
+postgres=> SELECT (SELECT col1),
+           (SELECT col2),
+           (SELECT GROUPING(col1, col2)),
+           (SELECT SUM(t1.col3)),
+           (SELECT max(t2.col3))
+FROM
+           gstest1 t1 FULL JOIN gstest2 t2 USING (col1, col2)
+GROUP BY GROUPING SETS ((col1, col2), ()) ;
+ col1 | col2 | grouping | sum | max
+------+------+----------+-----+-----
+       |       |        3 | 271 |    2
+    1 |      1 |        0 | 147 |    2
+    1 |      3 |        0 |   14 |
+    3 |      4 |        0 |   17 |
+    3 |      3 |        0 |   16 |
+    1 |      2 |        0 |   25 |   2
+    2 |      2 |        0 |     |    2
+    4 |      1 |        0 |   37 |
+    2 |      3 |        0 |   15 |
+(9 rows)
+----
+
+==== 3.2.14. SET 语句
+
+现在可以在 SET 和 ALTER SYSTEM SET 语句中指定 NULL 值。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ff4597acd4c3d957373335034e1ac16b6584c3e6[ff4597a]]
+
+
+// 原 PDF 第 55 页
+
+.示例 60 在 SET 语句中指定 NULL 值
+[listing]
+----
+postgres=> SHOW search_path ;
+   search_path
+-----------------
+ "$user", public
+(1 row)
+
+
+postgres=> SET search_path TO NULL ;
+SET
+postgres=> SHOW search_path ;
+ search_path
+-------------
+
+
+(1 row)
+----
+
+==== 3.2.15. VACUUM 语句
+
+VACUUM VERBOSE 语句的输出新增了以下信息。
+
+*内存信息*
+
+输出以“memory usage:”开头的内存信息。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=736f754eed01ca81198b6cd7421321088cbe5ded[736f754e]]
+
+.示例 61 内存信息
+[listing]
+----
+postgres=> VACUUM (VERBOSE) data1 ;
+INFO: vacuuming "postgres.public.data1"
+…
+WAL usage: 185293 records, 92311 full page images, 613464473 bytes, 576198816
+full page image bytes, 1416
+memory usage: dead item storage 2.58 MB accumulated across 1 reset (limit 64.00
+MB each)
+system usage: CPU: user: 0.33 s, system: 0.95 s, elapsed: 32.05 s
+VACUUM
+----
+
+
+// 原 PDF 第 56 页
+
+*并行工作进程信息*
+
+输出 VACUUM 语句所使用的并行工作进程信息。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=adcdbe93860b16a069c6834062e56e731c54a1a1[adcdbe9]]
+
+.示例 62 并行工作进程信息
+[listing]
+----
+postgres=> VACUUM (PARALLEL 2, VERBOSE) data1 ;
+INFO: vacuuming "postgres.public.data1"
+INFO: launched 1 parallel vacuum worker for index vacuuming (planned: 2)
+INFO: finished vacuuming "postgres.public.data1": index scans: 1
+…
+item identifiers removed
+parallel workers: index vacuum: 1 planned, 1 launched in total
+index "data1_pkey": pages: 27421 in total, 0 newly deleted, 0 currently deleted,
+0 reusable
+…
+system usage: CPU: user: 0.11 s, system: 1.35 s, elapsed: 5.66 s
+VACUUM
+----
+
+==== 3.2.16. WAIT 语句
+
+PostgreSQL 19 新增 WAIT FOR LSN 这一 SQL 语法，主要用于流复制环境中的备用实例。执行 WAIT FOR LSN 语句后，将等待指定的 LSN 被应用。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=447aae13b0305780e87cac7b0dd669db6fab3d9d[447aae1], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=3b4e53a075ea5671b075f8fd873241179f8e64af[3b4e53a], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=49a181b5d634340fcfb7c762c387c03f6405367e[49a181b], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1a562a2661b30e72f37bdf8500fac01c347114ac[1a562a2]]
+
+.语法 11 WAIT FOR LSN 语句
+[listing]
+----
+WAIT FOR LSN 'lsn' [WITH (option [, …])]
+----
+
+可使用以下选项。
+
+*MODE 'mode'*
+
+指定等待目标的模式，可选值如下。“primary\_flush”在主服务器上指定，其他模式在备用服务器上指定。
+
+
+// 原 PDF 第 57 页
+
+.表 22 MODE 选项设置
+[cols="117,244,291", options="header"]
+|===
+|设置值
+|说明
+|备注
+
+|primary\_flush
+|主服务器刷盘
+|在主服务器上执行
+
+|standby\_replay
+|将 WAL 应用到备用服务器
+|
+
+|standby\_write
+|将 WAL 写入备用服务器
+|
+
+|standby\_flush
+|在备用服务器上将 WAL 刷盘
+|
+
+|===
+
+
+*TIMEOUT 'timeout'*
+
+指定最长等待时间。未指定值或指定为零（0）时，此语句将无限期等待。
+
+*NO\_THROW*
+
+即使超时，也不抛出错误。
+
+.示例 63 执行 WAIT FOR LSN 语句
+[listing]
+----
+postgres=> WAIT FOR LSN '0/0301EF70' ;
+ status
+---------
+ success
+(1 row)
+
+
+postgres=> WAIT FOR LSN '0/0301FF00' WITH (TIMEOUT '10s') ;
+ERROR:     timed out while waiting for target LSN 0/0301FF00 to be replayed;
+current standby_replay LSN 0/0301EF70
+postgres=> WAIT FOR LSN '0/0301FF00' WITH (TIMEOUT '10s', NO_THROW) ;
+ status
+---------
+ timeout
+(1 row)
+----
+
+WAIT FOR LSN 语句返回以下值。
+
+
+// 原 PDF 第 58 页
+
+.表 23 WAIT FOR LSN 语句的返回值
+[cols="127,525", options="header"]
+|===
+|返回值
+|说明
+
+|success
+|已到达指定的 LSN
+
+|timeout
+|等待时间已超过超时限制
+
+|not in recovery
+|执行该语句的实例不处于恢复状态
+
+|===
+
+
+==== 3.2.17. 函数
+
+新增或增强了以下函数。
+
+*窗口函数*
+
+窗口函数 LEAD、LAG、FIRST\_VALUE、LAST\_VALUE 和 NTH\_VALUE 现在可以指定 IGNORE NULLS（忽略 NULL 值）及 RESPECT NULLS（包含 NULL 值）子句，默认使用 RESPECT NULLS。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=25a30bbd4235a49c854036c84fe90f2bc5a87652[25a30bb]]
+
+.示例 64 指定 IGNORE NULLS 和 RESPECT NULLS 子句
+[listing]
+----
+postgres=> SELECT LEAD(col1) IGNORE NULLS OVER (), LAG(col1) RESPECT NULLS OVER
+() FROM data1 ;
+ lead | lag
+-------+-------
+     2 |
+     3 |     1
+     4 |     2
+     5 |     3
+     6 |     4
+…
+----
+
+*encode 和 decode 函数*
+
+现在可以指定 base64url 和 base32hex 编码格式。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e1d917182c1953b16b32a39ed2fe38e3d0823047[e1d9171], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=497c1170cb108cd84fe13db19c049177376fec5f[497c117]]
+
+
+// 原 PDF 第 59 页
+
+.示例 65 Base64 URL 编码与 Base32 十六进制编码
+[listing]
+----
+postgres=> SELECT encode('\x69b73eff', 'base64url'),
+                decode('abc-_w', 'base64url') ;
+ encode |    decode
+--------+------------
+ abc-_w | \x69b73eff
+(1 row)
+
+
+postgres=> SELECT encode('\x1122334455', 'base32hex'),
+                decode('24H36H2L', 'base32hex') ;
+  encode |     decode
+----------+--------------
+ 24H36H2L | \x1122334455
+(1 row)
+----
+
+*error\_on\_null 函数*
+
+新增 error\_on\_null 函数：输入为 NULL 时返回错误，否则返回输入值。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=2b75c38b707a070922231de667a0bd08ee71b268[2b75c38]]
+
+.语法 12 error\_on\_null 函数
+[listing]
+----
+anyelement error_on_null(anyelement)
+----
+
+.示例 66 执行 error\_on\_null 函数
+[listing]
+----
+postgres=> SELECT error_on_null(NULL::INT) ;
+ERROR: null value not allowed
+----
+
+*random 函数*
+
+可以指定最大值和最小值的 random 函数重载现已支持 date、timestamp 和 timestamp with time zone 类型。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=faf071b553830d39fc583beabcaf56ed65259acc[faf071b]]
+
+
+// 原 PDF 第 60 页
+
+.语法 13 random 函数重载
+[listing]
+----
+date random(min date, max date)
+timestamp random(min timestamp, max timestamp)
+timestamptz random(min timestamptz, max timestamptz)
+----
+
+.示例 67 random 函数重载
+[listing]
+----
+postgres=> SELECT random('2024-09-09'::date, '2025-09-09'::date),
+                random('2024-09-09'::timestamptz, '2025-09-09'::timestamptz) ;
+   random   |           random
+------------+-------------------------------
+ 2025-02-04 | 2025-02-16 07:24:48.518771+09
+(1 row)
+----
+
+*range\_minus\_multi 和 multirange\_minus\_multi 函数*
+
+新增 range\_minus\_multi 和 multirange\_minus\_multi 函数，用于从范围或多范围中减去指定范围，并返回多范围结果。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5eed8ce50ce9df1067b95593dde9f4fc526dfc72[5eed8ce]]
+
+.语法 14 range\_minus\_multi 和 multirange\_minus\_multi 函数
+[listing]
+----
+SETOF anyrange range_minus_multi(anyrange, anyrange)
+SETOF anymultirange multirange_minus_multi(anymultirange, anymultirange)
+----
+
+
+// 原 PDF 第 61 页
+
+.示例 68 range\_minus\_multi 和 multirange\_minus\_multi 函数
+[listing]
+----
+postgres=> SELECT range_minus_multi(numrange(1.0, 3.0), numrange(1.5, 2.0)) ;
+ range_minus_multi
+-------------------
+ [1.0,1.5)
+ [2.0,3.0)
+(2 rows)
+
+
+postgres=> SELECT multirange_minus_multi(nummultirange(numrange(1,4)),
+                 nummultirange(numrange(2,3))) ;
+ multirange_minus_multi
+------------------------
+ {[1,2),[3,4)}
+(1 row)
+----
+
+*tid\_block 和 tid\_offset 函数*
+
+新增 tid\_block 和 tid\_offset 函数，用于从 CTID 中获取块号和行偏移量。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=df6949ccf7a6d5160e3068ed843eb46ab7bc2601[df6949c]]
+
+.语法 15 tid\_block 和 tid\_offset 函数
+[listing]
+----
+bigint tid_block(tid)
+integer tid_offset(tid)
+----
+
+.示例 69 执行 tid\_block 和 tid\_offset 函数
+[listing]
+----
+postgres=> SELECT ctid, tid_block(ctid), tid_offset(ctid), col1 FROM data1 ;
+ ctid | tid_block | tid_offset | col1
+-------+-----------+------------+------
+ (0,1) |         0 |         1 | 100
+ (0,2) |         0 |         2 | 200
+(2 rows)
+----
+
+
+// 原 PDF 第 62 页
+
+*width\_bucket 函数*
+
+现在可以将 NaN 指定为 width\_bucket 函数的第一个参数 operand。以下 SQL 语句在先前版本中会报错。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=7374b3a53635cb031b4d1bedfd80531409f54693[7374b3a]]
+
+.示例 70 执行 width\_bucket 函数
+[listing]
+----
+postgres=> SELECT width_bucket('NaN', 3.0, 4.0, 888) ;
+ width_bucket
+--------------
+          889
+(1 row)
+----
+
+*pg\_clear\_extended\_stats 函数*
+
+新增 pg\_clear\_extended\_stats 函数，用于清除表的扩展统计信息。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d756fa1019ff6131944ab263a93a14c4e3b68c39[d756fa1]]
+
+.语法 16 pg\_clear\_extended\_stats 函数
+[listing]
+----
+void pg_clear_extended_stats(schemaname text, relname text,
+       statistics_schemaname text, statistics_name text, inherited boolean)
+----
+
+.示例 71 执行 pg\_clear\_extended\_stats 函数
+[listing]
+----
+postgres=> CREATE STATISTICS data1_stat1 ON col1,col2 FROM data1 ;
+CREATE STATISTICS
+postgres=> SELECT pg_clear_extended_stats('public', 'data1', 'public',
+                       'data1_stat1', false) ;
+-[ RECORD 1 ]-----------+-
+pg_clear_extended_stats |
+----
+
+*pg\_control\_checkpoint 函数*
+
+pg\_control\_checkpoint 函数的输出新增 logical\_decoding 列，用于提供逻辑解码状态。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=99e949f846e9d4c02296795ad041e55d88b1d320[99e949f]]
+
+
+// 原 PDF 第 63 页
+
+.示例 72 执行 pg\_control\_checkpoint 函数
+[listing]
+----
+postgres=> SELECT logical_decoding FROM pg_control_checkpoint() ;
+ logical_decoding
+------------------
+ f
+(1 row)
+----
+
+*pg\_get\_multixact\_stats 函数*
+
+新增 pg\_get\_multixact\_stats 函数，用于获取多事务状态。此函数返回以下值。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=97b101776ce23dd6c4abbdae213806bc24ed6133[97b1017]]
+
+.表 24 pg\_get\_multixact\_stats 函数的返回值
+[cols="138,95,419", options="header"]
+|===
+|列名
+|数据类型
+|说明
+
+|num\_mxids
+|bigint
+|正在使用的多事务 ID 数量
+
+|num\_members
+|bigint
+|正在使用的多事务 ID 成员数量
+
+|members\_size
+|bigint
+|成员使用的存储空间大小
+
+|oldest\_multixact
+|xid
+|最旧的多事务 ID
+
+|===
+
+
+.示例 73 执行 pg\_get\_multixact\_stats 函数
+[listing]
+----
+postgres=# SELECT * FROM pg_get_multixact_stats() ;
+ num_mxids | num_members | members_size | oldest_multixact
+-----------+-------------+--------------+------------------
+          1 |         2 |             0 |               1
+(1 row)
+----
+
+*pg\_get\_sequence\_data 函数*
+
+输出结果新增 page\_lsn 列，用于表示 LSN。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b93172ca59f4ae317b2b9dfbf7f342b237101256[b93172c]]
+
+.示例 74 执行 pg\_get\_sequence\_data 函数
+[listing]
+----
+postgres=> SELECT * FROM pg_get_sequence_data('seq01') ;
+ last_value | is_called |   page_lsn
+------------+-----------+------------
+          4 | t        | 3/0701C0A0
+(1 row)
+----
+
+
+// 原 PDF 第 64 页
+
+*pg\_get\_publication\_tables 函数*
+
+pg\_get\_publication\_tables 函数新增支持指定表信息的重载。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=fd7a25af11e2cad4f48ffc4e50f18644e657ed53[fd7a25a]]
+
+.语法 17 指定表 ID 的 pg\_get\_publication\_tables 函数
+[listing]
+----
+SETOF record pg_get_publication_tables(pubnames text[], target_relid oid)
+----
+
+.示例 75 执行 pg\_get\_publication\_tables 函数
+[listing]
+----
+postgres=> SELECT * FROM
+          pg_get_publication_tables('{pub1}', 'data1'::regclass::oid) ;
+ pubid | relid | attrs | qual
+-------+-------+-------+------
+ 16405 | 16399 | 1 2    |
+(1 row)
+----
+
+*pg\_replication\_origin\_session\_setup 函数*
+
+新增 pid 参数，用于指定使用复制源的工作进程 ID。默认值为 0，表示第一个进程 ID。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5b148706c5c8ffffe5662fe569a0f0bcef2351d9[5b14870]] [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5b148706c5c8ffffe5662fe569a0f0bcef2351d9[5b14870]]
+
+.示例 76 pg\_replication\_origin\_session\_setup 函数定义
+[listing]
+----
+postgres=> \dfS pg_replication_origin_session_setup
+List of functions
+-[ RECORD 1 ]-------+--------------------------------------
+Schema              | pg_catalog
+Name                | pg_replication_origin_session_setup
+Result data type    | void
+Argument data types | node_name text, pid integer DEFAULT 0
+Type                | func
+----
+
+*pg\_restore\_extended\_stats 函数*
+
+新增 pg\_restore\_extended\_stats 函数，用于恢复表的扩展统计信息。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=0e80f3f88deaefc03e5fd204190daab6f761e73d[0e80f3f], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=302879bd68d1156fa27c38d29763ca9e4a1649c4[302879b], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ba97bf9cb7b4ca184ab669569be2633a46cfdd0c[ba97bf9]]
+
+
+// 原 PDF 第 65 页
+
+.语法 18 pg\_restore\_extended\_stats 函数
+[listing]
+----
+boolean pg_restore_extended_stats(VARIADIC kwargs "any")
+----
+
+.示例 77 执行 pg\_restore\_extended\_stats 函数
+[listing]
+----
+postgres=> CREATE STATISTICS stat1_data1 ON col1,col2 FROM data1 ;
+CREATE STATISTICS
+postgres=> SELECT pg_restore_extended_stats(
+  'schemaname', 'public',
+  'relname', 'data1',
+  'statistics_schemaname', 'public',
+  'statistics_name', 'stat1_data1',
+  'inherited', false,
+  'n_distinct', '[{"attributes" : [1,2], "ndistinct" : 4}]'::pg_ndistinct) ;
+-[ RECORD 1 ]-------------+--
+pg_restore_extended_stats | t
+----
+
+*pg\_stat\_get\_backend\_wal 函数*
+
+pg\_stat\_get\_backend\_wal 函数的返回值新增 wal\_fpi\_bytes（numeric 类型），用于表示 FPI 字节数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f9a09aa2952039a9956b44d929b9df74d62a4cd4[f9a09aa]]
+
+*pg\_sync\_replication\_slots 函数*
+
+pg\_sync\_replication\_slots 函数新增重试功能，可持续重试直至同步完成。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=0d2d4a0ec3eca64e7f5ce7f7630b56a561b2663c[0d2d4a0]]
+
+==== 3.2.18. JSON
+
+针对 JSON 数据实现了以下增强功能。
+
+*新增 jsonpath 方法*
+
+新增了以下 jsonpath 方法。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=bd4f879a9cdd11b6b683cea0ea51d7c27a8f1153[bd4f879]]
+
+
+// 原 PDF 第 66 页
+
+.表 25 新增的字符串方法
+[cols="149,503", options="header"]
+|===
+|方法名
+|说明
+
+|ltrim / rtrim / btrim
+|移除开头和末尾的字符
+
+|lower
+|转换为小写
+
+|upper
+|转换为大写
+
+|initcap
+|将首字母转为大写，其余字母转为小写
+
+|replace
+|替换指定字符串
+
+|split\_part
+|返回按指定字符串分割后的元素
+
+|===
+
+
+.示例 78 执行新增的 jsonpath 字符串方法
+[listing]
+----
+postgres=> SELECT jsonb_path_query('"xTRIMx"'::jsonb, '$.btrim("x")') ;
+-[ RECORD 1 ]----+-------
+jsonb_path_query | "TRIM"
+
+
+postgres=> SELECT jsonb_path_query('"LOWER"'::jsonb, '$.lower()') ;
+-[ RECORD 1 ]----+--------
+jsonb_path_query | "lower"
+
+
+postgres=> SELECT jsonb_path_query('"upper"'::jsonb, '$.upper()') ;
+-[ RECORD 1 ]----+--------
+jsonb_path_query | "UPPER"
+
+
+postgres=> SELECT jsonb_path_query('"iNITCaP"'::jsonb, '$.initcap()') ;
+-[ RECORD 1 ]----+----------
+jsonb_path_query | "Initcap"
+
+
+postgres=> SELECT jsonb_path_query('"REpLACE"'::jsonb, '$.replace("p","P")') ;
+-[ RECORD 1 ]----+----------
+jsonb_path_query | "REPLACE"
+
+
+postgres=> SELECT jsonb_path_query('"test@data"'::jsonb,
+                       '$.split_part("@",2)') ;
+-[ RECORD 1 ]----+-------
+jsonb_path_query | "data"
+----
+
+
+// 原 PDF 第 67 页
+
+*IS JSON 谓词*
+
+现在可以对域使用 IS JSON 谓词。先前版本仅允许对 text、json、jsonb 和 bytea 数据类型使用此谓词。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=3b4c2b9db25ee1c51e5133da529668a37aa02fc3[3b4c2b9]]
+
+.示例 79 对域使用 IS JSON 谓词
+[listing]
+----
+postgres=> CREATE DOMAIN jd1 AS jsonb CHECK ((VALUE ->'val')::text <> '3') ;
+CREATE DOMAIN
+postgres=> SELECT '{"val": 1}'::jd1 IS JSON ;
+ ?column?
+----------
+ t
+(1 row)
+
+
+postgres=> SELECT '{"val": 3}'::jd1 IS JSON ;
+ERROR: value for domain jd1 violates check constraint "jd1_check"
+----
+
+==== 3.2.19. 数据类型
+
+PostgreSQL 19 对数据类型进行了以下扩展。
+
+*regdatabase 数据类型*
+
+新增 regdatabase 数据类型，用于表示数据库 OID。可以使用以下写法获取当前数据库的 OID。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=bd09f024a1bbdd7a7e2ca944595a9d4b6c90fb83[bd09f02]]
+
+.示例 80 使用 regdatabase 数据类型查询
+[listing]
+----
+postgres=> SELECT * FROM pg_shdepend WHERE
+               dbid = current_database()::regdatabase ;
+ dbid | classid | objid | objsubid | refclassid | refobjid | deptype
+------+---------+-------+----------+------------+----------+---------
+    5 |    2615 | 2200 |         0 |         1260 |   16384 | a
+(1 row)
+----
+
+
+// 原 PDF 第 68 页
+
+*oid8 数据类型*
+
+新增 oid8 数据类型，用于表示 8 字节 OID。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b139bd3b6ef000ab5d00dd47128e366a726da5f9[b139bd3]]
+
+.示例 81 oid8 数据类型
+[listing]
+----
+postgres=> SELECT 9999999999::oid8 ;
+    oid8
+------------
+ 9999999999
+(1 row)
+----
+
+*UUID 与 BYTEA 类型互转*
+
+uuid 和 bytea 类型现在可以相互转换。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commitdiff;h=ba21f5bf8aff277aa1659a51d26109e0914df182;hp=1811f1af98fb237fdd5adb588cd4b57c433b75f8[ba21f5b]]
+
+.示例 82 UUID 与 BYTEA 数据类型转换
+[listing]
+----
+postgres=> SELECT '\x019a2f859ced7225b99d9c55044a2563'::bytea::uuid ;
+                 uuid
+--------------------------------------
+ 019a2f85-9ced-7225-b99d-9c55044a2563
+(1 row)
+
+
+postgres=> SELECT '5b35380a-7143-4912-9b55-f322699c6770'::uuid::bytea ;
+               bytea
+------------------------------------
+ \x5b35380a714349129b55f322699c6770
+(1 row)
+----
+
+*inet 和 cidr 类型的 GiST 索引*
+
+inet 和 cidr 类型的 GiST 索引操作符类分别改为 inet\_ops 和 cidr\_ops。因此，不再需要 btree\_gist 扩展。以下 CREATE INDEX 语句在 PostgreSQL 18 及更早版本中会报错。如果旧数据库包含 gist\_inet\_ops 或 gist\_cidr\_ops 操作符类，pg\_upgrade 命令将失败。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b352d3d80b94269be6e627b5223902fe785d766f[b352d3d]]
+
+
+// 原 PDF 第 69 页
+
+.示例 83 inet 和 cidr 类型的 GiST 索引
+[listing]
+----
+postgres=> CREATE TABLE data1(col1 INET, col2 CIDR) ;
+CREATE TABLE
+postgres=> CREATE INDEX idx1_data1 ON data1 USING gist (col1) ;
+CREATE INDEX
+postgres=> CREATE INDEX idx2_data1 ON data1 USING gist (col2) ;
+CREATE INDEX
+----
+
+*文本搜索相关数据类型*
+
+分析过程现在使用数据库的默认排序规则，先前版本使用数据库的 CTYPE 设置。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e113f9c102b7e2462facf0ecffc97f8093efed54[e113f9c]]
+
+==== 3.2.20. PL/pgSQL
+
+PL/pgSQL 模块新增了以下特性。
+
+*优化简单 SELECT INTO 语句*
+
+对于使用简单标量表达式向单个变量赋值的 SELECT INTO 语句，现在会将其转换为赋值操作，不再作为 SQL 语句执行。因此，目标 SQL 语句将不再触发 pg\_stat\_statements 模块的钩子。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ce8d5fe0e2802158b65699aeae1551d489948167[ce8d5fe]]
+
+*移除保留字*
+
+EXECUTE 和 STRICT 已从保留字列表中移除，现在可以用作变量名等标识符。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=999f172ded2bae7efbd8bf1dd6f823095395493f[999f172]]
+
+.示例 84 将原保留关键字用作变量名
+[listing]
+----
+postgres=> DO $$
+  DECLARE
+    EXECUTE INT;
+  BEGIN
+    EXECUTE := 100;
+  END;
+  $$;
+  DO
+postgres=>
+----
+
+
+// 原 PDF 第 70 页
+
+==== 3.2.21. PL/Python
+
+新增事件触发器支持。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=53eff471c69dc8b0c01f046d3fdcc460eb90d0e5[53eff47]]
+
+==== 3.2.22. 优化器
+
+现在能够选择执行速度更快的执行计划。
+
+*提前聚合*
+
+新增提前聚合优化：在连接之前先进行部分聚合，从而减少连接操作的输入元组数量。此优化由 enable\_eager\_aggregate 参数控制，默认值为“on”，即启用。min\_eager\_agg\_group\_size 参数指定考虑提前聚合所需的分组大小，默认值为 8。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8e11859102f947e6145acdd809e5cdcdfbe90fa5[8e11859]]
+
+.示例 85 PostgreSQL 18 的执行计划
+[listing]
+----
+postgres=> EXPLAIN (VERBOSE, COSTS OFF) SELECT t1.col1, avg(t2.col3)
+       FROM eager1 AS t1 JOIN eager2 AS t2 ON t1.col2 = t2.col2
+       GROUP BY t1.col1 ORDER BY t1.col1 ;
+                        QUERY PLAN
+-------------------------------------------------------
+ GroupAggregate
+   Output: t1.col1, avg(t2.col3)
+   Group Key: t1.col1
+   -> Sort
+         Output: t1.col1, t2.col3
+         Sort Key: t1.col1
+         ->   Hash Join
+                  Output: t1.col1, t2.col3
+                  Hash Cond: (t2.col2 = t1.col2)
+                  -> Seq Scan on public.eager2 t2
+                        Output: t2.col1, t2.col2, t2.col3
+                  -> Hash
+                        Output: t1.col1, t1.col2
+                        -> Seq Scan on public.eager1 t1
+                             Output: t1.col1, t1.col2
+(15 rows)
+----
+
+
+// 原 PDF 第 71 页
+
+.示例 86 PostgreSQL 19 的执行计划
+[listing]
+----
+postgres=> EXPLAIN (VERBOSE, COSTS OFF) SELECT t1.col1, avg(t2.col3)
+       FROM eager1 AS t1 JOIN eager2 AS t2 ON t1.col2 = t2.col2
+       GROUP BY t1.col1 ORDER BY t1.col1 ;
+                              QUERY PLAN
+-------------------------------------------------------------------
+ Finalize GroupAggregate
+   Output: t1.col1, avg(t2.col3)
+   Group Key: t1.col1
+   -> Sort
+         Output: t1.col1, (PARTIAL avg(t2.col3))
+         Sort Key: t1.col1
+         ->   Hash Join
+               Output: t1.col1, (PARTIAL avg(t2.col3))
+               Hash Cond: (t1.col2 = t2.col2)
+               -> Seq Scan on public.eager1 t1
+                        Output: t1.col1, t1.col2, t1.col3
+               -> Hash
+                        Output: t2.col2, (PARTIAL avg(t2.col3))
+                        -> Partial HashAggregate
+                             Output: t2.col2, PARTIAL avg(t2.col3)
+                             Group Key: t2.col2
+                             -> Seq Scan on public.eager2 t2
+                                   Output: t2.col1, t2.col2, t2.col3
+(18 rows)
+----
+
+*在 ANTI JOIN 中使用 Memoize*
+
+SEMI JOIN 和 ANTI JOIN 现在可以使用记忆化缓存功能。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=0da29e4cb161f78a5ef534b3fb4467756a422e25[0da29e4]]
+
+
+// 原 PDF 第 72 页
+
+.示例 87 PostgreSQL 18 的执行计划
+[listing]
+----
+postgres=> EXPLAIN (COSTS OFF, BUFFERS OFF)
+SELECT COUNT(*) FROM data1 d1 LEFT JOIN
+LATERAL (SELECT DISTINCT ON (c1) c1, c2, d1.c1 AS x FROM data1 d2) d2
+ON d1.c1 + 1 = d2.c1 WHERE d2.c1 IS NULL ;
+
+
+                        QUERY PLAN
+------------------------------------------------------
+ Aggregate
+   -> Nested Loop Anti Join
+           ->   Seq Scan on data1 d1
+           ->   Subquery Scan on d2
+                 Filter: ((d1.c1 + 1) = d2.c1)
+                 -> Unique
+                        -> Sort
+                             Sort Key: d2_1.c1
+                             -> Seq Scan on data1 d2_1
+(9 rows)
+----
+
+
+// 原 PDF 第 73 页
+
+.示例 88 PostgreSQL 19 的执行计划
+[listing]
+----
+postgres=> EXPLAIN (COSTS OFF, BUFFERS OFF)
+SELECT COUNT(*) FROM data1 d1 LEFT JOIN
+LATERAL (SELECT DISTINCT ON (c1) c1, c2, d1.c1 AS x FROM data1 d2) d2
+ON d1.c1 + 1 = d2.c1 WHERE d2.c1 IS NULL ;
+                         QUERY PLAN
+------------------------------------------------------------
+ Aggregate
+   -> Nested Loop Anti Join
+         ->   Seq Scan on data1 d1
+         -> Memoize
+               Cache Key: (d1.c1 + 1), d1.c1
+               Cache Mode: binary
+               -> Subquery Scan on d2
+                      Filter: ((d1.c1 + 1) = d2.c1)
+                      -> Unique
+                           -> Sort
+                                  Sort Key: d2_1.c1
+                                  -> Seq Scan on data1 d2_1
+(12 rows)
+----
+
+*重写 COUNT 函数*
+
+在满足条件时，会将 COUNT(any) 重写为 COUNT(\*)。此重写仅适用于指定了非 NULL 列且没有 ORDER BY 或 DISTINCT 子句的情况，可减少开销并提高性能。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=42473b3b31238b15cc3c030b4416b2ee79508d8c[42473b3]]
+
+
+// 原 PDF 第 74 页
+
+.示例 89 PostgreSQL 18 的执行计划
+[listing]
+----
+postgres=> EXPLAIN (VERBOSE) SELECT COUNT(col1) FROM data1 ;
+                                 QUERY PLAN
+----------------------------------------------------------------------------
+ Aggregate (cost=17906.00..17906.01 rows=1 width=8)
+   Output: count(col1)
+   -> Seq Scan on public.data1 (cost=0.00..15406.00 rows=1000000 width=4)
+           Output: col1, col2
+(4 rows)
+----
+
+.示例 90 PostgreSQL 19 的执行计划
+[listing]
+----
+postgres=> EXPLAIN (VERBOSE) SELECT COUNT(col1) FROM data1 ;
+                                 QUERY PLAN
+----------------------------------------------------------------------------
+ Aggregate (cost=17906.00..17906.01 rows=1 width=8)
+   Output: count(*)
+   -> Seq Scan on public.data1 (cost=0.00..15406.00 rows=1000000 width=0)
+           Output: col1, col2
+(4 rows)
+----
+
+*TID 范围扫描并行化*
+
+现在可以使用并行查询执行 TID 范围扫描。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=0ca3b16973a8bb1c185f56e65edcadc0d9d2c406[0ca3b16]]
+
+.示例 91 PostgreSQL 18 的执行计划
+[listing]
+----
+postgres=> EXPLAIN SELECT * FROM data1 WHERE ctid > '(10,0)' AND ctid < '(30,1)';
+                            QUERY PLAN
+-----------------------------------------------------------------
+ Tid Range Scan on data1   (cost=0.01..61.00 rows=3700 width=10)
+   TID Cond: ((ctid > '(10,0)'::tid) AND (ctid < '(30,1)'::tid))
+(2 rows)
+----
+
+
+// 原 PDF 第 75 页
+
+.示例 92 PostgreSQL 19 的执行计划
+[listing]
+----
+postgres=> EXPLAIN SELECT * FROM data1 WHERE ctid > '(10,0)' AND ctid < '(30,1)';
+                                   QUERY PLAN
+------------------------------------------------------------------------------
+ Gather (cost=0.01..33.25 rows=3700 width=10)
+   Workers Planned: 4
+   -> Parallel Tid Range Scan on data1 (cost=0.01..33.25 rows=925 width=10)
+           TID Cond: ((ctid > '(10,0)'::tid) AND (ctid < '(30,1)'::tid))
+(4 rows)
+----
+
+*部分哈希索引*
+
+对于作为部分索引创建的 HASH 索引，当 WHERE 子句与其条件匹配时，现在可以在执行计划中使用该索引。此特性已回移植至 PostgreSQL 14 及更高版本。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5528e8d1046062698b7db179e4280817eaeb5f30[5528e8d]]
+
+.示例 93 PostgreSQL 18 的执行计划
+[listing]
+----
+postgres=> CREATE INDEX idx1_data1 ON data1 USING hash (col2) WHERE col2=1000 ;
+CREATE INDEX
+postgres=> EXPLAIN SELECT * FROM data1 WHERE col2=2000 ;
+                           QUERY PLAN
+----------------------------------------------------------
+ Seq Scan on data1 (cost=0.00..17906.00 rows=1 width=14)
+   Filter: (col2 = 2000)
+(2 rows)
+----
+
+.示例 94 PostgreSQL 19 的执行计划
+[listing]
+----
+postgres=> CREATE INDEX idx1_data1 ON data1 USING hash (col2) WHERE col2=1000 ;
+CREATE INDEX
+postgres=> EXPLAIN SELECT * FROM data1 WHERE col2=1000 ;
+                               QUERY PLAN
+-------------------------------------------------------------------------
+ Index Scan using idx1_data1 on data1 (cost=0.00..8.02 rows=1 width=14)
+   Index Cond: (col2 = 1000)
+(2 rows)
+----
+
+
+// 原 PDF 第 76 页
+
+*IS DISTINCT FROM 子句优化*
+
+对于带 NOT NULL 约束的列，IS DISTINCT FROM 子句现在会转换为“<>”操作符。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=0a379612540cc51e54dc1c0cc4b9ef8797d2533c[0a37961]]
+
+.示例 95 PostgreSQL 18 的执行计划
+[listing]
+----
+postgres=> EXPLAIN SELECT * FROM data1 WHERE col1 IS DISTINCT FROM col1 ;
+                          QUERY PLAN
+---------------------------------------------------------------
+ Seq Scan on data1 (cost=0.00..17906.00 rows=995000 width=10)
+   Filter: (col1 IS DISTINCT FROM col1)
+(2 rows)
+----
+
+.示例 96 PostgreSQL 19 的执行计划
+[listing]
+----
+postgres=> EXPLAIN SELECT * FROM data1 WHERE col1 IS DISTINCT FROM col1 ;
+                            QUERY PLAN
+---------------------------------------------------------------
+ Seq Scan on data1 (cost=0.00..17906.00 rows=995000 width=10)
+   Filter: (col1 <> col1)
+(2 rows)
+----
+
+*将 NOT IN 子句转换为反连接*
+
+在确认转换安全的情况下，NOT IN 子句会在执行计划中使用反连接（Anti-Join）。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=383eb21ebffe9ddd97dca03e529fa363580e7ccf[383eb21]]
+
+
+// 原 PDF 第 77 页
+
+.示例 97 PostgreSQL 18 的执行计划
+[listing]
+----
+postgres=> EXPLAIN SELECT * FROM data1 WHERE col1 NOT IN (SELECT col1 FROM
+           data1 WHERE col1 < 10000) ;
+                                 QUERY PLAN
+--------------------------------------------------------------------------
+ Seq Scan on data1 (cost=194.99..364.97 rows=5000 width=8)
+   Filter: (NOT (ANY (col1 = (hashed SubPlan 1).col1)))
+   SubPlan 1
+     -> Seq Scan on data1 data1_1 (cost=0.00..169.99 rows=9999 width=4)
+            Filter: (col1 < 10000)
+(5 rows)
+----
+
+.示例 98 PostgreSQL 19 的执行计划
+[listing]
+----
+postgres=> EXPLAIN SELECT * FROM data1 WHERE col1 NOT IN (SELECT col1 FROM
+                  data1 WHERE col1 < 10000) ;
+                                   QUERY PLAN
+----------------------------------------------------------------------------
+ Hash Anti Join     (cost=29.98..48.71 rows=1 width=8)
+   Hash Cond: (data1.col1 = data1_1.col1)
+   -> Seq Scan on data1     (cost=0.00..14.99 rows=999 width=8)
+   -> Hash      (cost=17.49..17.49 rows=999 width=4)
+           ->   Seq Scan on data1 data1_1 (cost=0.00..17.49 rows=999 width=4)
+                  Filter: (col1 < 10000)
+(6 rows)
+----
+
+*Result 节点详情*
+
+Result 节点新增结果来源信息，因此 EXPLAIN 语句的执行结果现在会包含“Replace:”节点的信息。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f2bae51dfd5b2edc460c86071c577a45a1acbfd7[f2bae51]]
+
+
+// 原 PDF 第 78 页
+
+.示例 99 PostgreSQL 19 的执行计划
+[listing]
+----
+postgres=> EXPLAIN (COSTS OFF) SELECT * FROM data1 WHERE
+                  col1=(SELECT MAX(col1) FROM data1) ;
+                                       QUERY PLAN
+----------------------------------------------------------------------------…
+ Index Scan using data1_pkey on data1
+   Index Cond: (col1 = (InitPlan expr_1).col1)
+   InitPlan expr_1
+     -> Result
+           Replaces: MinMaxAggregate
+           InitPlan minmax_1
+             ->    Limit
+                     -> Index Only Scan Backward using data1_pkey on data1 …
+(8 rows)
+----
+
+
+// 原 PDF 第 79 页
+
+=== 3.3. 配置参数
+
+PostgreSQL 19 中以下参数发生了变化。
+
+==== 3.3.1. 新增参数
+
+新增了以下参数。其中 file\_extend\_method 参数将回移植至 PostgreSQL 16 及更高版本。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=06473f5a344df8c9594ead90a609b86f6724cff8[06473f5], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8e11859102f947e6145acdd809e5cdcdfbe90fa5[8e11859], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=dd3ae378301f7e84c18f7a90f183c3cd4165c0da[dd3ae37], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=67c20979ce72b8c236622e5603f9775968ff501c[67c2097], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f94e9141a0bbb365f8194517e142746466ee7014[f94e914], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1d92e0c2cc4789255c630d8776bbe85ca9ebc27f[1d92e0c], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4f433025f666fa4a6209f0e847715767fb1c7ace[4f43302], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d7965d65fc5bb2139bc51c051c11428414c65160[d7965d6], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=a8f45dee91768cf1447ffaf2527e499e75a194c3[a8f45de], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1ff3180ca0169556984ab83759477f593129794d[1ff3180], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e76d8c749c3152657711ed733f0aea61c0e36a91[e76d8c7], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d1c01b79d4ae90e52bf9db9c05c9de17b7313e85[d1c01b7], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=79ddf5bb83d835d1a2547919979fe01d3f8c3e36[79ddf5b]]
+
+.表 26 新增参数
+[cols="233,287,132", options="header"]
+|===
+|参数名
+|说明（设置上下文）
+|默认值
+
+|autovacuum\_analyze\_score\_weig +
+ht
+|指定 ANALYZE 阈值的缩放系数（sighup）
+|1.0
+
+|autovacuum\_freeze\_score\_weight
+|指定事务 ID 年龄的缩放系数（sighup）
+|1.0
+
+|autovacuum\_max\_parallel\_worke +
+rs
+|设置 autovacuum 并行工作进程的最大数量（sighup）
+|0
+
+|autovacuum\_multixact\_freeze\_sc +
+ore\_weight
+|指定多事务 ID 年龄的缩放系数（sighup）
+|1.0
+
+|autovacuum\_vacuum\_insert\_scor +
+e\_weight
+|指定由插入操作触发 VACUUM 的阈值缩放系数（sighup）
+|1.0
+
+|autovacuum\_vacuum\_score\_weig +
+ht
+|指定 VACUUM 阈值的缩放系数（sighup）
+|1.0
+
+|autovacuum\_worker\_slots
+|指定为 autovacuum 工作进程预留的后端槽数量（postmaster）
+|16
+
+|composite\_type\_mismatch
+|设置复合类型值版本不匹配时的处理方式（superuser）
+|error
+
+|debug\_exec\_backend
+|报告 PostgreSQL 构建时是否启用了 EXEC\_BACKEND（internal）
+|off
+
+|debug\_print\_raw\_parse
+|输出未经转换的解析树（user）
+|off
+
+|effective\_wal\_level
+|实际生效的 WAL 输出级别（internal）
+|replica
+
+|enable\_eager\_aggregate
+|启用提前聚合执行计划（user）
+|on
+
+|===
+
+
+
+// 原 PDF 第 80 页
+
+// 续前一 PDF 页的表格。
+[cols="233,287,132", options="header"]
+|===
+|参数名
+|说明（设置上下文）
+|默认值
+
+|file\_extend\_method
+|文件扩展方法（sighup）
+|posix\_fallocate
+
+|hosts\_file
+|SSL/SNI 文件名（postmaster）
+|\{PGDATA}/pg +
+\_hosts.conf
+
+|io\_max\_workers
+|I/O 工作进程的最大数量（sighup）
+|8
+
+|io\_min\_workers
+|I/O 工作进程的最小数量（sighup）
+|2
+
+|io\_worker\_idle\_timeout
+|I/O 工作进程的最长空闲时间（sighup）
+|60000
+
+|io\_worker\_launch\_interval
+|启动新 I/O 工作进程的最短间隔（sighup）
+|100ms
+
+|log\_autoanalyze\_min\_duration
+|自动 ANALYZE 执行日志的输出时间阈值（sighup）
+|10min
+
+|max\_repack\_replication\_slots
+|为执行 REPACK 预留的复制槽数量（postmaster）
+|5
+
+|min\_eager\_agg\_group\_size
+|使用提前聚合时的最小内存分配量（user）
+|8
+
+|output\_plugin\_libraries
+|允许用于逻辑解码的输出插件名称（superuser）
+|pgoutput, +
+test\_decoding
+
+|password\_expiration\_warning\_thr +
+eshold
+|输出密码到期警告的提前时间（sighup）
+|7d
+
+|ssl\_sni
+|SSL 连接是否使用 SNI（sighup）
+|off
+
+|timing\_clock\_source
+|指定计时测量使用的时钟源（superuser）
+|auto (tsc)
+
+|wal\_sender\_shutdown\_timeout
+|停止 WAL 发送进程的超时时间（user）
+|-1
+
+|===
+
+
+*密码到期警告*
+
+如果密码将在 password\_expiration\_warning\_threshold 参数指定的时间范围内到期（默认值为 7 天），身份验证时会输出警告。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1d92e0c2cc4789255c630d8776bbe85ca9ebc27f[1d92e0c]]
+
+
+// 原 PDF 第 81 页
+
+.示例 100 密码到期警告
+[listing]
+----
+$ psql -h dbsvr1 -d postgres -U user1
+Password for user user1: <<Password>>
+WARNING: role password will expire soon
+DETAIL:   The password for role "user1" will expire in 13 hours.
+psql (19.0)
+Type "help" for help.
+
+
+postgres=>
+----
+
+==== 3.3.2. 参数变更
+
+以下参数的取值范围或可选值发生了变化。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=38e0190ced714b33c43c9676d768cc6814fc662a[38e0190], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1efdd7cc630a963e56f34d44877d2097b98166d6[1efdd7c], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8a6af3ad08799755e575275d0df5feb7b102ca35[8a6af3a], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=12da45742cfd15d9fab151b25400d96a1febcbde[12da457], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=bf5da5d6cae959d8119b4b137ddd9912292b8014[bf5da5d], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=931c9701f2509160a2bed7d50129669e2cb32bf9[931c970]]
+
+.表 27 发生变化的参数
+[cols="181,471", options="header"]
+|===
+|参数名
+|变更内容
+
+|extension\_control\_path
+|如果指定路径中存在同名扩展，则将首先找到的路径输出到 pg\_available\_extensions 视图
+
+|io\_workers
+|拆分为 io\_max\_workers 和 io\_min\_workers
+
+|log\_min\_messages
+|现在可以按进程类型修改日志输出级别。
+
+|sync\_replication\_slots
+|要启用此参数，必须将 wal\_level 参数设为“replica”或更高级别。
+
+|wal\_compression
+|此参数设为“on”时，会依次按“zstd”、“lz4”、“pglz”的顺序查找可用的 WAL 压缩方法，并采用适用的方法。在先前版本中，“on”是“pglz”的别名。
+
+|wal\_receiver\_timeout
+|配置变更的上下文由 signup 改为 user
+
+|===
+
+
+*指定 log\_min\_messages 参数*
+
+log\_min\_messages 参数现在支持按进程修改日志输出级别。进程名称与级别之间用冒号（:）分隔，多个进程之间用逗号（,）分隔。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=38e0190ced714b33c43c9676d768cc6814fc662a[38e0190]]
+
+
+// 原 PDF 第 82 页
+
+.表 28 指定进程的字符串
+[cols="159,362,131", options="header"]
+|===
+|进程名称设置
+|说明
+|备注
+
+|archiver
+|WAL 归档进程
+|
+
+|autovacuum
+|自动清理启动进程、自动清理工作进程
+|
+
+|backend
+|后端进程
+|
+
+|bgworker
+|后台工作进程
+|
+
+|bgwriter
+|后台写入进程
+|
+
+|checkpointer
+|检查点进程
+|
+
+|ioworker
+|I/O 工作进程
+|
+
+|postmaster
+|Postmaster 主控进程
+|
+
+|slotsyncworker
+|复制槽同步工作进程
+|
+
+|startup
+|启动进程
+|
+
+|syslogger
+|日志进程
+|
+
+|walreceiver
+|WAL 接收进程
+|
+
+|walsender
+|WAL 发送进程
+|
+
+|walsummarizer
+|WAL 汇总进程
+|
+
+|walwriter
+|WAL 写入进程
+|
+
+|===
+
+
+.示例 101 修改 log\_min\_messages 参数
+[listing]
+----
+postgres=# SET log_min_messages TO 'warning, autovacuum:debug1' ;
+SET
+----
+
+==== 3.3.3. 默认值变更
+
+以下参数的默认值发生了变化。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=2aac62be8cbb870ccf8c5b3fbb8a4e4aa8a14a73[2aac62b], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=7f8c88c2b872cb74882ab93dcb05529dab2a10bc[7f8c88c], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=79534f90657c37c5238e5341a111dedd26d9c0fb[79534f9]]
+
+.表 29 默认值发生变化的参数
+[cols="212,128,128,184", options="header"]
+|===
+|参数名
+|PostgreSQL 18
+|PostgreSQL 19
+|备注
+
+|default\_toast\_compression
+|pglz
+|lz4
+|
+
+|jit
+|on
+|off
+|
+
+|log\_lock\_waits
+|off
+|on
+|
+
+|max\_locks\_per\_transaction
+|64
+|128
+|
+
+|server\_version
+|18.7
+|19.0
+|
+
+|server\_version\_num
+|180007
+|190000
+|
+
+|===
+
+
+
+// 原 PDF 第 83 页
+
+使用 configure 命令并指定 --with-lz4 选项构建的二进制程序，其 default\_toast\_compression 参数的默认值为 lz4。
+
+==== 3.3.4. 已移除的参数
+
+以下参数已移除。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=45762084545ec14dbbe66ace1d69d7e89f8978ac[4576208]]
+
+.表 30 已移除的参数
+[cols="181,471", options="header"]
+|===
+|参数名
+|原因
+
+|escape\_string\_warning
+|由于 standard\_conforming\_strings 参数的值已固定，不再需要此参数。
+
+|io\_workers
+|拆分为 io\_max\_workers 和 io\_min\_workers，以动态调整工作进程数量。
+
+|===
+
+
+
+// 原 PDF 第 84 页
+
+=== 3.4. 实用工具
+
+本节介绍实用工具命令的主要功能增强。
+
+==== 3.4.1. oid2name
+
+指定 --extended 选项时，现在会输出表示文件路径的“Path”字段。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=3c5ec35dea254892d75d829b5642fc3732c8fcf9[3c5ec35]]
+
+.示例 102 执行 oid2name 命令
+[listing]
+----
+$ oid2name --table=data1 --extended
+From database "postgres":
+  Filenode Table Name       Oid Schema Tablespace          Path
+---------------------------------------------------------------
+     16385       data1 16385 public pg_default base/5/16385
+----
+
+==== 3.4.2. pg\_archivecleanup
+
+日志现在会包含表示已指定试运行模式的条目。pg\_createsubscriber 和 pg\_combinebackup 命令也新增了此功能。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=c05dee191125f2dcbd0ac40534373cfc7266c0da[c05dee1]]
+
+.示例 103 在试运行模式下执行 pg\_archivecleanup 命令
+[listing]
+----
+$ pg_archivecleanup --dry-run arch 00000001000000000000000A.00000028.backup
+pg_archivecleanup: Executing in dry-run mode.
+pg_archivecleanup: No files will be removed.
+No files will be removed.
+arch/000000010000000000000001
+arch/000000010000000000000002
+arch/000000010000000000000003
+…
+----
+
+==== 3.4.3. pg\_controldata
+
+pg\_controldata 命令输出的检查点信息新增了以下内容。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=8108765f04b8dae252825123834fe350cafe174f[8108765], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=ec4399642ae94f1ade0c1532fc67146f851c408c[ec43996]]
+
+* 逻辑解码状态
+
+
+// 原 PDF 第 85 页
+
+.示例 104 执行 pg\_controldata 命令
+[listing]
+----
+$ pg_controldata -D data
+pg_control version number:           1905
+Catalog version number:              202610061
+…
+Latest checkpoint's full_page_writes: on
+Latest checkpoint's logical decoding: on
+Latest checkpoint's NextXID:         0:709
+…
+----
+
+==== 3.4.4. pg\_createsubscriber
+
+pg\_createsubscriber 命令新增了以下特性。
+
+*日志输出目录*
+
+pg\_createsubscriber 命令新增 --logdir 选项（短选项为 -l），用于指定日志输出目录。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=6b5b7eae3ae65572e2abda20ef2b2c908527c28a[6b5b7ea]]
+
+.示例 105 指定日志输出目录
+[listing]
+----
+$ pg_createsubscriber -d postgres -P "dbname=postgres user=postgres port=5432"
+-l ~/log --publication pub1 --subscription sub1 -D data.s
+$ ls ~/log/
+20261120T174538.189
+$ ls ~/log/20261120T174538.189/pg_createsubscriber_server.log
+/home/postgres/log/20261120T174538.189/pg_createsubscriber_server.log
+$ cat ~/log/20261120T174538.189/pg_createsubscriber_server.log
+LOG: redirecting log output to logging collector process
+HINT: Future log output will appear in directory "log".
+----
+
+*复用复制槽*
+
+如果指定的复制槽已存在，现在会复用该复制槽。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=85ddcc2f4cdef490276d151c80459e287bceb782[85ddcc2]]
+
+
+// 原 PDF 第 86 页
+
+*恢复参数配置文件*
+
+执行 pg\_createsubscriber 命令时临时设置的恢复参数，现在配置在 pg\_createsubscriber.conf 文件中。先前版本会将这些参数追加到 postgresql.auto.conf 文件。为启用 pg\_createsubscriber.conf，系统会自动向 postgresql.auto.conf 添加“include\_if\_exists 'pg\_createsubscriber.conf'”。恢复过程完成后，pg\_createsubscriber.conf 会重命名为 pg\_createsubscriber.conf.disabled。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=639352d904c8a3d233989253f569cccbea0be123[639352d]]
+
+.示例 106 执行 pg\_createsubscriber 命令后的参数文件
+[listing]
+----
+$ pg_createsubscriber -d postgres -p 5433 -P "host=dbsvr1 port=5432
+ dbname=postgres user=postgres" -D data.s --publication=pub1
+ --subscription=sub1
+LOG: redirecting log output to logging collector process
+HINT: Future log output will appear in directory "log".
+LOG: redirecting log output to logging collector process
+HINT: Future log output will appear in directory "log".
+$ tail -1 data.s/postgresql.auto.conf
+include_if_exists 'pg_createsubscriber.conf'
+$ cat data.s/pg_createsubscriber.conf.disabled
+primary_conninfo       =    'user=postgres   passfile=''/home/postgres/.pgpass''
+channel_binding=prefer      port=5432   sslmode=prefer   sslnegotiation=postgres
+sslcompression=0 sslcertmode=allow sslsni=1 ssl_min_protocol_version=TLSv1.2
+gssencmode=disable krbsrvname=postgres gssdelegation=0 target_session_attrs=any
+load_balance_hosts=disable'
+recovery_target = ''
+recovery_target_timeline = 'latest'
+recovery_target_inclusive = false
+recovery_target_action = promote
+recovery_target_name = ''
+recovery_target_time = ''
+recovery_target_xid = ''
+recovery_target_lsn = '0/05000320'
+----
+
+
+// 原 PDF 第 87 页
+
+==== 3.4.5. pg\_dump
+
+pg\_dump 命令现在支持导出扩展统计信息，导出内容使用 pg\_restore\_extended\_stats 函数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=c32fb29e979db4a7b92adb29007725eeacf91f64[c32fb29]]
+
+.示例 107 导出扩展统计信息
+[listing]
+----
+$ pg_dump -d postgres -U demo --statistics-only | grep restore_extended
+SELECT * FROM pg_catalog.pg_restore_extended_stats(
+SELECT * FROM pg_catalog.pg_restore_extended_stats(
+…
+----
+
+==== 3.4.6. pg\_upgrade
+
+pg\_upgrade 命令新增了以下特性。
+
+*迁移原地表空间*
+
+现在可以将原地表空间迁移到新版本的数据库集簇。先前版本不会复制原地表空间。要使用此功能，迁移前需在目标数据库中将 allow\_in\_place\_tablespaces 参数设为“on”。pg\_upgrade --check 命令不会检查是否存在原地表空间。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=3bcfcd815e1a2d51772ba27e0d034467f0344f15[3bcfcd8]]
+
+*加速大对象迁移*
+
+pg\_upgrade 命令迁移 pg\_largeobject\_metadata 和 pg\_shdepend 系统目录时，现在通过执行 COPY FROM stdin 语句批量迁移数据。先前版本会针对每个大对象分别执行 lo\_create 函数、ALTER LARGE OBJECT 语句和 GRANT 语句。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b33f753612846b20ed54e296a52a6a52a6c793bc[b33f753]]
+
+==== 3.4.7. pg\_verifybackup
+
+pg\_verifybackup 命令现在可以用于 tar 格式的备份。先前版本必须指定 --no-parse-wal 选项以跳过 WAL 文件解析。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b3cf461b3cf91c586ab94b4dddd6dcd8ff8fec47[b3cf461], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=f8a0cd26717063b99d846b693b416187ab56d67b[f8a0cd2], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b15c1513984e6eafd264bf6e84a08549905621f1[b15c151]]
+
+
+// 原 PDF 第 88 页
+
+.示例 108 对 tar 格式备份执行 pg\_verifybackup 命令
+[listing]
+----
+$ pg_basebackup --format=t --pgdata=back
+$ pg_verifybackup --format=t --progress back
+24984/24984 kB (100%) verified
+backup successfully verified
+----
+
+==== 3.4.8. pg\_waldump
+
+现在可以对 tar 格式备份执行 pg\_waldump 命令。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b15c1513984e6eafd264bf6e84a08549905621f1[b15c151]]
+
+.示例 109 对 tar 格式备份执行 pg\_waldump 命令
+[listing]
+----
+$ pg_basebackup --format=t -D back
+$ pg_waldump back/pg_wal.tar --start=0/08000028 --end=0/08000088
+rmgr: XLOG       len (rec/tot):      34/   34, tx:          0, lsn: 0/08000…
+rmgr: Standby    len (rec/tot):      54/   54, tx:          0, lsn: 0/080000…
+----
+
+==== 3.4.9. psql
+
+psql 命令新增了以下特性。
+
+*%S 替换变量*
+
+在定义 psql 输入提示符的 PROMPT1、PROMPT2 和 PROMPT3 中，现在可以指定 %S 替换变量，其值替换为 search\_path 参数的值。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=b3ce55f413cdf70b1bc4724052fb4eacf9de239a[b3ce55f]]
+
+.示例 110 修改 PROMPT1 变量
+[listing]
+----
+postgres=> SHOW search_path ;
+-[ RECORD 1 ]----------------
+search_path | "$user", public
+
+
+postgres=> \set PROMPT1 '[%S]=> '
+["$user", public]=> SET search_path = 'public' ;
+SET
+[public]=>
+----
+
+
+// 原 PDF 第 89 页
+
+*%i 替换变量*
+
+在定义 psql 输入提示符的 PROMPT1、PROMPT2 和 PROMPT3 中，现在可以指定 %i 替换变量，其值根据 in\_hot\_standby 参数进行替换。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=dddbbc253b923ef27f724c6abb5a6a39e1254d54[dddbbc2]]
+
+.表 31 %i 替换变量的设置
+[cols="181,127,344", options="header"]
+|===
+|in\_hot\_standby 设置
+|%i 占位符
+|备注
+
+|on
+|primary
+|
+
+|off
+|standby
+|
+
+|-
+|?
+|不提供 in\_hot\_standby 参数的版本
+
+|===
+
+
+.示例 111 修改 PROMPT1 变量
+[listing]
+----
+postgres=> SHOW in_hot_standby ;
+-[ RECORD 1 ]--+----
+in_hot_standby | off
+
+
+postgres=> \set PROMPT1 '[%i]=> '
+[primary]=>
+----
+
+*BOOLEAN 值输出*
+
+现在可以通过 \\pset 命令指定 BOOLEAN 值的输出文本，方法是修改 display\_true 和 display\_false 变量。默认情况下，false 显示为“f”，true 显示为“t”。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=645cb44c5490f70da4dca57b8ecca6562fb883a7[645cb44]]
+
+.示例 112 输出 BOOLEAN 值
+[listing]
+----
+postgres=> \pset display_true 'True'
+Boolean true display is "True".
+postgres=> \pset display_false 'False'
+Boolean false display is "False".
+postgres=> SELECT true::boolean, false::boolean ;
+ bool | bool
+------+-------
+ True | False
+(1 row)
+----
+
+
+// 原 PDF 第 90 页
+
+*输出注释*
+
+添加到发布、扩展统计信息和订阅上的注释，现在分别包含在 \\dRp+、\\dRs+ 和 \\dX+ 元命令的输出中。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=aecc558666ad62fbecb08ff7af1394656811a581[aecc558]]
+
+.示例 113 输出注释
+[listing]
+----
+postgres=> CREATE PUBLICATION pub1 FOR TABLE data1 ;
+CREATE PUBLICATION
+postgres=> COMMENT ON PUBLICATION pub1 IS 'comment for pub1' ;
+COMMENT
+postgres=> \dRp+
+                                                       Publication pub1
+ Owner | All tables | All sequences | Inserts |…| Via root |     Description
+-------+------------+---------------+---------+…+----------+---------------
+ demo | f            | f           | t       |…| f         | comment for pub1
+Tables:
+    "public.data1"
+----
+
+*发布信息*
+
+表定义的输出现在包含该表是否属于某个发布的信息。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=2e1d4fdb10e6636a7ab64f801d880b4d326ab822[2e1d4fd]]
+
+
+// 原 PDF 第 91 页
+
+.示例 114 输出注释
+[listing]
+----
+postgres=# CREATE TABLE data1(col1 INT PRIMARY KEY, col2 VARCHAR(10)) ;
+CREATE TABLE
+postgres=# CREATE PUBLICATION pub1 FOR TABLE data1 ;
+CREATE PUBLICATION
+postgres=# CREATE PUBLICATION pub2 FOR ALL TABLES EXCEPT (TABLE data1) ;
+CREATE PUBLICATION
+postgres=# \d data1
+                       Table "public.data1"
+ Column |           Type         | Collation | Nullable | Default
+--------+-----------------------+-----------+----------+---------
+ col1   | integer                |            | not null |
+ col2   | character varying(10) |             |         |
+Indexes:
+    "data1_pkey" PRIMARY KEY, btree (col1)
+Included in publications:
+    "pub1"
+Excluded from publications:
+    "pub2"
+----
+
+==== 3.4.10. vacuumdb
+
+vacuumdb 命令新增了以下选项。
+
+*--dry-run 选项*
+
+新增 --dry-run 选项，用于仅显示 SQL 语句而不执行。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d107176d27c73ea3589b949dde07b6bc38b8f583[d107176]]
+
+
+// 原 PDF 第 92 页
+
+.示例 115 指定 --dry-run 选项
+[listing]
+----
+$ vacuumdb -d postgres --dry-run --schema=public
+vacuumdb: Executing in dry-run mode.
+vacuumdb: detail: No commands will be sent to the server.
+vacuumdb: vacuuming database "postgres"
+VACUUM (SKIP_DATABASE_STATS) public.data1;
+VACUUM (SKIP_DATABASE_STATS) public.data2;
+VACUUM (SKIP_DATABASE_STATS) public.data3;
+VACUUM (ONLY_DATABASE_STATS);
+$
+----
+
+*--analyze-only 选项的行为变更*
+
+为 vacuumdb 命令指定 --analyze-only 选项时，现在也会收集分区表的统计信息。先前版本会将分区表排除在统计信息收集范围之外。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=6429e5b771dbb98aa56441677b79cdb58f6e1675[6429e5b]]
+
+
+// 原 PDF 第 93 页
+
+=== 3.5. Contrib 模块
+
+本节介绍 Contrib 模块相关的新特性。
+
+==== 3.5.1. auto\_explain
+
+auto\_explain 模块新增了以下参数。
+
+*log\_extension\_options 参数*
+
+新增 auto\_explain.log\_extension\_options 参数，用于指定向 pg\_overexplain 等附加模块中的 EXPLAIN 语句传递的字符串。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e972dff6c30447ebcfa2f8601b67f926247463b6[e972dff]]
+
+.示例 116 指定 log\_extension\_options 参数
+[listing]
+----
+postgres=# LOAD 'auto_explain' ;
+LOAD
+postgres=# LOAD 'pg_overexplain' ;
+LOAD
+postgres=# SET auto_explain.log_extension_options = 'DEBUG' ;
+SET
+----
+
+*log\_io 参数*
+
+新增 auto\_explain.log\_io 参数，默认值为“off”。设为“on”时，会将已执行 SQL 语句的 I/O 统计信息记录到日志中。此功能仅在 auto\_explain.log\_analyze 参数设为“on”时生效。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=61c36a34a4196bfe1ce80b376e5979020bc571b2[61c36a3]]
+
+
+// 原 PDF 第 94 页
+
+.示例 117 指定 log\_io 选项
+[listing]
+----
+postgres=# SET auto_explain.log_analyze = on ;
+SET
+postgres=# SET auto_explain.log_io = on ;
+SET
+postgres=# SELECT COUNT(*) FROM data1 ;
+  count
+----------
+ 10000000
+(1 row)
+
+
+postgres=# \! tail -6 data/log/postgresql.log
+LOG: duration: 341.638 ms     plan:
+          Query Text: SELECT COUNT(*) FROM data1;
+          Aggregate (cost=179055.00..179055.01 rows=1 width=8) (actual time=…
+            -> Seq Scan on data1 (cost=0.00..154055.00 rows=10000000 width=…
+                  Prefetch: avg=46.37 max=91 capacity=94
+                  I/O: count=2397 waits=11 size=15.89 in-progress=4.27
+----
+
+==== 3.5.2. basic\_archive
+
+系统启动时不再检查 basic\_archive.archive\_directory 参数所指定的目录是否存在。此变更将回移植至 PostgreSQL 15 及更高版本。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=cc774c543b23e91175642a65559aae456f17d89e[cc774c5]]
+
+==== 3.5.3. file\_fdw
+
+新增“header”选项，用于指定数据文件中的表头记录数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=26cb14aea12a0f0c2f9a49de3865721936b711a7[26cb14a]]
+
+
+// 原 PDF 第 95 页
+
+.示例 118 读取包含两行表头的 CSV 文件
+[listing]
+----
+postgres=# \! cat /tmp/multi1.csv
+HEADER1-1,HEADER1-2
+HEADER2-1,HEADER2-2
+100,data1
+200,data2
+postgres=# CREATE EXTENSION file_fdw ;
+CREATE EXTENSION
+postgres=# CREATE SERVER filesvr1 FOREIGN DATA WRAPPER file_fdw ;
+CREATE SERVER
+postgres=# CREATE FOREIGN TABLE multi1(col1 INT, col2 VARCHAR(10)) SERVER
+  filesvr1 OPTIONS (filename '/tmp/multi1.csv', HEADER '2', format 'csv') ;
+CREATE FOREIGN TABLE
+postgres=# SELECT * FROM multi1 ;
+ col1 | col2
+------+-------
+  100 | data1
+  200 | data2
+(2 rows)
+----
+
+==== 3.5.4. injection\_points
+
+injection\_points 模块新增了以下特性。
+
+*injection\_points\_attach 函数*
+
+injection\_points\_attach 函数新增了参数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=16a2f706951edc1b284a66902c9e582217d37d31[16a2f70]]
+
+*injection\_points\_list 函数*
+
+新增 injection\_points\_list 函数，用于返回注入点列表。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4eca711bc991954613261b7a314b1e8f5963815c[4eca711]]
+
+*已移除的函数*
+
+以下统计信息相关函数已移除。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=d52c24b0f808a6644fd839c507625eafd6bb9f12[d52c24b]]
+
+
+// 原 PDF 第 96 页
+
+* injection\_points\_stats\_numcalls
+
+* injection\_points\_stats\_drop
+
+* injection\_points\_stats\_fixed
+
+==== 3.5.5. pg\_buffercache
+
+pg\_buffercache 模块新增了以下特性。
+
+*新增视图*
+
+新增了以下视图。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4b203d499c610160e9867e6add2366780429344c[4b203d4]]
+
+.表 32 新增视图
+[cols="191,461", options="header"]
+|===
+|视图名
+|说明
+
+|pg\_buffercache\_os\_pages
+|缓冲池与操作系统内存页之间的映射
+
+|pg\_buffercache\_numa
+|缓冲池与 NUMA 节点之间的映射
+
+|===
+
+
+*新增函数*
+
+新增了以下函数。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commitdiff;h=9ccc049dfe655ca9927f7c62559ec32f4d1f94dd;hp=d167c19295da46be1998dd474841f94170e32597[9ccc049], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=4b203d499c610160e9867e6add2366780429344c[4b203d4]]
+
+.表 33 新增函数
+[cols="255,397", options="header"]
+|===
+|函数名
+|说明
+
+|pg\_buffercache\_os\_pages
+|提供缓冲池与操作系统内存页之间的映射
+
+|pg\_buffercache\_mark\_dirty
+|将指定缓冲区标记为脏
+
+|pg\_buffercache\_mark\_dirty\_relation
+|将缓冲池中指定关系对应的缓冲区标记为脏
+
+|pg\_buffercache\_mark\_dirty\_all
+|将缓冲池中的所有缓冲区标记为脏
+
+|===
+
+
+.示例 119 执行 pg\_buffercache\_mark\_dirty\_all 函数
+[listing]
+----
+postgres=# SELECT * FROM pg_buffercache_mark_dirty_all() ;
+-[ RECORD 1 ]---------+------
+buffers_dirtied      | 5527
+buffers_already_dirty | 10857
+buffers_skipped      | 0
+----
+
+
+// 原 PDF 第 97 页
+
+==== 3.5.6. pg\_plan\_advice
+
+PostgreSQL 19 新增 Contrib 模块 pg\_plan\_advice，用于修改执行计划并验证修改后的执行计划。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5883ff30b02ceed3c5eabba4d9c09a7766f9a8fc[5883ff3], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=6455e55b0da47255f332a96f005ba0dd1c7176c2[6455e55], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=26255a320733de2d91a30bd6ae529dd01e7f3409[26255a3]]
+
+*基本用法*
+
+使用此模块时，请按以下步骤操作。
+
+1. 在 LOAD 语句或 shared\_preload\_libraries 参数中指定 pg\_plan\_advice。
+
+2. 使用带 PLAN\_ADICE 选项的 EXPLAIN 语句查看执行计划。
+
+3. 修改执行计划所需的信息会输出在“Generated Plan Advice:”部分。
+
+4. 在 pg\_plan\_advice.advice 参数中指定执行计划的修改信息。
+
+5. 执行计划随之改变。
+
+以下示例修改表 data1 和 data2 的连接顺序，以验证执行计划的变化。
+
+
+// 原 PDF 第 98 页
+
+.示例 120 查看修改执行计划的方法
+[listing]
+----
+postgres=# LOAD 'pg_plan_advice' ;
+LOAD
+postgres=# EXPLAIN (COSTS OFF, PLAN_ADVICE) SELECT * FROM data1 AS d1
+       INNER JOIN data2 AS d2 ON d1.col1 = d2.col1 WHERE d1.col1 < 1000 ;
+                       QUERY PLAN
+---------------------------------------------------------
+ Nested Loop
+   -> Index Scan using data1_pkey on data1 d1
+         Index Cond: (col1 < 1000)
+   -> Index Scan using data2_pkey on data2 d2
+         Index Cond: (col1 = d1.col1)
+ Generated Plan Advice:
+   JOIN_ORDER(d1 d2)
+   NESTED_LOOP_PLAIN(d2)
+   INDEX_SCAN(d1 public.data1_pkey d2 public.data2_pkey)
+   NO_GATHER(d1 d2)
+(10 rows)
+----
+
+
+// 原 PDF 第 99 页
+
+.示例 121 配置执行计划变更
+[listing]
+----
+postgres=# SET pg_plan_advice.advice = 'JOIN_ORDER(d2 d1)' ;
+SET
+postgres=# EXPLAIN (COSTS OFF) SELECT * FROM data1 AS d1 INNER JOIN data2 AS
+          d2 ON d1.col1 = d2.col1 WHERE d1.col1 < 1000 ;
+                          QUERY PLAN
+-----------------------------------------------------------
+ Gather
+   Workers Planned: 2
+   -> Hash Join
+           Hash Cond: (d2.col1 = d1.col1)
+           ->   Parallel Seq Scan on data2 d2
+           ->   Hash
+                 -> Index Scan using data1_pkey on data1 d1
+                        Index Cond: (col1 < 1000)
+ Supplied Plan Advice:
+   JOIN_ORDER(d2 d1) /* matched */
+(10 rows)
+----
+
+在 pg\_plan\_advice.advice 参数中指定执行计划的修改内容。主要设置如下。
+
+.表 34 advice 参数的典型设置
+[cols="234,418", options="header"]
+|===
+|设置值
+|说明
+
+|SEQ\_SCAN(target)
+|使用顺序扫描（Seq Scan）
+
+|INDEX\_SCAN(target)
+|使用指定索引
+
+|JOIN\_ORDER(item item…)
+|指定连接顺序
+
+|HASH\_JOIN(target)
+|执行哈希连接
+
+|NESTED\_LOOP\_PLAIN(target)
+|执行嵌套循环连接
+
+|GATHER(item)
+|指定并行查询
+
+|NO\_GATHER(item)
+|不使用并行查询
+
+|DO\_NOT\_SCAN(item)
+|停止扫描指定关系
+
+|===
+
+
+
+// 原 PDF 第 100 页
+
+*参数*
+
+pg\_plan\_advice 模块提供以下自定义参数。
+
+.表 35 新增参数
+[cols="181,340,131", options="header"]
+|===
+|参数名
+|说明
+|默认值
+
+|advice
+|用于修改执行计划的建议
+|''
+
+|always\_explain\_supplied +
+\_advice
+|在 EXPLAIN 语句结果中始终输出哪些子节点的执行计划发生了变化
+|on
+
+|always\_store\_advice\_det +
+ails
+|是否输出预备语句的反馈信息
+|off
+
+|feedback\_warnings
+|建议未成功应用时是否发出警告
+|off
+
+|trace\_mask
+|是否输出调试跟踪信息
+|off
+
+|===
+
+
+如果 always\_explain\_supplied\_advice 参数设为“on”（默认值），EXPLAIN 语句将始终在“Supplied Plan Advice:”标题下输出执行计划变更信息。如果设为“off”，则必须在 EXPLAIN 语句中指定 PLAN\_ADVICE 选项，才会输出这些信息。
+
+==== 3.5.7. pg\_stash\_advice
+
+PostgreSQL 19 新增 Contrib 模块 pg\_stash\_advice，用于按查询 ID 应用执行计划建议。生成的建议默认存储在内存中，不进行持久化。要持久化建议存储区的数据，请将 pg\_stash\_advice.persist 参数设为“true”。持久化数据保存在数据库集簇中的 pg\_stash\_advice.tsv 文件内。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e8ec19aa321abc89fb4fd277c994f14680ba17db[e8ec19a], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=c10edb102ada607eb054bc9e23690109d86849ef[c10edb1]]
+
+.表 36 新增函数
+[cols="217,283,152", options="header"]
+|===
+|函数名
+|说明
+|备注
+
+|pg\_create\_advice\_stash
+|创建建议存储区
+|
+
+|pg\_drop\_advice\_stash
+|删除建议存储区
+|
+
+|pg\_set\_stashed\_advice
+|为查询设置建议
+|
+
+|pg\_get\_advice\_stashes
+|列出建议存储区
+|
+
+|pg\_get\_advice\_stash\_contents
+|查看建议存储区的内容
+|
+
+|===
+
+
+
+// 原 PDF 第 101 页
+
+此模块定义了以下参数。
+
+.表 37 新增参数
+[cols="234,223,195", options="header"]
+|===
+|参数名
+|说明
+|默认值
+
+|pg\_stash\_advice.persist
+|是否持久化建议
+|false
+
+|pg\_stash\_advice.stash\_name
+|当前活动的建议存储区名称
+|''
+
+|pg\_stash\_advice.persist\_interval
+|持久化检查间隔
+|30s
+
+|===
+
+
+*准备工作*
+
+将 shared\_preload\_libraries 参数设为 pg\_stash\_advice，将 compute\_query\_id 参数设为“auto”（默认值）或“on”，然后使用 CREATE EXTENSION 语句启用该模块。
+
+.示例 122 准备 pg\_stash\_advice 模块
+[listing]
+----
+postgres=# SHOW shared_preload_libraries ;
+ shared_preload_libraries
+--------------------------
+ pg_stash_advice
+(1 row)
+
+
+postgres=# SHOW compute_query_id ;
+ compute_query_id
+------------------
+ auto
+(1 row)
+
+
+postgres=# CREATE EXTENSION pg_stash_advice ;
+CREATE EXTENSION
+----
+
+创建建议存储区。为 pg\_create\_advice\_stash 函数指定名称，并将刚创建的建议存储区名称设置到 pg\_advice\_stash.stash\_name 参数中。
+
+
+// 原 PDF 第 102 页
+
+.示例 123 创建并配置建议存储区
+[listing]
+----
+postgres=# SELECT pg_create_advice_stash('stash1') ;
+pg_create_advice_stash
+------------------------
+
+
+(1 row)
+
+
+postgres=# SET pg_stash_advice.stash_name = 'stash1' ;
+SET
+----
+
+确定需要修改执行计划的查询所对应的查询 ID 和执行计划。
+
+.示例 124 查看查询 ID
+[listing]
+----
+postgres=# EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM data1 AS d1 INNER
+ JOIN data2 AS d2 ON d1.col1 = d2.col1 WHERE d1.col1 = 10000 ;
+                       QUERY PLAN
+------------------------------------------------------
+ Nested Loop
+   Output: d1.col1, d1.col2, d2.col1, d2.col2
+   -> Index Scan using data1_pkey on public.data1 d1
+           Output: d1.col1, d1.col2
+           Index Cond: (d1.col1 = 10000)
+   -> Index Scan using data2_pkey on public.data2 d2
+           Output: d2.col1, d2.col2
+           Index Cond: (d2.col1 = 10000)
+ Query Identifier: 1524396781679940627
+(9 rows)
+----
+
+为查询 ID 指定修改执行计划的建议。以下示例修改连接顺序。有关修改执行计划的方法，请参阅 pg\_plan\_advice Contrib 模块。
+
+
+// 原 PDF 第 103 页
+
+.示例 125 指定建议
+[listing]
+----
+postgres=# SELECT pg_set_stashed_advice('stash1', 1524396781679940627,
+               'JOIN_ORDER(d2 d1)')   ;
+ pg_set_stashed_advice
+-----------------------
+
+
+(1 row)
+----
+
+检查执行计划。输出中会出现“Supplied Plan Advice”条目，表示已指定修改执行计划的建议。
+
+.示例 126 检查执行计划
+[listing]
+----
+postgres=# EXPLAIN (VERBOSE, COSTS OFF) SELECT * FROM data1 AS d1 INNER JOIN
+data2 AS d2 ON d1.col1 = d2.col1 WHERE d1.col1 = 10000 ;
+                      QUERY PLAN
+------------------------------------------------------
+ Nested Loop
+   Output: d1.col1, d1.col2, d2.col1, d2.col2
+   -> Index Scan using data2_pkey on public.data2 d2
+         Output: d2.col1, d2.col2
+         Index Cond: (d2.col1 = 10000)
+   -> Index Scan using data1_pkey on public.data1 d1
+         Output: d1.col1, d1.col2
+         Index Cond: (d1.col1 = 10000)
+ Query Identifier: 1524396781679940627
+ Supplied Plan Advice:
+   JOIN_ORDER(d2 d1) /* matched */
+(11 rows)
+----
+
+==== 3.5.8. pg\_stat\_statements
+
+pg\_stat\_statements 模块新增了以下特性。
+
+
+// 原 PDF 第 104 页
+
+*pg\_stat\_statements 视图变更*
+
+pg\_stat\_statements 视图新增了以下列。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commitdiff;h=3357471cf9f5e470dfed0c7919bcf31c7efaf2b9;hp=e125e360020a7b0affd5bea938b749e85d8999d3[3357471]]
+
+.表 38 新增列
+[cols="149,95,408", options="header"]
+|===
+|列名
+|数据类型
+|说明
+
+|generic\_plan\_calls
+|bigint
+|通用执行计划的执行次数
+
+|custom\_plan\_calls
+|bigint
+|定制执行计划的执行次数
+
+|===
+
+
+.示例 127 执行计划的执行次数
+[listing]
+----
+postgres=> SELECT query, generic_plan_calls, custom_plan_calls FROM
+               pg_stat_statements WHERE query LIKE 'PREPARE%' ;
+-[ RECORD 1 ]------+-----------------------------------
+query              | PREPARE prepare1(int) AS SELECT $1
+generic_plan_calls | 4
+custom_plan_calls | 4
+----
+
+*FETCH 语句常量归一化*
+
+FETCH 语句中指定的行数现在按常量处理，因此仅行数不同的语句会分配到同一个查询 ID。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=bee23ea4ddc46198c95a4e73a83f453c09e04bf8[bee23ea]]
+
+
+// 原 PDF 第 105 页
+
+.示例 128 FETCH 语句常量归一化
+[listing]
+----
+postgres=> BEGIN ;
+BEGIN
+postgres=*> DECLARE c1 CURSOR FOR SELECT * FROM data1 ;
+DECLARE CURSOR
+postgres=*> FETCH 1 FROM c1 ;
+ c1 | c2
+----+-------
+  1 | data1
+(1 row)
+postgres=*> FETCH 2 FROM c1 ;
+ c1 | c2
+----+-------
+  2 | data2
+  3 | data3
+(2 rows)
+postgres=*> SELECT query, calls FROM pg_stat_statements WHERE query LIKE
+'FETCH%' ;
+        query     | calls
+------------------+-------
+ FETCH $1 FROM c1 |    2
+(1 row)
+----
+
+==== 3.5.9. postgres\_fdw
+
+postgres\_fdw 模块新增了以下特性。
+
+*import\_stats 选项*
+
+外部数据包装器现在支持通过回调导入远程统计信息。postgres\_fdw 模块实现了此回调，且 FOREIGN SERVER 和 FOREIGN TABLE 均可指定 import\_stats 选项。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=28972b6fc3dcd1296e844246b635eddfa29c38e1[28972b6], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=9a08585e8e59068d0ede7d47cd037915a42e1362[9a08585]]
+
+
+// 原 PDF 第 106 页
+
+.示例 129 指定 import\_stats 选项
+[listing]
+----
+postgres=> CREATE FOREIGN TABLE data1(col1 INT, col2 VARCHAR(10)) SERVER dbsvr1
+                OPTIONS (import_stats 'true') ;
+CREATE FOREIGN TABLE
+postgres=> ANALYZE (VERBOSE) data1 ;
+INFO: importing statistics for foreign table "public.data1"
+INFO: finished importing statistics for foreign table "public.data1"
+ANALYZE
+----
+
+*ARRAY 操作下推*
+
+使用通用计划时，PREPARE 语句中的 ANY 子句现在可以下推。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=62c3b4cd9ddc6d3066e3f6e43b68fd00c620d9ad[62c3b4c]]
+
+.示例 130 待执行的 SQL 语句
+[listing]
+----
+postgres=> SET plan_cache_mode = force_generic_plan ;
+SET
+postgres=> PREPARE array_stmt(VARCHAR[]) AS SELECT * FROM data1 WHERE
+               col2 = ANY($1) ;
+PREPARE
+postgres=> EXPLAIN (VERBOSE, COSTS OFF) EXECUTE
+               array_stmt(ARRAY['data1', 'data2']) ;
+----
+
+.示例 131 PostgreSQL 18 的执行计划
+[listing]
+----
+postgres=> EXPLAIN (VERBOSE, COSTS OFF) EXECUTE
+                array_stmt(ARRAY['data1', 'data2']) ;
+                        QUERY PLAN
+-----------------------------------------------------
+ Foreign Scan on public.data1
+   Output: col1, col2
+   Filter: ((data1.col2)::text = ANY (($1)::text[]))
+   Remote SQL: SELECT col1, col2 FROM public.data1
+(4 rows)
+----
+
+
+// 原 PDF 第 107 页
+
+.示例 132 PostgreSQL 19 的执行计划
+[listing]
+----
+postgres=> EXPLAIN (VERBOSE, COSTS OFF) EXECUTE
+               array_stmt(ARRAY['data1', 'data2']) ;
+                                           QUERY PLAN
+----------------------------------------------------------------------------…
+ Foreign Scan on public.data1
+   Output: col1, col2
+   Remote SQL: SELECT col1, col2 FROM public.data1 WHERE ((col2 = ANY
+($1::character varying[])))
+(3 rows)
+----
+
+*事务状态传播*
+
+本地事务的 READ ONLY 和 DEFERRABLE 状态现在会下推到远程连接。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=de28140ded8d4ba00faf905ec3530ffeb8a34a53[de28140]]
+
+==== 3.5.10. 其他变更
+
+除上述内容外，src/test/modules 目录还新增了以下测试扩展模块。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=31280d96a64850f5a9a924088890ab43a2905237[31280d9], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=e0e4c132ef2b59f42b9d01872c69607983f3ef31[e0e4c13], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=70b7e968d5773026ea5105ae7ff23d362bf9723d[70b7e96]]
+
+.表 39 新增的扩展模块
+[cols="159,330,163", options="header"]
+|===
+|模块名
+|说明
+|备注
+
+|test\_autovacuum
+|并行 autovacuum 测试
+|
+
+|test\_binaryheap
+|二叉堆测试
+|
+
+|test\_bitmapset
+|位图集合测试
+|
+
+|test\_cplusplusext
+|C++ 头文件编译测试
+|
+
+|test\_custom\_stats
+|固定大小和可变大小的自定义统计信息测试
+|
+
+|test\_int128
+|128 位整数类型测试
+|
+
+|test\_lwlock\_tranches
+|LWLock Tranche 测试
+|
+
+|test\_plan\_advice
+|pg\_plan\_advice 模块测试
+|
+
+|test\_saslprep
+|SASLprep 实现测试
+|
+
+|test\_shmem
+|共享内存测试
+|
+
+|test\_wait\_lsn
+|WAIT FOR LSN 测试
+|
+
+|===
+
+
+
+// 原 PDF 第 108 页
+
+== 参考链接
+
+编写本文档时参考了以下网站。
+
+* PostgreSQL 19 发行说明 link:https://www.postgresql.org/docs/19/release.html[https://www.postgresql.org/docs/19/release.html]
+
+* PostgreSQL 19 手册 link:https://www.postgresql.org/docs/19/index.html[https://www.postgresql.org/docs/19/index.html]
+
+* PostgreSQL 19 发布公告 link:https://www.postgresql.org/about/news/postgresql-19-released-3449/[https://www.postgresql.org/about/news/postgresql-19-released-3449/]
+
+* PostgreSQL 19 待办事项 link:https://wiki.postgresql.org/wiki/PostgreSQL_19_Open_Items[https://wiki.postgresql.org/wiki/PostgreSQL\_19\_Open\_Items]
+
+* pgPedia link:https://pgpedia.info/postgresql-versions/postgresql-19.html[https://pgpedia.info/postgresql-versions/postgresql-19.html]
+
+* Commitfests link:https://commitfest.postgresql.org/[https://commitfest.postgresql.org/]
+
+* Git git://git.postgresql.org/git/postgresql.git
+
+* GitHub link:https://github.com/postgres/postgres[https://github.com/postgres/postgres]
+
+* pgsql-hackers 邮件列表 link:https://www.postgresql.org/list/pgsql-hackers/[https://www.postgresql.org/list/pgsql-hackers/]
+
+* PostgreSQL 开发者信息 link:https://wiki.postgresql.org/wiki/Development_information[https://wiki.postgresql.org/wiki/Development\_information]
+
+* Slack - postgresql-jp（日语）link:https://postgresql-jp.slack.com/[https://postgresql-jp.slack.com/]
+
+
+// 原 PDF 第 109 页
+
+== 修订记录
+
+.修订记录
+[cols="67,111,92,382", options="header"]
+|===
+|版本
+|日期
+|作者
+|说明
+
+|1.0
+|2026 年 6 月 4 日
+|Noriyoshi +
+Shinoda
+|为 PostgreSQL 19 Beta 1 创建本文档
+
+|1.0.1
+|2026 年 6 月 6 日
+|Noriyoshi +
+Shinoda
+|删除“3.2.1. ALTER DEFAULT PRIVILEGE 语句”一节
+
+|1.1
+|2026 年 11 月 20 日
+|Noriyoshi +
+Shinoda
+|为 PostgreSQL 19（19.0）正式版创建本文档
+
+|===
