@@ -198,5 +198,6 @@
 * Reference
 ** xref:tools_reference.adoc[Tool Reference]
 ** xref:contribution/asciidoc_syntax_reference.adoc[asciidoc grammar quick reference]
+** xref:pg_reference/postgresql19_ga_new_features.adoc[PG 19 new features]
 * FAQ
 ** xref:contribution/faq.adoc[FAQ]

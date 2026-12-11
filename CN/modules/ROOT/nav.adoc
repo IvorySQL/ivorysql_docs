@@ -200,6 +200,7 @@
 ** xref:contribution/asciidoc_syntax_reference.adoc[asciidoc语法快速参考]
 ** xref:pg_reference/pg_parameters_reference.adoc[PG参数参考手册]
 ** xref:pg_reference/pg_functions_reference.adoc[PG函数参考手册]
+** xref:pg_reference/postgresql19_ga_new_features.adoc[PG19新特性实例详解]
 * 常见问题解答
 ** xref:contribution/faq.adoc[FAQ]
 
