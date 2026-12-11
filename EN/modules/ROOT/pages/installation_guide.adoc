@@ -17,7 +17,7 @@ The installation methods for IvorySQL include the following five:
 
 This chapter will provide detailed instructions on the installation, execution, and uninstallation processes for each method. For a quicker access to IvorySQL, please refer to xref:getting-started/quick_start.adoc#quick-installation[Quick installation].
 
-Before getting started, please create an user and grant it root privileges. All the installation steps will be performed by this user. Here we just name it 'ivorysql'.
+Use an administrator account to install the software. The examples below use a separate, unprivileged operating-system account and group named `ivorysql` to run the database.
 
 [[Yum-installation]]
 == Yum installation
@@ -155,11 +155,12 @@ IvorySQL will then be installed in the /usr/ivory-6/ directory.
 == Start Database
 Users following the instructions in <<Yum-installation>>, <<Rpm-installation>>, <<Source-code-installation>> and <<deb-installation>> need to manually start the database.
 
-** Granting permissions
+** Preparing the data directory
 
-Execute the following command to grant permissions to the installation user. The example user is ivorysql, and the installation directory is /usr/ivory-6/:
+For a new cluster, create an empty directory owned by the database account. Leave the ownership of the installed binaries and libraries unchanged. Then switch to the database account for the remaining steps:
 ```
-$ sudo chown -R ivorysql:ivorysql /usr/ivory-6/
+$ sudo install -d -m 0700 -o ivorysql -g ivorysql /usr/ivory-6/data
+$ sudo -iu ivorysql
 ```
 [[setting-environment-variables]]
 ** Setting environment variables
@@ -180,7 +181,6 @@ $ source ~/.bash_profile
 ** Initializing database
 
 ```
-$ mkdir /usr/ivory-6/data
 $ initdb -D /usr/ivory-6/data
 ```
 ....
