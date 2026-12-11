@@ -1,0 +1,1 @@
+Please refer to Noriyoshi Shinoda's https://github.com/nori-shinoda/documents/blob/main/postgresql19_ga_new_features_en_20261120-1.pdf[postgresql19_ga_new_features].
