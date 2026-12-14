@@ -1,0 +1,50 @@
+= Check a WAL archive cutoff before removing files
+:sectnums:
+
+`pg_archivecleanup` selects WAL archive files by filename and a keep boundary. It does not discover which WAL files every backup or standby still needs. Use this workflow on an archive whose retention boundary is already known, such as a dedicated standby staging directory.
+
+== Understand the keep boundary
+
+Suppose a disposable archive directory contains:
+
+[source,text]
+----
+000000010000000000000008.gz
+000000010000000000000009.gz
+00000001000000000000000A.gz
+00000001000000000000000B.gz
+00000001000000000000000A.00000028.backup
+README
+----
+
+For this exercise, assume that `00000001000000000000000A` is the oldest WAL segment that must remain available. The boundary segment itself is retained. Do not choose this boundary merely by looking at the newest archive filename or at a checkpoint on the primary.
+
+== Preview selection with the compression suffix
+
+[source,text]
+----
+pg_archivecleanup --dry-run --strip-extension=.gz /srv/ivorysql/archive-lab 00000001000000000000000A
+----
+
+Replace the directory with the disposable archive. The preview selects the `...008.gz` and `...009.gz` files. It leaves every file in place, including both older files.
+
+`--strip-extension=.gz` strips that suffix for the filename comparison; it does not decompress, validate, or recompress WAL. Without the correct suffix option, compressed filenames might not be selected as intended. Output ordering is not a retention guarantee.
+
+== Apply the reviewed selection
+
+Once the selected paths and retention boundary have been checked:
+
+[source,text]
+----
+pg_archivecleanup --strip-extension=.gz /srv/ivorysql/archive-lab 00000001000000000000000A
+----
+
+In the fixture, only the two older WAL files are removed. The boundary segment, the newer segment, the backup-history file and `README` remain. This example does not request `--clean-backup-history`.
+
+Review the exit status as well as the output. A preview does not lock the archive against concurrent changes, so coordinate the real cleanup with whoever writes and manages that directory.
+
+== Use the right retention authority
+
+A standby's `archive_cleanup_command` can pass `%r` as its required restart boundary. That boundary describes that standby's needs, not the needs of other standbys or retained base backups.
+
+For an archive shared by several consumers, or managed by a backup tool, use the retention decision that accounts for all of those consumers. Applying one standby's cutoff to a shared backup repository can remove WAL needed for another recovery path. Filename selection also does not establish that an archive is complete or usable for recovery.
