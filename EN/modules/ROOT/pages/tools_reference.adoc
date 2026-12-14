@@ -2267,6 +2267,8 @@ $ pg_receivewal -h mydbserver -D /usr/local/pgsql/archive
 
 === pg_recvlogical
 
+For a worked procedure, see xref:tools/logical-decoding-workflow.adoc[a bounded logical-decoding stream].
+
 pg_recvlogical — control IvorySQL logical decoding streams
 
 #### Synopsis

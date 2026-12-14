@@ -1,0 +1,67 @@
+= Read a bounded logical-decoding stream
+:sectnums:
+
+This exercise reads committed changes with `pg_recvlogical` and then removes its replication slot. Use a disposable PostgreSQL-compatible database. The examples connect to `postgres` at `127.0.0.1:5432` as `ivorysql`.
+
+== Check prerequisites and create the fixture
+
+The server needs `wal_level = logical`, an available replication slot and WAL sender, and authentication that permits the replication connection. The role needs replication privileges or superuser privileges. The `test_decoding` output plugin must be installed on the server; a client installation alone does not provide it.
+
+[source,sql]
+----
+SHOW wal_level;
+SHOW max_replication_slots;
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.changes(id integer PRIMARY KEY, payload text);
+----
+
+Create a new, uniquely named slot before producing the changes:
+
+[source,text]
+----
+pg_recvlogical -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --slot=doc_changes --create-slot --plugin=test_decoding
+----
+
+== Commit changes and choose an end position
+
+Run these statements in `psql` with its normal autocommit behavior:
+
+[source,sql]
+----
+INSERT INTO docdemo.changes VALUES (1, '中文');
+UPDATE docdemo.changes SET payload = 'second' WHERE id = 1;
+SELECT pg_current_wal_flush_lsn() AS end_lsn;
+----
+
+Save the returned LSN. It is taken after the transactions have committed, so the selected range includes their commit records. An arbitrary position inside a transaction is not a suitable substitute.
+
+Replace `END_LSN` below with the saved value and choose a new output file:
+
+[source,text]
+----
+pg_recvlogical -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --slot=doc_changes --start --no-loop --endpos=END_LSN --file=changes.txt --status-interval=1 --option=include-xids=0 --option=skip-empty-xacts=1
+----
+
+`--endpos` bounds this exercise; `--no-loop` prevents reconnecting indefinitely after a connection failure. The two output options belong to `test_decoding`, rather than to every logical-decoding plugin.
+
+Inspect `changes.txt`. It contains INSERT and UPDATE changes for `docdemo.changes`, the UTF-8 payload `中文`, the new value `second`, and transaction boundaries including COMMIT. This is the plugin's textual diagnostic format, rather than an automatically replayable SQL backup.
+
+== Remove the exercise slot
+
+After the receiver has exited:
+
+[source,text]
+----
+pg_recvlogical -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --slot=doc_changes --drop-slot
+----
+
+Confirm removal:
+
+[source,sql]
+----
+SELECT slot_name, active, restart_lsn, confirmed_flush_lsn
+FROM pg_replication_slots
+WHERE slot_name = 'doc_changes';
+----
+
+The query returns no rows. Stopping a receiver does not drop its slot: an abandoned slot can continue retaining WAL and catalog history. In a real consumer, retain the slot only as part of its deliberate restart and retention policy; drop only slots that are no longer needed and are inactive.
