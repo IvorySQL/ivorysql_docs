@@ -721,6 +721,8 @@ cc -o prog1 prog1.o -L/usr/local/pgsql/lib -lecpg
 
 === pg_amcheck
 
+For a worked procedure, see xref:tools/amcheck-workflow.adoc[heap and B-tree integrity checking].
+
 pg_amcheck — checks for corruption in one or more IvorySQL databases
 
 #### Synopsis
