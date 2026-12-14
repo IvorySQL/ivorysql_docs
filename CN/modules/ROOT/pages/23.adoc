@@ -242,7 +242,7 @@ Git push -u origin new-branch-name
 
 === 第7步：创建一个Pull Request
 
-1、打开你 Fork 的仓库： https://github.com/$user/docs-cn[https://github.com/$user/IvorySQL]（将 $user 替换为你的 GitHub ID）。
+1、打开你 Fork 的仓库： `github.com/$user/IvorySQL`（将 $user 替换为你的 GitHub ID）。
 
 2、点击 Compare & pull request 按钮即可创建 PR。
 
@@ -253,7 +253,7 @@ Git push -u origin new-branch-name
 
 === 第1步：创建一个Pull Request
 
-1、打开你 Fork 的仓库： https://github.com/$user/docs-cn[https://github.com/$user/IvorySQL]（将 $user 替换为你的 GitHub ID）。
+1、打开你 Fork 的仓库： `github.com/$user/IvorySQL`（将 $user 替换为你的 GitHub ID）。
 
 ​    2、点击 Compare & pull request 按钮
 

@@ -241,7 +241,7 @@ Git push -u origin new-branch-name
 
 === Seventh: Create a Pull Request
 
-1 Open your warehouse: https://github.com/$user/docs-cn[https://github.com/$user/IvorySQL] ($user is your GitHub ID) .
+1 Open your warehouse: `github.com/$user/IvorySQL` ($user is your GitHub ID) .
 
 2 Click Compare & pull request button and create a PR.
 
