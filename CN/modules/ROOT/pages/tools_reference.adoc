@@ -635,6 +635,8 @@ DROP ROLE joe;
 
 === ecpg
 
+完整操作示例见xref:tools/ecpg-first-client.adoc[编译和运行 ECPG 客户端]。
+
 ecpg — 嵌入式 SQL C 预处理器
 
 ==== 大纲

@@ -1,0 +1,89 @@
+= Build and run an ECPG client
+:sectnums:
+
+`ecpg` translates embedded SQL in a C source file; a C compiler then builds the generated file. This example uses the PostgreSQL-compatible listener, host variables in both directions, and the SQL communications area to report errors.
+
+== Save the embedded-SQL program
+
+Save the following as `demo.pgc`:
+
+[source,c]
+----
+#include <stdio.h>
+#include <stdlib.h>
+EXEC SQL INCLUDE sqlca;
+
+static int sql_error(void)
+{
+    fprintf(stderr, "%.*s\n", (int) sqlca.sqlerrm.sqlerrml,
+            sqlca.sqlerrm.sqlerrmc);
+    return 1;
+}
+
+int main(int argc, char **argv)
+{
+    EXEC SQL BEGIN DECLARE SECTION;
+    char *target;
+    char *login_name;
+    int input_value = 42;
+    int result = 0;
+    EXEC SQL END DECLARE SECTION;
+
+    if (argc != 3)
+    {
+        fprintf(stderr, "usage: demo CONNECTION USER\n");
+        return 2;
+    }
+    target = argv[1];
+    login_name = argv[2];
+    EXEC SQL CONNECT TO :target USER :login_name;
+    if (sqlca.sqlcode < 0)
+        return sql_error();
+    EXEC SQL SELECT :input_value + 1 INTO :result;
+    if (sqlca.sqlcode < 0)
+        return sql_error();
+    printf("%d\n", result);
+    EXEC SQL ROLLBACK;
+    if (sqlca.sqlcode < 0)
+        return sql_error();
+    EXEC SQL DISCONNECT CURRENT;
+    if (sqlca.sqlcode < 0)
+        return sql_error();
+    return 0;
+}
+----
+
+The declarations between `BEGIN DECLARE SECTION` and `END DECLARE SECTION` identify C variables that embedded SQL can use. The input variable supplies a value to SQL; `INTO :result` copies the result back to C. The example rolls back its read-only transaction and disconnects explicitly.
+
+== Preprocess and compile with the matching installation
+
+Find the installation's development paths:
+
+[source,text]
+----
+pg_config --includedir
+pg_config --libdir
+ecpg -o demo.c demo.pgc
+----
+
+If those paths are `/opt/ivorysql/include` and `/opt/ivorysql/lib`, a Unix C toolchain can compile and link with:
+
+[source,text]
+----
+cc -I/opt/ivorysql/include demo.c -L/opt/ivorysql/lib -Wl,-rpath,/opt/ivorysql/lib -lecpg -o demo
+----
+
+Replace both paths with the actual output. Development headers, `ecpg`, and the client libraries should come from the same installation. The runtime linker must also be able to find its shared libraries; the example supplies that installation's library path to the linker.
+
+== Run the success and failure cases
+
+With normal database authentication configured for role `ivorysql`:
+
+[source,text]
+----
+./demo tcp:postgresql://127.0.0.1:5432/postgres ivorysql
+----
+
+Successful execution prints `43` and exits with status zero. `sqlca.sqlcode < 0` instead prints the reported SQL error to standard error and exits with status `1`. For example, selecting a database name that does not exist exercises the connection-error path. Calling the program without its two arguments prints usage and exits with status `2`.
+
+The TCP connection syntax explicitly selects the PostgreSQL-compatible connection; this example does not select ECPG's Oracle preprocessor compatibility mode.
