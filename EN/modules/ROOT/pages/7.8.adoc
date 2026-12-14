@@ -271,7 +271,7 @@ select trunc(sysdate()) from dual;
 (1 row)
 ```
 
-Truncating the year, only the year is correct, and the month and day are not accurate values:
+Truncating to the year returns midnight on January 1 of the input year:
 
 ```
 select trunc(sysdate(),'yyyy') from dual;
@@ -281,7 +281,7 @@ select trunc(sysdate(),'yyyy') from dual;
 (1 row)
 ```
 
-Intercept the month, the return value only the month is correct, the year and day are not accurate values:
+Truncating to the month returns midnight on the first day of the input month:
 
 ```
 select trunc(sysdate(),'mm') from dual;

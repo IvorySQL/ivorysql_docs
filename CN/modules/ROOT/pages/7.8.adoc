@@ -271,7 +271,7 @@ select trunc(sysdate()) from dual;
 (1 row)
 ```
 
-截取年，返回值只有年是正确的，月和日不是准确值：
+按年截断，返回输入年份的 1 月 1 日零点：
 
 ```
 select trunc(sysdate(),'yyyy') from dual;
@@ -281,7 +281,7 @@ select trunc(sysdate(),'yyyy') from dual;
 (1 row)
 ```
 
-截取月，返回值只有月是正确的，年和日不是准确值：
+按月截断，返回输入月份的第一天零点：
 
 ```
 select trunc(sysdate(),'mm') from dual;
