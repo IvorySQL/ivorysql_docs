@@ -4652,6 +4652,8 @@ pg_upgrade不支持包含使用这些 `reg*` OID-引用 系统数据类型的表
 
 === pg_waldump
 
+完整操作示例见xref:tools/waldump-range.adoc[有界 WAL 记录检查]。
+
 pg_waldump — 以人类可读的形式显示一个IvorySQL 数据库集簇的预写式日志
 
 #### 大纲

@@ -4335,6 +4335,8 @@ If you want to use link mode and you do not want your old cluster to be modified
 
 ### pg_waldump
 
+For a worked procedure, see xref:tools/waldump-range.adoc[bounded WAL record inspection].
+
 pg_waldump — display a human-readable rendering of the write-ahead log of a IvorySQL database cluster
 
 #### Synopsis
