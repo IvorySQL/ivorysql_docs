@@ -1089,6 +1089,8 @@ $ pg_basebackup -D backup -Ft --compress=gzip:9
 
 === pgbench
 
+For a worked procedure, see xref:tools/pgbench-custom-workload.adoc[a bounded custom workload].
+
 pgbench — run a benchmark test on IvorySQL
 
 #### Synopsis

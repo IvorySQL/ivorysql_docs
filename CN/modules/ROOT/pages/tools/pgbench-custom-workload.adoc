@@ -1,0 +1,52 @@
+= 执行有界的 pgbench 自定义负载
+:sectnums:
+
+本例应在专门的 PostgreSQL 兼容测试数据库中运行，使用自行创建的表和脚本，无需初始化标准 `pgbench` 表。示例以 `ivorysql` 连接 `127.0.0.1:5432` 上的 `postgres`。
+
+== 创建小规模测试数据
+
+[source,sql]
+----
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.account(id integer PRIMARY KEY, balance integer NOT NULL);
+INSERT INTO docdemo.account
+SELECT i, 0 FROM generate_series(1, 100) AS i;
+----
+
+将以下内容保存为 `workload.sql`。`\set` 命令由 `pgbench` 解释，其余语句在服务端执行：
+
+[source,text]
+----
+\set aid random(1,100)
+BEGIN;
+SELECT balance FROM docdemo.account WHERE id = :aid;
+UPDATE docdemo.account SET balance = balance + 1 WHERE id = :aid;
+COMMIT;
+----
+
+每个事务选择一个账户，并将余额增加一次。使用带模式名的表名，可使负载不依赖会话搜索路径。
+
+== 执行固定数量的事务
+
+[source,text]
+----
+pgbench -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --no-vacuum --protocol=prepared --client=2 --jobs=2 --transactions=5 --random-seed=123 --report-per-command --file=workload.sql
+----
+
+`--transactions=5` 是每个客户端的限制，因此两个客户端总共应完成十个事务。`--protocol=prepared` 对脚本 SQL 使用预备查询协议。固定随机种子有助于对比生成的负载，但不会使并发调度和执行时间完全确定。
+
+`--no-vacuum` 跳过默认针对标准基准表的运行前清理步骤。此自定义脚本不需要执行 `pgbench --initialize`。设计更大规模测试时，应另行准备应用所需的统计信息和维护操作。
+
+== 解释性能前先核对负载行为
+
+确认汇总显示已完成 `10/10` 个事务，并检查事务失败计数和错误输出。然后查询：
+
+[source,sql]
+----
+SELECT count(*) AS accounts, sum(balance) AS total_increments
+FROM docdemo.account;
+----
+
+结果应为 `100` 个账户和 `10` 次累计增量。再次运行会继续增加余额，因此比较需要相同初始状态的多次测试前，应重置测试数据。
+
+逐语句延迟有助于识别脚本耗时位置。这个仅运行十个事务的小例子用于验证负载行为，其 TPS 和延迟不能代表生产容量。性能对比还应记录硬件、数据规模、客户端位置、协议、并发度、时长、缓存状态以及脚本内容。
