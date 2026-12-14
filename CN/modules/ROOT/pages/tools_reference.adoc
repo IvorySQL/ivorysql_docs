@@ -4069,6 +4069,8 @@ pg_resetwal — 重置一个IvorySQL数据库集簇的预写式日志以及其�
 
 === pg_rewind
 
+完整操作示例见xref:tools/rewind-rejoin.adoc[让已隔离的原主库重新加入]。
+
 pg_rewind — 把一个IvorySQL数据目录与另一个从该目录中复制出来的数据目录同步
 
 #### 大纲
