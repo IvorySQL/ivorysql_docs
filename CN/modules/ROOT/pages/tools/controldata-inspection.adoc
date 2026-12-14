@@ -1,0 +1,53 @@
+= 检查已停止实例的控制信息
+:sectnums:
+
+`pg_controldata` 直接读取数据目录中的实例级控制信息，不需要连接数据库，也不要求服务端能够启动。应使用与目标实例主版本匹配的可执行文件，并以有权读取该目录的操作系统账号运行。
+
+== 确认目标数据目录
+
+对于正在运行的测试实例，通过 PostgreSQL 兼容连接查询实际路径：
+
+[source,sql]
+----
+SHOW data_directory;
+SHOW config_file;
+----
+
+以下命令以 `/srv/ivorysql/lab` 代表该实例的数据目录。显式指定路径，使检查不依赖当前终端已有的 `PGDATA` 值。
+
+== 检查稳定的关闭状态
+
+应使用专门的测试实例；操作实际业务实例前，应安排相应的停机窗口：
+
+[source,text]
+----
+pg_ctl -D /srv/ivorysql/lab -m fast -w stop
+pg_controldata -D /srv/ivorysql/lab
+----
+
+快速关闭会断开客户端连接并回滚活动事务。等待选项保证第二条命令在关闭完成后执行。正常关闭的独立实例会显示 `Database cluster state: shut down`；停止的备库可能显示 `shut down in recovery`。
+
+常用字段包括：
+
+[cols="1,2",options="header"]
+|===
+|字段 |含义
+|Database system identifier |标识实例的物理来源；物理副本和备库保留此标识。
+|Database cluster state |区分正常关闭与控制文件最后记录为运行或恢复中的状态。
+|Latest checkpoint location / TimeLineID |记录检查点位置及时间线；仅凭检查点位置不能制定备份保留策略。
+|Bytes per WAL segment |实例实际采用的 WAL 段大小，不能仅从文件名推断。
+|Data page checksum version |表示是否启用了数据页校验和，并不代表已扫描数据页。
+|===
+
+上述字段名来自英文输出。初始化时启用数据校验和并使用默认 WAL 段大小的实例，会显示校验和版本 `1`，WAL 段大小为 `16777216` 字节。
+
+== 恢复服务并区分工具用途
+
+[source,text]
+----
+pg_ctl -D /srv/ivorysql/lab -w start
+----
+
+如果部署通常通过服务管理器或额外启动参数启动，应沿用该部署的正常启动方式。
+
+读取控制信息不会修改控制文件，但也不会检查全部关系文件、重放 WAL 或修复不一致的数据目录。在运行中的服务端上，控制字段可能在读取期间发生变化；需要稳定的控制文件观察结果时，应检查已停止的实例。
