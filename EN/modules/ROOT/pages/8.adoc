@@ -227,16 +227,18 @@ You can modify the code in new-branch-name.
 
 === Fifth: Generate commit
 
-```
-Git add <file>
+Replace `path/to/file` with the path to the changed file.
 
-Git commit -m “commit-message”
+```
+git add path/to/file
+
+git commit -m "Describe your change"
 ```
 
 === Sixth: Push the modification to the remote end
 
 ```
-Git push -u origin new-branch-name
+git push -u origin new-branch-name
 ```
 
 === Seventh: Create a Pull Request

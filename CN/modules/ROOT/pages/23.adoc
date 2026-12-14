@@ -228,16 +228,18 @@ git checkout -b new-branch-name
 
 === 第5步：生成commit
 
-```
-Git add <file>
+将 `path/to/file` 替换为已修改文件的路径。
 
-Git commit -m “commit-message”
+```
+git add path/to/file
+
+git commit -m "Describe your change"
 ```
 
 === 第6步：将修改推送至远端
 
 ```
-Git push -u origin new-branch-name
+git push -u origin new-branch-name
 ```
 
 === 第7步：创建一个Pull Request
