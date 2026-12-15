@@ -180,7 +180,7 @@ select next_day(sysdate(),'FRIDAY') from dual;
 ```
 
 === `months_between` function
-function: return the month of difference between date1 and date2 of date type, support parameters: date, date, description: if date1 is later than date2, return a positive number; If date1 is earlier than date2, a negative number is returned; If date1 and date2 are the same day of a month, the return result is an integer; If not the same day, results with decimal parts are returned on a monthly basis of 31 days. The test cases are as follows:
+function: return the month of difference between date1 and date2 of date type, support parameters: date, date, description: if date1 is later than date2, return a positive number; If date1 is earlier than date2, a negative number is returned; If date1 and date2 have the same day of the month, or both are the last day of their respective months, the result is an integer. Otherwise, the fractional part is calculated using a 31-day month. The test cases are as follows:
 To find the month that differs between the same day in different months:
 
 ```
@@ -190,6 +190,8 @@ select months_between(to_date('2023-07-06'),to_date('2023-08-06')) from dual;
              -1
 (1 row)
 ```
+
+When both dates are the last day of their respective months, the result is a whole number even when the day numbers differ. With `sys` in the search path, for example, `months_between(DATE '2024-02-29', DATE '2024-01-31')` returns `1`.
 
 Query the month that differs between different days of different months:
 
