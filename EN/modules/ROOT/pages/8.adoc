@@ -976,16 +976,18 @@ This section will introduce how to add new page components to a website, and the
 * Add the `.adoc` file in the `EN/modules/ROOT/pages/vX.X`.
 * Modify the `EN/modules/ROOT/nav.adoc`. If the modification involves modifying or adding images, please modify the images in `images`.
 
-1. Firstly, you need to download the warehouse that you `fork` from `IvorySQL` to your personal computer.
+1. Clone the `ivorysql_docs` fork to your computer. Replace `YOUR_GITHUB_USERNAME` with your GitHub username before running the commands.
 
-    git clone https://github.com/$username$/ivorysql_docs.git
+    git clone https://github.com/YOUR_GITHUB_USERNAME/ivorysql_docs.git
+    cd ivorysql_docs
+    git checkout -b docs/your-change
 
 2. Then, place the `.adoc` file to be added in the correct directory, remembering that both Chinese and English files should be prepared (*Chinese and English files should have the same name*), and each file should be placed in the correct directory. At the same time, modify the corresponding `nav.adoc` file (the modification method can refer to the existing content of the file).
 3. After the above modifications are completed, submit them to the personal warehouse first.
 
     git add .
-    git commit -m "$describe your change$"
-    git push
+    git commit -m "Describe your change"
+    git push -u origin docs/your-change
 
 4. Afterwards, submit the PR as follows
 

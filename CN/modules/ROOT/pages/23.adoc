@@ -983,16 +983,18 @@ image::13.png[]
 * `EN/modules/ROOT/pages/vX.X` 目录下的 `.adoc` 文件添加
 * `EN/modules/ROOT/nav.adoc` 的修改，如果修改涉及到图片的修改或者添加，请修改 `images` 中的图片
 
-1. 首先，您需要把您 `fork` 的仓库，clone到本地
+1. 将 `ivorysql_docs` 的 fork 克隆到本地。运行命令前，请将 `YOUR_GITHUB_USERNAME` 替换为您的 GitHub 用户名。
 
-    git clone https://github.com/$username$/ivorysql_docs.git
+    git clone https://github.com/YOUR_GITHUB_USERNAME/ivorysql_docs.git
+    cd ivorysql_docs
+    git checkout -b docs/your-change
 
 2. 然后，将要添加的 `.adoc` 文件放至正确目录下，切记中英文的都应该准备（*中英文文件应该同名*），并且各自放至正确目录下，同时，修改对应的 `nav.adoc` 文件（修改方式可以参照文件已有内容进行修改）。
 3. 上述修改完成后，先提交至个人仓库
 
     git add .
-    git commit -m "$describe your change$"
-    git push
+    git commit -m "Describe your change"
+    git push -u origin docs/your-change
 
 4. 之后按照如下提交PR即可
 
