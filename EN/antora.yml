@@ -1,5 +1,5 @@
 name: ivorysql-doc
-title: IvorySQL
+title: Documentation
 version: master
 start_page: master/welcome.adoc
 asciidoc:
