@@ -137,11 +137,13 @@ IvorySQL源码托管在github: <https://github.com/IvorySQL>。
 
 ===== 编码
 
-使用如下命令将项目克隆到本地进行开发：
+使用如下命令将项目克隆到本地并创建分支。请先将 `$user` 替换为你的 GitHub ID：
 
-git clone https://github.com/$user/IvorySQL.git （将 $user 替换为你的 GitHub ID）。
-
+```
+git clone https://github.com/$user/IvorySQL.git
+cd IvorySQL
 git checkout -b feature/your-feature-name
+```
 
 在提交代码前，请确保通过回归测试
 
