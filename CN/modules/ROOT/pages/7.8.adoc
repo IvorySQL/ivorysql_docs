@@ -180,7 +180,7 @@ select next_day(sysdate(),'FRIDAY') from dual;
 ```
 
 === `months_between` 函数
-功能：返回日期类型的date1和date2之间相差的月份，支持参数：date,date，说明：如果date1晚于date2，返回正数；如果date1早于date2返回负数；如果date1和date2是某月里的同一天，返回结果为整数；如果不是同一天，会在每月31天的基础上返回带有小数部分的结果。测试用例如下：
+功能：返回日期类型的date1和date2之间相差的月份，支持参数：date,date，说明：如果date1晚于date2，返回正数；如果date1早于date2返回负数；如果date1和date2的日相同，或者两者分别是各自月份的最后一天，返回结果为整数；否则，小数部分按每月31天计算。测试用例如下：
 查询不同月份同一天之间相差的月份：
 
 ```
@@ -190,6 +190,8 @@ select months_between(to_date('2023-07-06'),to_date('2023-08-06')) from dual;
              -1
 (1 row)
 ```
+
+当两个日期分别为各自月份的最后一天时，即使日不同，结果也是整数。例如，在搜索路径中包含 `sys` 时，`months_between(DATE '2024-02-29', DATE '2024-01-31')` 返回 `1`。
 
 查询不同月份不同日期之间相差的月份：
 
