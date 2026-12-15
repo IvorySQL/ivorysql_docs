@@ -510,14 +510,14 @@ select length('ivorysql database') from dual;
 
 === `lengthb` function
 function: find the length of the specified string byte, support parameters: char/bytea/varchar2 test cases are as follows:
-Query the byte lengthb of 'ivorysql':
+Query the byte length of 'Highgo DB!' cast as char(10):
 
 
 ```
-select lengthb('ivorysq'::char) from dual;
+select lengthb(cast('Highgo DB!' as char(10))) from dual;
  lengthb
 ---------
-       1
+      10
 (1 row)
 ```
 
