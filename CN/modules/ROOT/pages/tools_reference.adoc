@@ -3663,6 +3663,8 @@ initdb — 创建一个新的IvorySQL数据库集簇
 
 === pg_archivecleanup
 
+完整操作示例见xref:tools/archivecleanup-retention.adoc[WAL 归档保留边界核对]。
+
 pg_archivecleanup — 清理IvorySQL WAL 归档文件
 
 #### 大纲

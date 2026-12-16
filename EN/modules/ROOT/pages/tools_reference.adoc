@@ -3369,6 +3369,8 @@ This utility, like most other IvorySQL utilities, also uses the environment vari
 
 === pg_archivecleanup
 
+For a worked procedure, see xref:tools/archivecleanup-retention.adoc[WAL archive cutoff verification].
+
 pg_archivecleanup — clean up IvorySQL WAL archive files
 
 #### Synopsis
