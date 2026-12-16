@@ -1,0 +1,54 @@
+= Inspect a bounded range of WAL records
+:sectnums:
+
+`pg_waldump` displays physical WAL records. The following exercise uses a disposable PostgreSQL-compatible instance and its matching server installation. It records a start LSN, an end LSN, and the actual starting segment, then reads the files with the instance stopped.
+
+== Record the range around a small transaction
+
+Run these statements in `psql` against the exercise database:
+
+[source,sql]
+----
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.wal_events(id integer PRIMARY KEY, payload text);
+CHECKPOINT;
+SELECT pg_current_wal_insert_lsn() AS start_lsn \gset
+SELECT :'start_lsn' AS start_lsn,
+       pg_walfile_name(:'start_lsn'::pg_lsn) AS start_segment;
+
+INSERT INTO docdemo.wal_events VALUES (1, 'one'), (2, 'two');
+UPDATE docdemo.wal_events SET payload = 'changed' WHERE id = 1;
+DELETE FROM docdemo.wal_events WHERE id = 2;
+SELECT pg_current_wal_insert_lsn() AS end_lsn;
+SHOW data_directory;
+----
+
+Save the three printed values. `\gset` is a `psql` command, not server SQL. LSNs and filenames vary between instances; do not reuse values from another cluster.
+
+== Read the saved range
+
+Stop this exercise instance cleanly before examining its WAL directory. Here `/srv/ivorysql/lab` stands for the printed data directory:
+
+[source,text]
+----
+pg_ctl -D /srv/ivorysql/lab -m fast -w stop
+pg_waldump --path=/srv/ivorysql/lab/pg_wal --start=START_LSN --end=END_LSN --stats=record START_SEGMENT
+pg_waldump --path=/srv/ivorysql/lab/pg_wal --start=START_LSN --end=END_LSN --rmgr=Heap --limit=5 START_SEGMENT
+----
+
+Replace `START_LSN`, `END_LSN`, and `START_SEGMENT` with the saved values. `START_SEGMENT` is a filename, rather than an LSN or a complete path. Its positional argument selects the actual WAL file from which to determine the WAL segment size. Explicit selection avoids relying on directory discovery when other files are preallocated and do not yet contain a valid WAL page header.
+
+The statistics command summarizes record types in the range. The second command selects the `Heap` resource manager and limits output to five records. The fixture produces heap modification and transaction records; an empty filtered result can instead mean that the chosen range or resource manager did not select those records.
+
+An end LSN bounds the inspection. It does not cause WAL replay. Keep every segment needed by a range that crosses a segment boundary.
+
+== Restart and verify the fixture
+
+Restart the exercise instance using its normal startup options, then query:
+
+[source,sql]
+----
+SELECT id, payload FROM docdemo.wal_events ORDER BY id;
+----
+
+The remaining row is `(1, 'changed')`. Inspection did not change it. WAL records describe physical operations; `pg_waldump` does not reconstruct an application's original SQL or replace logical decoding or recovery tools.
