@@ -196,7 +196,9 @@ The potential for bloat in non-B-tree indexes has not been well researched. It i
 
 Also, for B-tree indexes, a freshly-constructed index is slightly faster to access than one that has been updated many times because logically adjacent pages are usually also physically adjacent in a newly built index. (This consideration does not apply to non-B-tree indexes.) It might be worthwhile to reindex periodically just to improve access speed.
 
-https://www.postgresql.org/docs/current/sql-reindex.html[REINDEX] can be used safely and easily in all cases. This command requires an `ACCESS EXCLUSIVE` lock by default, hence it is often preferable to execute it with its `CONCURRENTLY` option, which requires only a `SHARE UPDATE EXCLUSIVE` lock.
+A regular `REINDEX` takes `SHARE` on the table, which blocks writes, and `ACCESS EXCLUSIVE` on the index, which can block queries that need that index. `REINDEX CONCURRENTLY` uses `SHARE UPDATE EXCLUSIVE` on the table so ordinary reads and writes can continue, although the operation can wait for other transactions. Run it outside a transaction block.
+
+Concurrent reindexing cannot rebuild system catalogs. Naming an index that supports an exclusion constraint explicitly raises an error. A concurrent table or database rebuild skips such an index with a warning. To rebuild it, schedule a regular `REINDEX` and account for the locks above.
 
 == Log File Maintenance
 
