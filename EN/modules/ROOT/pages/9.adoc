@@ -2789,7 +2789,11 @@ Specifies that psql is to execute the given command string, *`command`*. This op
 
 - `--csv`
 
-Switches to CSV (Comma-Separated Values) output mode. This is equivalent to `\pset format csv`.
+Switches to CSV (Comma-Separated Values) output mode. This is equivalent to `\pset format csv`. Ordinary query output begins with a header record containing the column names unless `-t` (`--tuples-only`) is set. CSV query output omits table titles and row-count footers.
++
+With `-x` (`--expanded`), each field occupies a separate CSV record with two columns: the field name and its value. Adding `-t` keeps this name/value layout.
++
+For example, for `SELECT 1 AS id, 'a,b' AS label`, ordinary CSV output begins with `id,label` followed by `1,"a,b"`. With `-x`, the output instead has records `id,1` and `label,"a,b"`.
 
 - `-d *dbname*` `--dbname=*dbname*`
 
