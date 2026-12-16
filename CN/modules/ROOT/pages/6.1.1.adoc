@@ -12,16 +12,15 @@
 基本做法是新增一套兼容Oracle风格的语法和词法，在开启Oracle兼容的情况下，走Oracle风格的语法分析，生成相应的语法树。
 
 具体方法：
-在src/backend/下面，新建一个oracle_parser目录，将src/backend/parser/下的scan.l和gram.y复制到该目录下，改名成ora_gram.y和ora_scan.l，添加 Oracle风格的语法和词法分析代码，同时复制keywords.c到该目录下，用来存放自己的关键字。该oracle_parser目录编译成一个动态库 libparser_oracle.so。当开启Oracle兼容的时候，配置文件ivorysql.conf被嵌入到postgresql.conf文件的末尾。配置文件ivorysql.conf中的shared_preload_libraries参数中添加“liboracle_parser”，这样当数据库启动时能够自动载入liboracle_parser动态库。
+在 `src/backend/` 下创建 `oracle_parser` 目录，其中的 `ora_gram.y`、`ora_scan.l` 和 `keywords.c` 提供 Oracle 风格的语法、词法和关键字。该目录编译为 `liboracle_parser` 共享模块，在 Linux 上的文件名为 `liboracle_parser.so`。启用 Oracle 兼容时，`postgresql.conf` 末尾包含 `ivorysql.conf`，其中的 `shared_preload_libraries` 配置使数据库在启动时加载 `liboracle_parser`。
 
-新增ora_raw_parser 函数指针，当libparser_oracle.so动态库被加载时，该动态库中的 _PG_init() 函数将 oracle_raw_parser() 函数的地址赋值给 ora_raw_parser，_PG_fini()则在兼容模式切换时负责重置 ora_raw_parser 为空。
+加载 `liboracle_parser` 时，`_PG_init()` 保存原有的 `ora_raw_parser` 钩子，并将该钩子设为 `oracle_raw_parser()`。如果调用模块的 `_PG_fini()` 回调，它会恢复原来保存的钩子。两个回调属于共享模块的生命周期。
 
 每一个后端进程调用BackendInitialize()函数，通过后端进程所连接的端口号来设置 port->connmode。如果端口是Oracle兼容端口，则设置connmode为’o’，否则设置为’p’。
 
-这之后PostgresMain()调用InitIvorysql()，如果port->connmode是’o’，则调用函数 SetConfigOption("ivorysql.compatible_mode", "oracle", PGC_USERSET, PGC_S_OVERRIDE);
-由于这个参数设置了 assign_hook，因此当 SetConfigOption() 函数里执行assign_hook()时，相当于调用 assign_compatible_mode()，从而设置 sql_raw_parser = ora_raw_parser;
+之后，`PostgresMain()` 调用 `InitIvorysql()`。Oracle 兼容连接通过 `SetConfigOption()` 把 `ivorysql.compatible_mode` 设置为 `oracle`。在以 Oracle 模式初始化的实例中，参数的 `assign_compatible_mode()` 钩子也处理后续的会话模式切换。它在 `oracle` 模式下将 `sql_raw_parser` 设为 `ora_raw_parser`，在 `pg` 模式下设为 `standard_raw_parser`。两种会话模式均可使用已经预加载的模块。
 
-在对SQL语句进行分析时，函数pg_parse_query()->raw_parser() 通过函数指针 sql_raw_parser 调用standard parser() 或者 ora_raw_parser()。
+分析 SQL 语句时，`pg_parse_query()` 调用 `raw_parser()`，再由后者通过 `sql_raw_parser` 调用所选解析器。
 
 下面的图演示了SQL语句分析时发生的事情。
 
