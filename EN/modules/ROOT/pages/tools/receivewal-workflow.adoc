@@ -1,0 +1,55 @@
+= Receive physical WAL and release the replication slot
+:sectnums:
+
+`pg_receivewal` streams physical WAL into a directory. This exercise uses the PostgreSQL-compatible listener at `127.0.0.1:5432`, the role `ivorysql`, and a dedicated empty receiver directory `/srv/ivorysql/receivewal-lab`. Substitute your settings and create that directory with write access for the receiver's operating-system account.
+
+== Prepare the replication connection
+
+The source must allow a replication connection for the selected role. That role needs `REPLICATION` or superuser privileges. The source also needs an available WAL sender and replication slot. Inspect these settings through a normal database connection:
+
+[source,sql]
+----
+SHOW wal_level;
+SHOW max_wal_senders;
+SHOW max_replication_slots;
+----
+
+Use at least `replica` for physical replication. This workflow also works when the source uses `logical`.
+
+== Create a slot and start streaming
+
+Use a slot name reserved for this exercise:
+
+[source,text]
+----
+pg_receivewal -h 127.0.0.1 -p 5432 -U ivorysql -D /srv/ivorysql/receivewal-lab --slot=doc_wal --create-slot
+pg_receivewal -h 127.0.0.1 -p 5432 -U ivorysql -D /srv/ivorysql/receivewal-lab --slot=doc_wal --synchronous --no-loop --verbose
+----
+
+Leave the second command running. `--synchronous` flushes received WAL immediately instead of waiting for a complete segment before flushing it. It does not by itself configure synchronous replication on the primary. `--no-loop` makes a broken connection end the receiver instead of starting an indefinite reconnect loop.
+
+== Produce and inspect a completed segment
+
+From another connection to the source, verify that the slot is active and force a WAL switch:
+
+[source,sql]
+----
+SELECT slot_name, active, restart_lsn
+FROM pg_replication_slots WHERE slot_name = 'doc_wal';
+SELECT pg_switch_wal();
+----
+
+Wait for the receiver to report the completed segment. A completed, uncompressed segment has a 24-character hexadecimal filename; the segment currently being written can have a `.partial` suffix. Compare its size with the source cluster's WAL segment size, rather than assuming that every cluster uses 16 MB.
+
+For a controlled test, a completed received segment can also be compared byte-for-byte with the corresponding source segment while both files are available. The receiver's existence alone does not prove that any particular LSN has been received and flushed.
+
+Stop the receiver with an interrupt after the exercise has completed. Confirm that the slot is inactive, then remove it:
+
+[source,text]
+----
+pg_receivewal -h 127.0.0.1 -p 5432 -U ivorysql -D /srv/ivorysql/receivewal-lab --slot=doc_wal --drop-slot
+----
+
+The slot query should now return no rows. Disconnecting a receiver leaves its slot behind, and the source may continue retaining WAL for that slot.
+
+The received WAL files are physical recovery input. Recovery also requires a compatible base backup, the necessary WAL range and timelines, and a recovery configuration; this directory alone is not a base backup.
