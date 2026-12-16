@@ -2415,6 +2415,8 @@ Clean (drop) database objects before recreating them. (Unless `--if-exists` is u
 
 Create the database before restoring into it. If `--clean` is also specified, drop and recreate the target database before connecting to it.With `--create`, pg_restore also restores the database's comment if any, and any configuration variable settings that are specific to this database, that is, any `ALTER DATABASE ... SET ...` and `ALTER ROLE ... IN DATABASE ... SET ...` commands that mention this database. Access privileges for the database itself are also restored, unless `--no-acl` is specified.When this option is used, the database named with `-d` is used only to issue the initial `DROP DATABASE` and `CREATE DATABASE` commands. All data is restored into the database name that appears in the archive.
 
+`--create` cannot be combined with `--single-transaction` (`-1`) because `CREATE DATABASE` must run outside a transaction block. To restore the archive in one transaction, prepare the destination database first, omit `--create`, and connect to that database with `--dbname`.
+
 - `-d *dbname*` `--dbname=*dbname*`
 
 Connect to database *`dbname`* and restore directly into the database. The *`dbname`* can be a http://www.postgresql.org/docs/17/libpq-connect.html#LIBPQ-CONNSTRING[connection string]. If so, connection string parameters will override any conflicting command line options.

@@ -2443,7 +2443,9 @@ pg_restore接受下列命令行参数。
 
 - `-C` `--create`
 
-在恢复一个数据库之前县创建它。如果还指定了 `--clean`，在连接到目标数据库之前丢弃并且重建它。如果使用 `--create`，pg_restore还会恢复数据库的注释（如果有）以及与其相关的配置变量设置，也就是任何提到过这个数据库的 `ALTER DATABASE ... SET ...` 和 `ALTER ROLE ... IN DATABASE ... SET ...` 命令。不管是否指定 `--no-acl`，数据库本身的访问特权都会被恢复。在使用这个选项时，`-d` 提到的数据库只被用于发出初始的 `DROP DATABASE` 和 `CREATE DATABASE` 命令。所有要恢复到该数据库名中的数据都出现在归档中。
+先创建目标数据库，再向其中恢复数据。如果还指定了 `--clean`，在连接到目标数据库之前丢弃并且重建它。如果使用 `--create`，pg_restore还会恢复数据库的注释（如果有）以及与其相关的配置变量设置，也就是任何提到过这个数据库的 `ALTER DATABASE ... SET ...` 和 `ALTER ROLE ... IN DATABASE ... SET ...` 命令。不管是否指定 `--no-acl`，数据库本身的访问特权都会被恢复。在使用这个选项时，`-d` 提到的数据库只被用于发出初始的 `DROP DATABASE` 和 `CREATE DATABASE` 命令。所有数据都会恢复到归档中记录的数据库名称下。
+
+`--create` 不能与 `--single-transaction`（`-1`）一起使用，因为 `CREATE DATABASE` 必须在事务块外运行。如果需要在一个事务内恢复归档，请先准备目标数据库，省略 `--create`，并使用 `--dbname` 连接该目标。
 
 - `-d *dbname*` `--dbname=*dbname*`
 
