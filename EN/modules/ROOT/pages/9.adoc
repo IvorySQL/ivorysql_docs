@@ -207,6 +207,10 @@ Specifies the locale provider for the database's default collation.
 
 Specifies the database user who will own the new database. (This name is processed as a double-quoted identifier.)
 
+- `-S` *`strategy`* `--strategy=`*`strategy`*
+
+Selects how `CREATE DATABASE` copies the template. The default, `wal_log`, copies the template block by block and logs each copied block to WAL. `file_copy` copies the template at the filesystem level and can reduce WAL volume for a large template. It forces a checkpoint before and after database creation. For example, `createdb --template=app_template --strategy=file_copy app_copy` uses this strategy to copy the existing template `app_template`.
+
 - `-T *template*` `--template=*template*`
 
 Specifies the template database from which to build this database. (This name is processed as a double-quoted identifier.)
@@ -219,7 +223,7 @@ Print the createdb version and exit.
 
 Show help about createdb command line arguments, and exit.
 
-The options `-D`, `-l`, `-E`, `-O`, and `-T` correspond to options of the underlying SQL command http://www.postgresql.org/docs/17/sql-createdatabase.html[`CREATE DATABASE`]; see there for more information about them.
+The options `-D`, `-l`, `-E`, `-O`, `-S`, and `-T` correspond to options of the underlying SQL command http://www.postgresql.org/docs/17/sql-createdatabase.html[`CREATE DATABASE`].
 
 createdb also accepts the following command-line arguments for connection parameters:
 
