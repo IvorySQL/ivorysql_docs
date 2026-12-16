@@ -1,0 +1,52 @@
+= 检查堆表及其 B-tree 索引
+:sectnums:
+
+本例通过 PostgreSQL 兼容监听端口，使用 `pg_amcheck` 检查测试数据库。连接示例为主机 `127.0.0.1`、端口 `5432`、数据库 `postgres` 和数据库管理角色 `ivorysql`，请替换为实际连接参数。
+
+== 准备使用不同索引方法的对象
+
+在专门用于本例的数据库中执行：
+
+[source,sql]
+----
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.integrity (
+    id integer PRIMARY KEY,
+    payload text,
+    tags integer[]
+);
+INSERT INTO docdemo.integrity
+SELECT i, repeat('x', 3000), ARRAY[i]
+FROM generate_series(1, 100) AS i;
+CREATE INDEX integrity_tags ON docdemo.integrity USING gin(tags);
+----
+
+主键会创建 B-tree 索引。额外的 GIN 索引用于说明检查范围：`pg_amcheck` 支持堆表和 B-tree 索引检查，并不覆盖所有索引访问方法。
+
+== 安装服务端扩展并定向检查
+
+[source,text]
+----
+pg_amcheck -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --table=docdemo.integrity --install-missing --heapallindexed --verbose
+----
+
+当选定数据库尚未安装 `amcheck` 时，`--install-missing` 会尝试安装它。服务端必须已提供扩展文件，连接角色也必须具有安装和执行权限。仅在另一台机器上安装客户端程序，不会同时安装服务端扩展。
+
+`--heapallindexed` 还会检查堆表中应当被 B-tree 收录的元组是否存在于该索引中。应阅读详细输出，确认实际选中的堆表和 B-tree 索引。GIN 索引不在支持范围内，成功退出也不代表它已经通过检查。
+
+`--parent-check` 和 `--rootdescend` 会涉及更强的锁要求，应在可接受相应影响时使用；完成上述基本检查不需要这些选项。
+
+== 理解并记录结果
+
+退出状态为零，表示所选检查已完成且未报告损坏。应保存执行命令、所选对象、服务端版本和退出状态。连接失败、权限不足或扩展安装失败意味着检查未成功，不能据此判断数据健康。
+
+确认测试表仍可读取：
+
+[source,sql]
+----
+SELECT count(*) FROM docdemo.integrity;
+----
+
+结果仍为 `100`。此查询用于确认检查没有重写测试数据，行数本身并不是完整性检查。
+
+`pg_amcheck` 不负责修复损坏，也不验证备份归档。如果它报告损坏，应先保存诊断信息并调查受影响的关系，再选择恢复措施。
