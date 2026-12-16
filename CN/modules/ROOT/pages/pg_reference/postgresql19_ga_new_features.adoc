@@ -224,9 +224,9 @@ PostgreSQL 19 恢复了对以下操作系统的支持。
 
 PostgreSQL 19 现已支持以下标准。
 
-* UNICODE 17.0.link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=57ee397953985feb95cffa65a06fcaf6a2cd5367[0 []link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=57ee397953985feb95cffa65a06fcaf6a2cd5367[57ee397]]
+* UNICODE 17.0.0 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=57ee397953985feb95cffa65a06fcaf6a2cd5367[57ee397]]
 
-* GB18030 20link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5334620eef8f7b429594e6cf9dc97331eda2a8bd[22 []link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5334620eef8f7b429594e6cf9dc97331eda2a8bd[5334620]]
+* GB18030 2022 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=5334620eef8f7b429594e6cf9dc97331eda2a8bd[5334620]]
 
 * C23 标准 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=76f4b92bac87fa54bd6dd8bd53e59f93127ec2ef[76f4b92]]
 
@@ -374,7 +374,7 @@ WHERE s.stxname = 'data1_col1_col2' ;
 
 ==== 2.5.11. psql 命令
 
-分区表和继承表的 \\d+ 元命令输出已更改。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=7bff9f106a5ec36bd97829ca7eb97fc2a4705406[7bff9f1], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1a11405a436038293f425f2ffc41b02235eda912[1a11405]]
+分区表和继承表的 \d+ 元命令输出已更改。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=7bff9f106a5ec36bd97829ca7eb97fc2a4705406[7bff9f1], link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=1a11405a436038293f425f2ffc41b02235eda912[1a11405]]
 
 
 // 原 PDF 第 14 页
@@ -4043,7 +4043,7 @@ postgres=> \set PROMPT1 '[%i]=> '
 
 *BOOLEAN 值输出*
 
-现在可以通过 \\pset 命令指定 BOOLEAN 值的输出文本，方法是修改 display_true 和 display_false 变量。默认情况下，false 显示为“f”，true 显示为“t”。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=645cb44c5490f70da4dca57b8ecca6562fb883a7[645cb44]]
+现在可以通过 \pset 命令指定 BOOLEAN 值的输出文本，方法是修改 display_true 和 display_false 变量。默认情况下，false 显示为“f”，true 显示为“t”。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=645cb44c5490f70da4dca57b8ecca6562fb883a7[645cb44]]
 
 .示例 112 输出 BOOLEAN 值
 [listing]
@@ -4064,7 +4064,7 @@ postgres=> SELECT true::boolean, false::boolean ;
 
 *输出注释*
 
-添加到发布、扩展统计信息和订阅上的注释，现在分别包含在 \\dRp+、\\dRs+ 和 \\dX+ 元命令的输出中。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=aecc558666ad62fbecb08ff7af1394656811a581[aecc558]]
+添加到发布、扩展统计信息和订阅上的注释，现在分别包含在 \dRp+、\dRs+ 和 \dX+ 元命令的输出中。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=aecc558666ad62fbecb08ff7af1394656811a581[aecc558]]
 
 .示例 113 输出注释
 [listing]
@@ -4441,7 +4441,7 @@ pg_plan_advice 模块提供以下自定义参数。
 |''
 
 |always_explain_supplied +
-\_advice
+_advice
 |在 EXPLAIN 语句结果中始终输出哪些子节点的执行计划发生了变化
 |on
 
