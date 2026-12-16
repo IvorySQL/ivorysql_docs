@@ -3601,7 +3601,9 @@ initdb — 创建一个新的IvorySQL数据库集簇
 
 - `-X *directory*` `--waldir=*directory*`
 
-这个选项指定预写式日志会被存储在哪个目录中。
+将预写式日志存放到指定的绝对路径。`wal/segments` 之类的相对路径会导致初始化失败。省略该选项时，`initdb` 会在实例数据目录下创建 `pg_wal`。
+
+例如，`initdb -D /srv/ivorysql/lab -X /srv/ivorysql/lab-wal` 将 WAL 存放到 `/srv/ivorysql/lab-wal`。请使用专为新实例准备的路径。
 
 - `--wal-segsize=*`size`*`
 
