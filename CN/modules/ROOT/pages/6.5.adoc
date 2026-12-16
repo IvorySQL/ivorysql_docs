@@ -27,7 +27,12 @@ PostgreSQL已支持GB18030-2000版本作为客户端编码，通过扩展的方�
 
 设置一个全局变量is_load_gb18030_2022,默认为true,当用户指定-E选项时,在get_encoding_id中判断其设置的是否为gb18030_2022,如果是,将其字符串转为gb18030,然后将is_load_gb18030_2022 设为true,如果-E 选项为Gb18030,将其设为false。
 
-在适当位置判断是否要加载插件,如果是,执行load_gb18030_2022,并将ivorysql.conf中的shared_preload_library添加gb18030_2022。
+初始化实例时，`initdb` 根据此标志决定是否创建 `gb18030_2022` 扩展。启用时，它也会将 `gb18030_2022` 加入对应配置文件的 `shared_preload_libraries`：
+
+* PostgreSQL 模式（`-m pg`）：写入 `postgresql.conf`。
+* Oracle 模式（`-m oracle`）：写入 `ivorysql.conf`，同时保留 `liboracle_parser` 和 `ivorysql_ora`。
+
+检查新初始化实例时，请查看初始化模式对应的配置文件。两种模式下，显式传入 `-E GB18030` 都会跳过该扩展的自动配置。
 
 ```
 if (encoding_name && *encoding_name)

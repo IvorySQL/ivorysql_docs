@@ -26,7 +26,12 @@ To enable GB18030 as a server encoding, modifications are made to pg_enc, and ne
 
 A global variable, is_load_gb18030_2022, is introduced with a default value of true. When the -E option is used during initdb, the get_encoding_id function checks the specified encoding name. If the name is gb18030_2022, it is internally mapped to the gb18030 encoding ID, and the is_load_gb18030_2022 flag is set to true. If the -E option is GB18030, the flag is set to false.
 
-At the appropriate stage in the startup process, the system checks this flag to determine if the extension should be loaded. If required, the load_gb18030_2022 function is executed, and the gb18030_2022 extension is added to the shared_preload_libraries parameter in ivorysql.conf.
+During cluster initialization, `initdb` checks this flag before creating the `gb18030_2022` extension. When the flag is enabled, it also adds `gb18030_2022` to `shared_preload_libraries` in the generated configuration file for the selected mode:
+
+* PostgreSQL mode (`-m pg`): `postgresql.conf`.
+* Oracle mode (`-m oracle`): `ivorysql.conf`, alongside the existing `liboracle_parser` and `ivorysql_ora` entries.
+
+If you are checking a freshly initialized instance, read the configuration file for its initialization mode. Explicitly passing `-E GB18030` disables this automatic extension setup in both modes.
 ```
 if (encoding_name && *encoding_name)
 {
