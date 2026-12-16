@@ -1506,7 +1506,9 @@ The following command-line options control the content and format of the output.
 
 - `-f *`file`*` `--file=*`file`*`
 
-  Send output to the specified file. This parameter can be omitted for file based output formats, in which case the standard output is used. It must be given for the directory output format however, where it specifies the target directory instead of a file. In this case the directory is created by `pg_dump` and must not exist before.
+  Send output to the specified file. For file-based formats, omitting this option sends the output to standard output.
++
+Directory format requires this option. With `--format=directory`, the path names the archive directory. `pg_dump` creates the directory if it is missing and accepts an existing empty directory. If the directory contains any entries, `pg_dump` reports an error. Choose a new or empty destination for each backup, for example `pg_dump --format=directory --file=backup --dbname=appdb`.
 
 - `-F *`format`*` `--format=*`format`*`
 
