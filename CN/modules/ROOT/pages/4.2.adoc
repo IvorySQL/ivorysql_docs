@@ -70,14 +70,16 @@ $ sudo systemctl stop firewalld
 ```
 
 === 搭建流复制
-在备节点上执行以下命令，创建一个主节点的基础备份，即搭建流复制：
-```
-$ sudo pg_basebackup -F p -P -X fetch -R -h <primary_ip> -p <primary_port> -U ivorysql -D /usr/local/ivorysql/ivorysql-5/data 
-```
-- -h为主节点ip；
-- -p为主节点数据库端口号，默认为5432；
-- -U为数据库用户；
-- -D为要创建的备节点数据库数据目录。
+在备节点上，使用将要运行备库服务的非 root 操作系统账号创建基础备份，以下以 `ivorysql` 为例。该账号必须拥有目标空数据目录并能写入；如果目录尚不存在，则必须能在父目录中创建它。将 `192.0.2.10` 和 `5432` 替换为主节点的地址和端口。
+
+[source,bash]
+----
+sudo -u ivorysql /usr/local/ivorysql/ivorysql-5/bin/pg_basebackup \
+    -F p -P -X fetch -R -h 192.0.2.10 -p 5432 -U ivorysql \
+    -D /usr/local/ivorysql/ivorysql-5/data
+----
+
+`-U ivorysql` 指定主节点上的复制角色，`sudo -u ivorysql` 指定拥有备份的本地操作系统账号。请按实际环境分别替换这两个名称。
 
 其他参数使用方法，请使用pg_basebackup --help命令获取。
 
@@ -96,9 +98,13 @@ $ source ~/.bash_profile
 ```
 
 === 启动备节点数据库服务
-```
-$ pg_ctl -D /usr/local/ivorysql/ivorysql-5/data start
-```
+使用创建备份的同一操作系统账号启动备库。
+
+[source,bash]
+----
+sudo -u ivorysql /usr/local/ivorysql/ivorysql-5/bin/pg_ctl \
+    -D /usr/local/ivorysql/ivorysql-5/data start
+----
 
 == 集群的使用
 === 查看集群状态
