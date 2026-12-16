@@ -41,15 +41,18 @@ It is not possible to delete a single object within the package using this state
 
 The DISCARD PACKAGE functionality is implemented for compatibility with PostgreSQL's DISCARD feature.
 
-=== Use \dk[+] in psql for package and package body information
+=== List packages and their definitions in psql
 
-In psql, \dk[+] is used to view the definition information of packages and package bodies.
+The optional `pattern` filters the package list. Add `+` to include the definitions and other verbose fields.
+
 [cols="^1,^2"]
 |====
 | Command | Descriptions
-| \dk[+] | List the package information currently visible.
-| \dk[+] xxx | List the package specification and package body content of the xxx package.
+| `\dk [pattern]` | List the schema, name, and owner of each selected package.
+| `\dk+ [pattern]` | Also show package properties, the package specification, and the package body if one exists.
 |====
+
+For example, `\dk pkg` lists the basic fields for `pkg`. Use `\dk+ pkg` to inspect its specification and body without displaying the definitions of other packages.
 
 == Test cases
 
