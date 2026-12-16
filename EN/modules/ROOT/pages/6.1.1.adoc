@@ -16,17 +16,17 @@ Under src/backend/, create a new directory named oracle_parser.
 Copy scan.l and gram.y from src/backend/parser/ to the oracle_parser directory, renaming them to ora_gram.y and ora_scan.l.
 Add Oracle-style syntax and lexical analysis code to these files.
 Copy keywords.c to the oracle_parser directory to store Oracle-specific keywords.
-Compile the oracle_parser directory into a dynamic library named libparser_oracle.so.
+Compile the oracle_parser directory into the `liboracle_parser` shared module (`liboracle_parser.so` on Linux).
 When Oracle compatibility is enabled, the ivorysql.conf file is appended to the end of the postgresql.conf file.
 Add liboracle_parser to the shared_preload_libraries parameter in ivorysql.conf to ensure the dynamic library is loaded automatically when the database starts.
 
-A new function pointer ora_raw_parser is introduced. When the libparser_oracle.so library is loaded, the _PG_init() function assigns the address of oracle_raw_parser() to ora_raw_parser. The _PG_fini() function resets ora_raw_parser to NULL when the compatibility mode is switched.
+When `liboracle_parser` loads, `_PG_init()` saves the existing `ora_raw_parser` hook and installs `oracle_raw_parser()`. If the module's `_PG_fini()` callback is invoked, it restores the saved hook. These callbacks belong to the shared module lifecycle.
 
 Each backend process calls the BackendInitialize() function, which sets port->connmode based on the port number the backend process is connected to. If the port is an Oracle-compatible port, connmode is set to 'o'; otherwise, it is set to 'p'.
 
-After this, PostgresMain() calls InitIvorysql(). If port->connmode is 'o', the function SetConfigOption("ivorysql.compatible_mode", "oracle", PGC_USERSET, PGC_S_OVERRIDE) is called. Since this parameter has an assign_hook, executing assign_hook() within SetConfigOption() is equivalent to calling assign_compatible_mode(), which sets sql_raw_parser = ora_raw_parser.
+After this, `PostgresMain()` calls `InitIvorysql()`. An Oracle-compatible connection sets `ivorysql.compatible_mode` to `oracle` through `SetConfigOption()`. In an Oracle-initialized cluster, the parameter's `assign_compatible_mode()` hook also handles later session mode changes. It selects `ora_raw_parser` for `oracle` and `standard_raw_parser` for `pg` by assigning `sql_raw_parser`. The preloaded module remains available to both session modes.
 
-During SQL statement analysis, the function pg_parse_query()->raw_parser() calls either standard_parser() or ora_raw_parser() through the function pointer sql_raw_parser.
+During SQL statement analysis, `pg_parse_query()` calls `raw_parser()`, which dispatches through `sql_raw_parser` to the selected parser.
 
 The diagram below illustrates what happens during SQL statement analysis.
 
