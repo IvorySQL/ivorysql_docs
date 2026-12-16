@@ -128,41 +128,51 @@ NOTICE:  v.first_name = Steven, v.last_name = Niu, v.phone_number = 1-650-555-12
 (1 row)
 ```
 
-=== INSERT语句增强
+=== 插入行变量
 
-INSERT语句增强支持把一个%ROWTYPE声明的变量插入表中。
+在静态 PL/iSQL 语句中，`INSERT INTO table_name VALUES row_variable` 接受复合行变量的名称，例如用 `%ROWTYPE` 声明的变量。使用 `%TYPE` 声明的标量变量可以作为括号内的普通值。
 
-语法为：
-```
-INSERT INTO table_name VALUES row_variable ; 
-```
+行变量的字段按位置赋给目标列。字段名可以不同，但字段数必须等于目标列数，类型也必须能够赋值。以下示例将 `employee_id` 插入 `id`，将 `full_name` 插入 `name`。
 
-示例：
-```
-CREATE TABLE t1(id int, name varchar(20));
+[source,sql]
+----
+CREATE TABLE doc_row_source (employee_id integer, full_name varchar(20));
+CREATE TABLE doc_row_target (id integer, name varchar(20));
 
 DECLARE
-  v1 t1%ROWTYPE;
+  employee doc_row_source%ROWTYPE;
 BEGIN
-  FOR i IN 1 .. 5 LOOP
-    v1.id := i;
-	v1.name := 'a' || i;
-    INSERT INTO t1 VALUES v1;
-  END LOOP;
+  employee.employee_id := 1;
+  employee.full_name := 'Ada';
+  INSERT INTO doc_row_target VALUES employee;
 END;
 /
 
+SELECT id, name FROM doc_row_target ORDER BY id;
+----
 
-SELECT * FROM t1;
- id | name 
+----
+ id | name
 ----+------
-  1 | a1
-  2 | a2
-  3 | a3
-  4 | a4
-  5 | a5
-(5 rows)
-```
+  1 | Ada
+(1 row)
+----
+
+使用动态 `EXECUTE` 时，应将每个字段作为标量值分别绑定。`VALUES :1` 中的单个占位符不能代替整行变量。
+
+[source,sql]
+----
+DECLARE
+  employee doc_row_source%ROWTYPE;
+BEGIN
+  employee.employee_id := 2;
+  employee.full_name := 'Edsger';
+  EXECUTE 'INSERT INTO doc_row_target (id, name) VALUES (:1, :2)'
+    USING employee.employee_id, employee.full_name;
+END;
+/
+----
+
 
 === UPDATE语句增强
 
