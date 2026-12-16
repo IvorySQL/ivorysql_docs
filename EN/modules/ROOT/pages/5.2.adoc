@@ -21,7 +21,11 @@ When building an IVFFLAT index, you need to decide how many lists to include in 
 === HNSW
 
 
-HNSW (Hierarchical Navigating Small World) is a graph-based indexing algorithm consisting of multiple layers of neighborhood graphs, hence the name "hierarchical" NSW method. It constructs multiple layers of navigation graphs for a given graph according to certain rules, with the upper layers of the graph being sparser and the distances between nodes farther apart; and the lower layers of the graph being denser and the distances between nodes closer together. HNSW algorithm is a classic trade-off between space and time, as it achieves high search quality and speed, but at the cost of significant memory overhead. This is because it not only requires storing all vectors in memory but also maintaining the structure of the graph, which also needs to be stored.
+HNSW (Hierarchical Navigable Small World) organizes vectors in a graph, using sparse upper layers for longer jumps and denser lower layers to refine the search.
+
+pgvector builds the graph in memory while it fits in the build memory budget controlled by `maintenance_work_mem`. If it outgrows that budget, pgvector emits a notice, writes the graph to disk, and continues inserting the remaining vectors into the index on disk. The build can finish even when the full graph does not fit in memory, although the disk phase can take significantly longer.
+
+For a faster build, consider increasing `maintenance_work_mem` for the session that creates the index. Size it for the available server memory and concurrent maintenance operations.
 
 == Installation
 [TIP]
