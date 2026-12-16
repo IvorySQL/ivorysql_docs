@@ -15,12 +15,25 @@
 
 - New ivoryport: Compared to host, the function of port is relatively complex. It involves specifying ports in the configure phase and connection phase;
 
-== Test method:
-```
-   ./configure --with-oraport=5555
-   ./initdb ....
-   ./pg_ctl -D ../data start
-    
-   ./pg_ctl -o "-p 5433 -o 1522" -D ../data
-```
- 
+== Change the ports of a running instance
+
+Use an IvorySQL installation and an Oracle-initialized data directory. For a new local test instance, choose an empty `../data` directory.
+
+[source,shell]
+----
+initdb -D ../data -m oracle
+pg_ctl -D ../data -l ../ivorysql.log -w start
+pg_ctl -D ../data -l ../ivorysql.log -w -o "-p 5433 -o 1522" restart
+----
+
+`restart` stops the running server and starts it with the new arguments. The outer `pg_ctl -o` accepts a single quoted string of server arguments. Inside it, `-p 5433` sets the PostgreSQL listener port and `-o 1522` sets the Oracle-compatible listener port. Choose free ports before restarting.
+
+Connect to each port using the same database and role, with local TCP access configured. Check the initial mode on each connection.
+
+[source,shell]
+----
+psql -X -h 127.0.0.1 -p 5433 -d postgres -c 'SHOW ivorysql.compatible_mode;'
+psql -X -h 127.0.0.1 -p 1522 -d postgres -c 'SHOW ivorysql.compatible_mode;'
+----
+
+The connections report `pg` and `oracle`, respectively. If you choose different ports, use those same numbers in the connection checks.
