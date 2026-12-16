@@ -643,6 +643,8 @@ DROP ROLE joe;
 
 === ecpg
 
+For a worked procedure, see xref:tools/ecpg-first-client.adoc[compiling and running an ECPG client].
+
 ecpg — embedded SQL C preprocessor
 
 #### Synopsis
