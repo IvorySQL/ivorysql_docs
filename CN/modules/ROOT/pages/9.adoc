@@ -196,6 +196,10 @@ createdb接受下列命令行参数：
 
 指定拥有这个新数据库的数据库用户（这个名称被当做一个双引号引用的标识符处理）。
 
+- `-S` *`strategy`* `--strategy=`*`strategy`*
+
+选择 `CREATE DATABASE` 复制模板数据库的方式。默认策略 `wal_log` 逐块复制模板，并将每个复制的数据块写入 WAL。`file_copy` 在文件系统层面复制模板，可以减少大型模板产生的 WAL，但会在创建数据库前后分别强制执行一次检查点。例如，`createdb --template=app_template --strategy=file_copy app_copy` 使用此策略复制现有的模板 `app_template`。
+
 - `-T *template*` `--template=*template*`
 
 指定用于创建这个数据库的模板数据库（这个名称被当做一个双引号引用的标识符处理）。
@@ -206,7 +210,9 @@ createdb接受下列命令行参数：
 
 - `-?` `--help`
 
-显示关于createdb命令行参数的帮助并退出。选项 `-D`、`-l` 、 `-E` 、 `-O`和 `-T` 对应于底层 SQL 命令 http://www.postgresql.org/docs/17/sql-createdatabase.html[`CREATE DATABASE`]的选项，关于这些选项的信息可见该命令的内容。
+显示 `createdb` 命令行参数的帮助并退出。
+
+选项 `-D`、`-l`、`-E`、`-O`、`-S` 和 `-T` 对应于底层 SQL 命令 http://www.postgresql.org/docs/17/sql-createdatabase.html[`CREATE DATABASE`] 的选项。
 
 createdb也接受下列命令行参数用于连接参数：
 
