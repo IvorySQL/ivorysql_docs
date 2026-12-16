@@ -10,60 +10,24 @@
 - This document is intended to provide people using like fuzzy queries with an in-depth understanding of Oracle-compatible fuzzy query like implementations.
 
 == Function description
-|====
-|Database name|Like fuzzy queries
-|oracle|oracle's string type is varchar2, which supports fuzzy queries using the Like keyword with wildcards for columns of number, date, and string field types
-|IvorySQL|The basic type of IvorySQL's string is text, so like is based on text, and other IvorySQL types can be implicitly converted to text, so that they can be automatically converted without creating operator
-|====
 
-== Test cases
+In Oracle compatibility mode, `LIKE` can match supported numeric and date or time values against a pattern. With a `VARCHAR2` pattern, a noncharacter operand can be converted implicitly to `VARCHAR2` for the Oracle-compatible operator. The operator converts its two `VARCHAR2` arguments to `text` for pattern matching.
 
-```
+== Examples
 
-create table t_ora_like (id int ,str1 varchar(8), date1 timestamp with time zone, date2 time with time zone, num int, str2 varchar(8));
-insert into t_ora_like (id ,str1 ,date1 ,date2) values (123456,'test1','2022-09-26 16:39:20','2022-09-26 16:39:20');
-insert into t_ora_like (id ,str1 ,date1 ,date2) values (123457,'test2','2022-09-26 16:40:20','2022-09-26 16:40:20');
-insert into t_ora_like (id ,str1 ,date1 ,date2) values (223456,'test3','2022-09-26 16:41:20','2022-09-26 16:41:20');
-insert into t_ora_like (id ,str1 ,date1 ,date2) values (123458,'test4','2022-09-26 16:42:20','2022-09-26 16:42:20');
+Run these examples on an Oracle-initialized instance. The time zone setting fixes the session offset used by the time examples.
 
-select * from t_ora_like where str1 like 'test%';
-   id   | str1  |               date1               |    date2    | num | str2 
---------+-------+-----------------------------------+-------------+-----+------
- 123456 | test1 | 2022-09-26 16:39:20.000000 +08:00 | 16:39:20+08 |     | 
- 123457 | test2 | 2022-09-26 16:40:20.000000 +08:00 | 16:40:20+08 |     | 
- 223456 | test3 | 2022-09-26 16:41:20.000000 +08:00 | 16:41:20+08 |     | 
- 123458 | test4 | 2022-09-26 16:42:20.000000 +08:00 | 16:42:20+08 |     | 
-(4 rows)
+[source,sql]
+----
+SET ivorysql.compatible_mode TO oracle;
+ALTER SESSION SET TIMEZONE = '+8';
 
-select * from t_ora_like where date1 like '2022%';
-   id   | str1  |               date1               |    date2    | num | str2 
---------+-------+-----------------------------------+-------------+-----+------
- 123456 | test1 | 2022-09-26 16:39:20.000000 +08:00 | 16:39:20+08 |     | 
- 123457 | test2 | 2022-09-26 16:40:20.000000 +08:00 | 16:40:20+08 |     | 
- 223456 | test3 | 2022-09-26 16:41:20.000000 +08:00 | 16:41:20+08 |     | 
- 123458 | test4 | 2022-09-26 16:42:20.000000 +08:00 | 16:42:20+08 |     | 
-(4 rows)
+SELECT 123456::integer LIKE '123%'::varchar2 FROM dual;
+SELECT '16:39:20+08'::time with time zone LIKE '16%'::varchar2 FROM dual;
+SELECT CAST('2022-09-26 16:39:20+08' AS timestamp with time zone)
+       LIKE '2022%'::varchar2 FROM dual;
+SELECT 'test1'::varchar2 LIKE 'other%'::varchar2 FROM dual;
+SELECT (123456::integer LIKE NULL::varchar2) IS NULL FROM dual;
+----
 
-select * from t_ora_like where date2 like '16%';
-   id   | str1  |               date1               |    date2    | num | str2 
---------+-------+-----------------------------------+-------------+-----+------
- 123456 | test1 | 2022-09-26 16:39:20.000000 +08:00 | 16:39:20+08 |     | 
- 123457 | test2 | 2022-09-26 16:40:20.000000 +08:00 | 16:40:20+08 |     | 
- 223456 | test3 | 2022-09-26 16:41:20.000000 +08:00 | 16:41:20+08 |     | 
- 123458 | test4 | 2022-09-26 16:42:20.000000 +08:00 | 16:42:20+08 |     | 
-(4 rows)
-
-select * from t_ora_like where id like '123%';
-   id   | str1  |               date1               |    date2    | num | str2 
---------+-------+-----------------------------------+-------------+-----+------
- 123456 | test1 | 2022-09-26 16:39:20.000000 +08:00 | 16:39:20+08 |     | 
- 123457 | test2 | 2022-09-26 16:40:20.000000 +08:00 | 16:40:20+08 |     | 
- 123458 | test4 | 2022-09-26 16:42:20.000000 +08:00 | 16:42:20+08 |     | 
-(3 rows)
-
-select * from t_ora_like where id like null;
- id | str1 | date1 | date2 | num | str2 
-----+------+-------+-------+-----+------
-(0 rows)
-
-```
+With the default date and time formats, the first three queries return `t`. The fourth returns `f`. The last query returns `t` because a `NULL` pattern produces `NULL`.
