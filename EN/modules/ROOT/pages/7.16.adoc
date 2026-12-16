@@ -129,41 +129,51 @@ NOTICE:  v.first_name = Steven, v.last_name = Niu, v.phone_number = 1-650-555-12
 (1 row)
 ```
 
-=== Enhancement to INSERT statement
+=== Insert a row variable
 
-Support inserting a variables declared with %TYPE or %ROWTYPE into table.
+In a static PL/iSQL statement, `INSERT INTO table_name VALUES row_variable` takes the name of a composite row variable, such as one declared with `%ROWTYPE`. A scalar `%TYPE` variable can be used as an ordinary value inside parentheses.
 
-grammar:
-```
-INSERT INTO table_name VALUES row_variable ; 
-```
+The row variable's fields are assigned to the target columns in order. Field names may differ. The field count must equal the target column count, and the types must be compatible for assignment. The example inserts `employee_id` into `id` and `full_name` into `name`.
 
-Example:
-```
-CREATE TABLE t1(id int, name varchar(20));
+[source,sql]
+----
+CREATE TABLE doc_row_source (employee_id integer, full_name varchar(20));
+CREATE TABLE doc_row_target (id integer, name varchar(20));
 
 DECLARE
-  v1 t1%ROWTYPE;
+  employee doc_row_source%ROWTYPE;
 BEGIN
-  FOR i IN 1 .. 5 LOOP
-    v1.id := i;
-	v1.name := 'a' || i;
-    INSERT INTO t1 VALUES v1;
-  END LOOP;
+  employee.employee_id := 1;
+  employee.full_name := 'Ada';
+  INSERT INTO doc_row_target VALUES employee;
 END;
 /
 
+SELECT id, name FROM doc_row_target ORDER BY id;
+----
 
-SELECT * FROM t1;
- id | name 
+----
+ id | name
 ----+------
-  1 | a1
-  2 | a2
-  3 | a3
-  4 | a4
-  5 | a5
-(5 rows)
-```
+  1 | Ada
+(1 row)
+----
+
+For dynamic `EXECUTE`, bind each field as a scalar value. A single placeholder in `VALUES :1` cannot stand in for the row variable.
+
+[source,sql]
+----
+DECLARE
+  employee doc_row_source%ROWTYPE;
+BEGIN
+  employee.employee_id := 2;
+  employee.full_name := 'Edsger';
+  EXECUTE 'INSERT INTO doc_row_target (id, name) VALUES (:1, :2)'
+    USING employee.employee_id, employee.full_name;
+END;
+/
+----
+
 
 === Enhancement to UPDATE statement
 
