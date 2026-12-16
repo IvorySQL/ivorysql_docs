@@ -1248,7 +1248,11 @@ Execute transactions targeting the specified rate instead of running as fast as 
 
 - `-s` *`scale_factor`* `--scale=`*`scale_factor`*
 
-Report the specified scale factor in pgbench's output. With the built-in tests, this is not necessary; the correct scale factor will be detected by counting the number of rows in the `pgbench_branches` table. However, when testing only custom benchmarks (`-f` option), the scale factor will be reported as 1 unless this option is used.
+For a benchmark using only custom scripts (`-f`), set the scale factor shown in the report and the default value of the script variable `:scale`. Omitting this option gives both a value of 1.
++
+If the run includes any built-in script, including a mix of built-in and custom scripts, `pgbench` counts the rows in `pgbench_branches` to determine the scale. It warns that a supplied `-s` value is ignored.
++
+In either case, `-D scale=value` sets `:scale` independently of the scale shown in the report. For example, adding `-s 4 -D scale=9` to a custom-only run reports a scale of 4 and makes `:scale` equal to 9.
 
 - `-S` `--select-only`
 
