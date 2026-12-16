@@ -592,19 +592,32 @@ The `pg_stat_recovery_prefetch` view will contain only one row. The columns `wal
 
 ==== `pg_stat_subscription`
 
+The view returns one row per running worker for each subscription. If a subscription has no running workers, it still has a row with its ID and name and with all the worker columns set to `NULL`. A subscription can have additional workers for initial table synchronization or for applying streamed transactions in parallel.
+
 .**`pg_stat_subscription` View**
 |====
 | Column | Type | Description
 | `subid` | `oid` | OID of the subscription
 | `subname` | `name` | Name of the subscription
+| `worker_type` | `text` | `apply`, `parallel apply`, or `table synchronization`
 | `pid` | `integer` | Process ID of the subscription worker process
-| `relid` | `oid` | OID of the relation that the worker is synchronizing; null for the main apply worker
-| `received_lsn` | `pg_lsn` | Last write-ahead log location received, the initial value of this field being 0
+| `leader_pid` | `integer` | Process ID of the leader apply worker for a parallel apply worker; otherwise `NULL`
+| `relid` | `oid` | OID of the relation being synchronized by a table synchronization worker; otherwise `NULL`
+| `received_lsn` | `pg_lsn` | Last write-ahead log location received, or `NULL` if unavailable
 | `last_msg_send_time` | `timestamp with time zone` | Send time of last message received from origin WAL sender
 | `last_msg_receipt_time` | `timestamp with time zone` | Receipt time of last message received from origin WAL sender
 | `latest_end_lsn` | `pg_lsn` | Last write-ahead log location reported to origin WAL sender
 | `latest_end_time` | `timestamp with time zone` | Time of last write-ahead log location reported to origin WAL sender
 |====
+
+Parallel apply workers do not report WAL positions or message timestamps in this view. To find the main apply worker for each subscription, filter on `worker_type` rather than `relid`:
+
+[source,sql]
+----
+SELECT subname, pid, received_lsn
+FROM pg_stat_subscription
+WHERE worker_type = 'apply';
+----
 
 ==== `pg_stat_subscription_stats`
 
