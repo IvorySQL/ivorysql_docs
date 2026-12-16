@@ -14,6 +14,8 @@ Noriyoshi Shinoda
 
 © 2025–2026 Noriyoshi Shinoda
 
+感谢 Noriyoshi Shinoda 先生授权IvorySQL社区对 postgresql19_ga_new_features 进行中文翻译！ 
+
 // 转换自 postgresql19_ga_new_features_en_20261120-1.pdf.
 // 原 PDF 页码保留在注释中；原页码目录已替换为自动目录。
 
