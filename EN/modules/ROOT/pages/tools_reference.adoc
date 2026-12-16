@@ -3771,6 +3771,8 @@ This command must not be used when the server is running. `pg_resetwal` will ref
 
 === pg_rewind
 
+For a worked procedure, see xref:tools/rewind-rejoin.adoc[rejoining a fenced former primary].
+
 pg_rewind — synchronize a IvorySQL data directory with another data directory that was forked from it
 
 #### Synopsis
