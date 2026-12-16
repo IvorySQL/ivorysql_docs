@@ -3393,11 +3393,11 @@ vacuumdb接受下列命令行参数：
 
 - `--min-mxid-age *mxid_age*`
 
-仅在multixact ID 年龄至少为 *`mxid_age`* 的表上执行清空或分析命令。 此设置对于确定要处理的表的优先级比较有用，以防止multixact ID 回绕。对于此选项的用途，关系的multixact ID年龄是主关系及其关联的TOAST表的年龄中最大的，如果存在的话。由于vacuumdb发出的命令在需要时还将处理TOAST表的关系，它无需单独考虑。
+仅在multixact ID 年龄至少为 *`mxid_age`* 的表上执行清空或分析命令。 此设置对于确定要处理的表的优先级比较有用，以防止multixact ID 回绕。对于此选项的用途，关系的multixact ID年龄是主关系及其关联的TOAST表的年龄中最大的，如果存在的话。即使指定 `--no-process-toast`，TOAST 表的年龄也参与筛选。使用该选项时，实际发出的 `VACUUM` 命令会跳过 TOAST 表的处理。
 
 - `--min-xid-age *xid_age*`
 
-仅在事务ID 年龄至少为 *`xid_age`* 的表上执行清空或分析命令。 此设置对于确定要处理的表的优先级比较有用，以防止事务ID 回绕。对于此选项的用途，关系的事务ID年龄是主关系及其关联的TOAST表的年龄中最大的，如果存在的话。由于vacuumdb发出的命令在需要时还将处理TOAST表的关系，它无需单独考虑。
+仅在事务ID 年龄至少为 *`xid_age`* 的表上执行清空或分析命令。 此设置对于确定要处理的表的优先级比较有用，以防止事务ID 回绕。对于此选项的用途，关系的事务ID年龄是主关系及其关联的TOAST表的年龄中最大的，如果存在的话。即使指定 `--no-process-toast`，TOAST 表的年龄也参与筛选。使用该选项时，实际发出的 `VACUUM` 命令会跳过 TOAST 表的处理。
 
 - `--no-index-cleanup`
 
