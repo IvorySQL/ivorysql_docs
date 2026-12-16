@@ -524,21 +524,32 @@ SELECT pid, wait_event_type, wait_event FROM pg_stat_activity WHERE wait_event i
 
 ==== `pg_stat_subscription`
 
-每一个订阅的主工作者都在`pg_stat_subscription`视图中有一行（如果工作者没有运行则PID为空），处理被订阅表的初始数据拷贝操作的工作者还会有额外的行。
+该视图为每个正在运行的订阅工作进程返回一行。没有运行中工作进程的订阅仍保留一行，包含订阅 ID 和名称，工作进程相关列均为 `NULL`。初始表同步或并行应用流式事务时，一个订阅可以有额外的工作进程。
 
 **表16.`pg_stat_subscription` 视图**
 |====
 |列|类型|描述
 |subid|oid|订阅的OID
 |subname|name|订阅的名称
+|worker_type|text|工作进程类型为 `apply`、`parallel apply` 或 `table synchronization`
 |pid|integer|订阅工作者进程的进程ID
-|relid|oid|工作器正在同步的关系的OID;Null用于主应用工作器
-|received_lsn|pg_lsn|接收到的最后一个预写式日志位置，该字段的初始值为0
+|leader_pid|integer|并行应用工作进程对应的主应用进程 ID，其他情况下为 `NULL`
+|relid|oid|表同步工作进程正在同步的关系 OID，其他情况下为 `NULL`
+|received_lsn|pg_lsn|收到的最后一个预写式日志位置，不可用时为 `NULL`
 |last_msg_send_time|timestamp with time zone|从WAL发送器收到的最后一条信息的发送时间
 |last_msg_receipt_time|timestamp with time zone|从WAL发送器收到的最后一条信息的接收时间
 |latest_end_lsn|pg_lsn|向WAL发送器报告的最后预写式日志位置
 |latest_end_time|timestamp with time zone|向WAL发送器报告的最后一次预写式日志位置的时间
 |====
+
+并行应用工作进程在此视图中不报告 WAL 位置或消息时间戳。要查询各订阅的主应用工作进程，请按 `worker_type` 筛选：
+
+[source,sql]
+----
+SELECT subname, pid, received_lsn
+FROM pg_stat_subscription
+WHERE worker_type = 'apply';
+----
 
 ==== `pg_stat_ssl`
 
