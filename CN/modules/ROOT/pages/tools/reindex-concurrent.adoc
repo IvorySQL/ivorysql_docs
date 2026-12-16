@@ -1,0 +1,60 @@
+= 使用 MAINTAIN 权限并发重建索引
+:sectnums:
+
+本例使用 `127.0.0.1:5432` 上专门的 PostgreSQL 兼容测试数据库。管理角色创建测试对象，再授予另一个角色维护权限，而不转移表的所有权。
+
+== 准备表与维护角色
+
+以测试数据库所有者连接，示例角色为 `ivorysql`，然后执行：
+
+[source,sql]
+----
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.reindex_demo(id integer PRIMARY KEY, payload text);
+INSERT INTO docdemo.reindex_demo
+SELECT i, 'item-' || i FROM generate_series(1, 100) AS i;
+CREATE INDEX reindex_payload ON docdemo.reindex_demo(payload);
+
+CREATE ROLE docmaint LOGIN;
+GRANT USAGE ON SCHEMA docdemo TO docmaint;
+GRANT MAINTAIN ON docdemo.reindex_demo TO docmaint;
+SELECT 'docdemo.reindex_payload'::regclass::oid AS old_index_oid;
+----
+
+应选择未被占用的角色名称，并使用部署中正常的角色认证方式。表仍由创建者拥有。表级 `MAINTAIN` 权限允许执行本例维护操作，无需授予所有权或一般的数据写入权限。
+
+== 重建指定索引
+
+[source,text]
+----
+reindexdb -h 127.0.0.1 -p 5432 -U docmaint -d postgres --index=docdemo.reindex_payload --concurrently --verbose
+----
+
+并发重建在大部分操作期间允许普通表写入，但仍会获取锁，也可能等待事务或旧快照，并不保证完全无阻塞。应单独执行此命令；并发重建不能在显式事务块内运行。
+
+使用带模式名的索引名称来选择目标。如果要重建表的索引，应改用 `--table`；选中一个索引并不意味着其他索引也会被重建。
+
+== 确认完成并观察长时间操作
+
+命令成功退出后，以管理角色查询：
+
+[source,sql]
+----
+SELECT c.oid AS new_index_oid, i.indisvalid, i.indisready
+FROM pg_class AS c
+JOIN pg_index AS i ON i.indexrelid = c.oid
+WHERE c.oid = 'docdemo.reindex_payload'::regclass;
+SELECT count(*) FROM docdemo.reindex_demo;
+----
+
+并发重建会替换索引：其 OID 与之前记录的值不同，两个有效性标志均为真，表中仍有 `100` 行。对象 OID 是本次测试的观察结果，监控程序不能将它写成固定常量。
+
+较大索引的重建期间，可通过具有适当权限的监控连接查询：
+
+[source,sql]
+----
+SELECT command, phase, relid::regclass, index_relid::regclass
+FROM pg_stat_progress_create_index;
+----
+
+操作完成后或未观察到执行阶段时，此视图可能为空。如果重建失败，应先检查命令诊断信息和索引有效性，再决定如何处理可能遗留的无效索引；命令失败并不代表修复已经完成。
