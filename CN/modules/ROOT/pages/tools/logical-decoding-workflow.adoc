@@ -1,0 +1,67 @@
+= 读取有明确终点的逻辑解码流
+:sectnums:
+
+本例使用 `pg_recvlogical` 读取已提交变更，并在结束后移除复制槽。请使用专门的 PostgreSQL 兼容测试数据库。示例以 `ivorysql` 连接 `127.0.0.1:5432` 上的 `postgres`。
+
+== 检查前提并准备测试表
+
+服务端需要设置 `wal_level = logical`，具有可用的复制槽和 WAL 发送进程，并允许相应的复制连接认证。连接角色需要复制权限或超级用户权限。服务端必须已安装 `test_decoding` 输出插件，仅安装客户端程序并不能提供该插件。
+
+[source,sql]
+----
+SHOW wal_level;
+SHOW max_replication_slots;
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.changes(id integer PRIMARY KEY, payload text);
+----
+
+在产生变更前，使用未被占用的名称创建新复制槽：
+
+[source,text]
+----
+pg_recvlogical -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --slot=doc_changes --create-slot --plugin=test_decoding
+----
+
+== 提交变更并选择结束位置
+
+使用 `psql` 默认的自动提交行为执行：
+
+[source,sql]
+----
+INSERT INTO docdemo.changes VALUES (1, '中文');
+UPDATE docdemo.changes SET payload = 'second' WHERE id = 1;
+SELECT pg_current_wal_flush_lsn() AS end_lsn;
+----
+
+保存返回的 LSN。此值在事务提交后获取，因此所选范围包含相应的提交记录，不能随意换成事务内部的某个位置。
+
+将下面的 `END_LSN` 替换为保存的值，并指定一个新的输出文件：
+
+[source,text]
+----
+pg_recvlogical -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --slot=doc_changes --start --no-loop --endpos=END_LSN --file=changes.txt --status-interval=1 --option=include-xids=0 --option=skip-empty-xacts=1
+----
+
+`--endpos` 为本例设置结束位置；`--no-loop` 避免连接失败后无限重连。两个输出选项由 `test_decoding` 提供，并非所有逻辑解码插件都支持。
+
+检查 `changes.txt`，其中应包含 `docdemo.changes` 的 INSERT 和 UPDATE 变更、UTF-8 内容 `中文`、新值 `second`，以及包含 COMMIT 的事务边界。这是插件的文本诊断格式，并不是可以直接回放的 SQL 备份。
+
+== 删除本例复制槽
+
+接收程序退出后执行：
+
+[source,text]
+----
+pg_recvlogical -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --slot=doc_changes --drop-slot
+----
+
+确认复制槽已移除：
+
+[source,sql]
+----
+SELECT slot_name, active, restart_lsn, confirmed_flush_lsn
+FROM pg_replication_slots
+WHERE slot_name = 'doc_changes';
+----
+
+此查询应返回零行。停止接收程序不会删除复制槽；遗留的复制槽仍可能保留 WAL 和系统目录历史。实际消费者应按明确的续传与保留策略维护复制槽，只删除已不再使用且处于非活动状态的槽。

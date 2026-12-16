@@ -2293,6 +2293,8 @@ $ pg_receivewal -h mydbserver -D /usr/local/pgsql/archive
 
 === pg_recvlogical
 
+完整操作示例见xref:tools/logical-decoding-workflow.adoc[有明确终点的逻辑解码流]。
+
 pg_recvlogical — 控制 IvorySQL 逻辑解码流
 
 #### 大纲
