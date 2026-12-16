@@ -2830,7 +2830,11 @@ psql — IvorySQL的交互式终端
 
 - `--csv`
 
-切换到CSV（逗号分隔值）输出模式。 这相当于 `\pset format csv`。
+切换到 CSV（逗号分隔值）输出模式，等效于 `\pset format csv`。普通查询输出的第一条记录包含列名，指定 `-t`（`--tuples-only`）时省略此表头。CSV 查询输出不包含表格标题或底部的行数统计。
++
+启用 `-x`（`--expanded`）后，每个字段占用一条单独的 CSV 记录，记录包含字段名和字段值两列。同时指定 `-t` 时仍保留这种布局。
++
+例如，查询 `SELECT 1 AS id, 'a,b' AS label` 的普通 CSV 输出先显示 `id,label`，再显示 `1,"a,b"`。启用 `-x` 后得到 `id,1` 和 `label,"a,b"` 两条记录。
 
 - `-d *dbname*` `--dbname=*dbname*`
 
