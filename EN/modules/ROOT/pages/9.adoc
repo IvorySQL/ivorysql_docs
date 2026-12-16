@@ -139,17 +139,29 @@ In case of difficulty, see http://www.postgresql.org/docs/17/sql-cluster.html[CL
 
 #### Examples
 
-To cluster the database `test`:
+To cluster eligible tables with a recorded clustering index in the database `test`, omit `--table`. Each eligible table uses its recorded index.
 
 ```
 $ clusterdb test
 ```
 
-To cluster a single table `foo` in a database named `xyzzy`:
+To select the clustering index for the ordinary table `public.foo` in the database `xyzzy`, run this SQL in `xyzzy`, using an existing index from that table:
 
-```
-$ clusterdb --table=foo xyzzy
-```
+[source,sql]
+----
+ALTER TABLE public.foo CLUSTER ON foo_pkey;
+----
+
+This records the choice. To rewrite the table in index order, run:
+
+[source,shell]
+----
+clusterdb --table=public.foo xyzzy
+----
+
+If no clustering index has been recorded, the command reports `there is no previously clustered index` even if the table has a primary-key index. To select the index and cluster immediately in SQL, use `CLUSTER public.foo USING foo_pkey`.
+
+In IvorySQL 5.6, a partitioned parent cannot record a clustering index with `ALTER TABLE ... CLUSTER ON`. To cluster it, specify a partitioned index explicitly in SQL, for example `CLUSTER public.parent USING parent_idx`.
 
 === createdb
 

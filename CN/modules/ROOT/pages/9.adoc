@@ -138,17 +138,29 @@ clusterdb接受下列命令行参数：
 
 ==== 例子
 
-要聚簇数据库 `test`：
+要对数据库 `test` 中已记录聚簇索引且符合条件的表执行聚簇，可省略 `--table`。各表使用各自记录的索引。
 
 ```
 $ clusterdb test
 ```
 
-要聚簇在数据库 `xyzzy` 中的一个表 `foo`：
+要为数据库 `xyzzy` 中的普通表 `public.foo` 选择聚簇索引，请连接到 `xyzzy` 并执行以下 SQL。示例使用该表上已有的索引：
 
-```
-$ clusterdb --table=foo xyzzy
-```
+[source,sql]
+----
+ALTER TABLE public.foo CLUSTER ON foo_pkey;
+----
+
+此操作记录所选索引。要按索引顺序重写表，请运行：
+
+[source,shell]
+----
+clusterdb --table=public.foo xyzzy
+----
+
+如果尚未记录聚簇索引，即使表上已有主键索引，该命令也会报错 `there is no previously clustered index`。要通过 SQL 选择索引并立即聚簇，可以执行 `CLUSTER public.foo USING foo_pkey`。
+
+在 IvorySQL 5.6 中，分区父表无法通过 `ALTER TABLE ... CLUSTER ON` 记录聚簇索引。要聚簇该表，请在 SQL 中显式指定分区索引，例如 `CLUSTER public.parent USING parent_idx`。
 
 === createdb
 
