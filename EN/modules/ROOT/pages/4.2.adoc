@@ -69,14 +69,16 @@ $ sudo systemctl stop firewalld
 ```
 
 === Building streaming replication
-Run below command on the standby node to take base backups of the primary, that is, to build a streaming replication:
-```
-$ sudo pg_basebackup -F p -P -X fetch -R -h <primary_ip> -p <primary_port> -U ivorysql -D /usr/local/ivorysql/ivorysql-5/data 
-```
-- Specifies the host name of the machine on which the server is running;
-- Specifies the TCP port or local Unix domain socket file extension on which the server is listening for connections. Defaults is 5432;
-- User name to connect as;
-- Directory to write the output to. pg_basebackup will create the directory and any parent directories if necessary. The directory may already exist, but it is an error if the directory already exists and is not empty.
+Take the base backup on the standby node as the non-root operating-system account that will run the standby. These examples use `ivorysql` for that account. Ensure it owns and can write the empty target data directory, or can create it in the parent directory. Replace `192.0.2.10` and `5432` with the primary's address and port.
+
+[source,bash]
+----
+sudo -u ivorysql /usr/local/ivorysql/ivorysql-5/bin/pg_basebackup \
+    -F p -P -X fetch -R -h 192.0.2.10 -p 5432 -U ivorysql \
+    -D /usr/local/ivorysql/ivorysql-5/data
+----
+
+The `-U ivorysql` argument selects the replication role on the primary. `sudo -u ivorysql` selects the local operating-system account that owns the backup. Substitute the appropriate name independently for each.
 
 For more options, refer to pg_basebackup --help.
 
@@ -95,9 +97,13 @@ $ source ~/.bash_profile
 ```
 
 === Starting IvorySQL sevice
-```
-$ sudo pg_ctl -D /usr/local/ivorysql/ivorysql-5/data start
-```
+Start the standby as the same operating-system account that took the backup.
+
+[source,bash]
+----
+sudo -u ivorysql /usr/local/ivorysql/ivorysql-5/bin/pg_ctl \
+    -D /usr/local/ivorysql/ivorysql-5/data start
+----
 
 == Experience the IvorySQL cluster
 ===  Checking cluster status
