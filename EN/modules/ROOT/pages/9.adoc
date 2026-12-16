@@ -3313,7 +3313,9 @@ Makes `initdb` prompt for a password to give the database superuser. If you don'
 
 - `-X *directory*` `--waldir=*directory*`
 
-This option specifies the directory where the write-ahead log should be stored.
+Store write-ahead log files in the given absolute directory. A relative path such as `wal/segments` causes initialization to fail. Without this option, `initdb` creates `pg_wal` inside the cluster data directory.
+
+For example, `initdb -D /srv/ivorysql/lab -X /srv/ivorysql/lab-wal` stores WAL under `/srv/ivorysql/lab-wal`. Use paths reserved for the new cluster.
 
 - `--wal-segsize=*size*`
 
