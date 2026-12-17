@@ -16,7 +16,7 @@ IvorySQL安装方式包括以下5种：
 
 本章将详细介绍每种方式的安装、运行及卸载过程。想要更快获得IvorySQL，请参阅xref:getting-started/quick_start.adoc#快速开始[快速开始]。
 
-同样，安装前请先创建一个用户，并赋予其root权限，安装、使用和卸载均以该用户执行。这里以ivorysql用户为例。
+请使用管理员账号安装软件。下面以独立的普通系统用户 `ivorysql`（同名用户组）运行数据库，该用户不需要管理员权限。
 
 [[yum源安装]]
 == yum源安装
@@ -154,13 +154,14 @@ $ sudo dpkg -i IvorySQL-6.0-COMMIT-20261202.amd64.deb
 == 启动数据库
 参考<<yum源安装>>、<<rpm安装>>、<<源码安装>>、<<deb安装>>的用户，需要手动启动数据库。
 
-** 赋权
+** 准备数据目录
 
 +
 
-执行以下命令为安装用户赋权，示例用户为ivorysql，安装目录为/usr/ivory-6/：
+初始化新集群时，先创建一个由数据库用户拥有的空目录，不要改变已安装的可执行文件和库的所有者。然后切换到数据库用户执行后续步骤：
 ```
-$ sudo chown -R ivorysql:ivorysql /usr/ivory-6/
+$ sudo install -d -m 0700 -o ivorysql -g ivorysql /usr/ivory-6/data
+$ sudo -iu ivorysql
 ```
 [[配置环境变量]]
 ** 配置环境变量
@@ -180,7 +181,6 @@ $ source ~/.bash_profile
 ** 数据库初始化
 
 ```
-$ mkdir /usr/ivory-6/data
 $ initdb -D /usr/ivory-6/data
 ```
 ....

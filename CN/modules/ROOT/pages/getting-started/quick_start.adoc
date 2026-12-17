@@ -34,8 +34,7 @@ IvorySQL数据库目前支持的操作系统包括但不限于CentOS 8.X、CentO
 
 +
 
-安装前请先创建一个用户，并赋予其root权限，安装和使用均以该用户执行。这里以ivorysql用户为例。
-https://www.ionos.com/help/server-cloud-infrastructure/server-administration/creating-a-sudo-enabled-user[如何创建sudo用户]
+请使用管理员账号安装软件，使用独立的普通系统用户 `ivorysql`（同名用户组）运行数据库。
 
 ** 下载安装
 
@@ -59,9 +58,10 @@ $ sudo dnf install -y ivorysql6-6.0
   正确安装后，数据库将被安装在/usr/ivory-6/路径下的IvorySQL-version(如:IvorySQL-6.0)文件夹内
 ....
 
-执行以下命令为ivorysql用户赋权：
+初始化新集群时，先创建一个由数据库用户拥有的空数据目录，保留软件包文件原有的所有者。然后切换到数据库用户执行后续步骤：
 ```
-$ sudo chown -R ivorysql:ivorysql /usr/ivory-6
+$ sudo install -d -m 0700 -o ivorysql -g ivorysql /usr/ivory-6/data
+$ sudo -iu ivorysql
 ```
 [[配置环境变量]]
 ** 配置环境变量
