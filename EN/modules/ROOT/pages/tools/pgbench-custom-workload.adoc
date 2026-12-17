@@ -1,0 +1,52 @@
+= Run a bounded custom pgbench workload
+:sectnums:
+
+Use a disposable PostgreSQL-compatible database for this exercise. It creates its own table and script, rather than initializing the standard `pgbench` tables. The examples connect to `postgres` at `127.0.0.1:5432` as `ivorysql`.
+
+== Create a small fixture
+
+[source,sql]
+----
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.account(id integer PRIMARY KEY, balance integer NOT NULL);
+INSERT INTO docdemo.account
+SELECT i, 0 FROM generate_series(1, 100) AS i;
+----
+
+Save the following as `workload.sql`. The `\set` command is interpreted by `pgbench`; the remaining statements run on the server:
+
+[source,text]
+----
+\set aid random(1,100)
+BEGIN;
+SELECT balance FROM docdemo.account WHERE id = :aid;
+UPDATE docdemo.account SET balance = balance + 1 WHERE id = :aid;
+COMMIT;
+----
+
+The transaction selects an account and increments its balance once. Schema-qualified names keep the workload independent of the session's search path.
+
+== Run a fixed number of transactions
+
+[source,text]
+----
+pgbench -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --no-vacuum --protocol=prepared --client=2 --jobs=2 --transactions=5 --random-seed=123 --report-per-command --file=workload.sql
+----
+
+`--transactions=5` is a per-client limit: two clients should complete ten transactions in total. `--protocol=prepared` uses the prepared-query protocol for the script's SQL. The fixed random seed makes the generated workload easier to compare, but does not make concurrent scheduling or timing deterministic.
+
+`--no-vacuum` suppresses the normal pre-run vacuum step for the standard benchmark tables. No `pgbench --initialize` command is needed for this custom script. Prepare application-specific statistics and maintenance separately when designing a larger benchmark.
+
+== Verify the workload before interpreting performance
+
+Check that the summary reports `10/10` transactions processed, and inspect any failed-transaction count or error output. Then query:
+
+[source,sql]
+----
+SELECT count(*) AS accounts, sum(balance) AS total_increments
+FROM docdemo.account;
+----
+
+The result is `100` accounts and `10` total increments. A repeated run adds more increments, so reset the fixture before comparing runs that expect the initial state.
+
+Per-command latency helps identify where the script spends time. This tiny ten-transaction exercise verifies workload behavior; its TPS and latency are not representative production capacity measurements. For performance comparisons, document the hardware, dataset, client location, protocol, concurrency, duration, and cache conditions as well as the script.

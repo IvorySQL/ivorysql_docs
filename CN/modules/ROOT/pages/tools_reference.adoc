@@ -1079,6 +1079,8 @@ $ pg_basebackup -D backup/data -T /opt/ts=$(pwd)/backup/ts
 
 === pgbench
 
+完整操作示例见xref:tools/pgbench-custom-workload.adoc[有界自定义负载]。
+
 pgbench — 在IvorySQL上运行一个基准测试
 
 ==== 大纲
