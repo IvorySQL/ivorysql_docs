@@ -121,6 +121,31 @@ a|`FREQ=DAILY;` +
 
 == 使用示例
 
+=== 计算日历表达式的下一次匹配时间
+
+使用 `EVALUATE_CALENDAR_STRING` 可以在不创建或启用作业的情况下检查重复表达式。该过程通过第四个参数返回下一次匹配的时间。下面的示例使用 UTC，从 7 月 1 日中午之后查找，每天 09:30 的下一次匹配为 7 月 2 日。
+
+[source,sql]
+----
+SET TIME ZONE 'UTC';
+
+DECLARE
+    next_run TIMESTAMP WITH TIME ZONE;
+BEGIN
+    DBMS_SCHEDULER.EVALUATE_CALENDAR_STRING(
+        'FREQ=DAILY;BYHOUR=9;BYMINUTE=30;BYSECOND=0',
+        CAST('2026-01-01 00:00:00 +00:00' AS TIMESTAMP WITH TIME ZONE),
+        CAST('2026-07-01 12:00:00 +00:00' AS TIMESTAMP WITH TIME ZONE),
+        next_run);
+    RAISE NOTICE '%', next_run AT TIME ZONE 'UTC';
+END;
+/
+
+RESET TIME ZONE;
+----
+
+NOTICE 输出 `2026-07-02 09:30:00`。示例结束后恢复会话时区。
+
 === 在当前会话运行作业
 
 即使后台调度关闭，也可以用 `RUN_JOB` 立即执行。

@@ -121,6 +121,31 @@ a|`FREQ=DAILY;` +
 
 == Examples
 
+=== Evaluate a Calendar Expression
+
+Use `EVALUATE_CALENDAR_STRING` to check a repeat expression without creating or enabling a job. It returns the next matching timestamp through its fourth argument. This example uses UTC and searches after noon on July 1; the next daily 09:30 occurrence is July 2.
+
+[source,sql]
+----
+SET TIME ZONE 'UTC';
+
+DECLARE
+    next_run TIMESTAMP WITH TIME ZONE;
+BEGIN
+    DBMS_SCHEDULER.EVALUATE_CALENDAR_STRING(
+        'FREQ=DAILY;BYHOUR=9;BYMINUTE=30;BYSECOND=0',
+        CAST('2026-01-01 00:00:00 +00:00' AS TIMESTAMP WITH TIME ZONE),
+        CAST('2026-07-01 12:00:00 +00:00' AS TIMESTAMP WITH TIME ZONE),
+        next_run);
+    RAISE NOTICE '%', next_run AT TIME ZONE 'UTC';
+END;
+/
+
+RESET TIME ZONE;
+----
+
+The notice reports `2026-07-02 09:30:00`. The example restores the session time zone afterward.
+
 === Run a Job in the Current Session
 
 `RUN_JOB` executes immediately even when background scheduling is off.
