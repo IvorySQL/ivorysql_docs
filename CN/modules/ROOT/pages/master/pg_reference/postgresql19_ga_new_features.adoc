@@ -135,7 +135,7 @@ Noriyoshi Shinoda
 |[ ]
 |表示可以省略。
 
-|\{ A \| B }
+|{ A \| B }
 |表示可以选择 A 或 B。
 
 |…
@@ -573,7 +573,7 @@ WHERE i > 4) ;
 |text
 |存放扩展模块的目录
 
-|pg_available_extension\_ +
+|pg_available_extension_ +
 versions
 |location
 |text
@@ -716,7 +716,7 @@ m
 |VACUUM 的触发方式（manual、autovacuum、autovacuum_wraparound）
 
 |pg_stat_replication_slots
-|mem_exceeded\_ +
+|mem_exceeded_ +
 count
 |bigint
 |解码内存使用量超过以下参数限制的次数：
@@ -767,7 +767,7 @@ ount
 
 |
 |sync_table_error +
-\_count
+_count
 |bigint
 |表同步错误次数
 
@@ -809,14 +809,14 @@ t
 |text
 |WAL 接收进程超时时间
 
-|pg_stat\_\{all\|sys\|user}\_\{ta +
+|pg_stat_{all\|sys\|user}_{ta +
 bles\|indexes}
 |stats_reset
 |timestamptz
 |统计信息重置时间戳
 
-|pg_statio\_\{all\|sys\|user}\_ +
-\{tables\|indexes}
+|pg_statio_{all\|sys\|user}_ +
+{tables\|indexes}
 |stats_reset
 |timestamptz
 |统计信息重置时间戳
@@ -2385,7 +2385,7 @@ system usage: CPU: user: 0.06 s, system: 0.01 s, elapsed: 0.08 s
 REPACK
 ----
 
-如果在 REPACK 语句中指定 CONCURRENTY 选项，则对表使用 SHARE UPDATE EXCLUSIVE 锁。REPACK 执行期间发生的更新事务会通过 pgrepack 插件提供的逻辑解码功能生成差异，最终将这些更新应用于新表。因此，effective_wal_level 参数会临时设为“logical”。执行 REPACK 期间，内部会自动创建名为“pg_repack\_\{PID}”的临时逻辑复制槽。max_repack_replication_slots 参数用于预留 REPACK 语句所使用的复制槽数量。
+如果在 REPACK 语句中指定 CONCURRENTY 选项，则对表使用 SHARE UPDATE EXCLUSIVE 锁。REPACK 执行期间发生的更新事务会通过 pgrepack 插件提供的逻辑解码功能生成差异，最终将这些更新应用于新表。因此，effective_wal_level 参数会临时设为“logical”。执行 REPACK 期间，内部会自动创建名为“pg_repack_\{PID}”的临时逻辑复制槽。max_repack_replication_slots 参数用于预留 REPACK 语句所使用的复制槽数量。
 
 执行 REPACK 语句存在以下限制。
 
@@ -3267,7 +3267,7 @@ ON d1.c1 + 1 = d2.c1 WHERE d2.c1 IS NULL ;
 
 *重写 COUNT 函数*
 
-在满足条件时，会将 COUNT(any) 重写为 COUNT(\*)。此重写仅适用于指定了非 NULL 列且没有 ORDER BY 或 DISTINCT 子句的情况，可减少开销并提高性能。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=42473b3b31238b15cc3c030b4416b2ee79508d8c[42473b3]]
+在满足条件时，会将 COUNT(any) 重写为 COUNT(*)。此重写仅适用于指定了非 NULL 列且没有 ORDER BY 或 DISTINCT 子句的情况，可减少开销并提高性能。 [link:https://git.postgresql.org/gitweb/?p=postgresql.git;a=commit;h=42473b3b31238b15cc3c030b4416b2ee79508d8c[42473b3]]
 
 
 // 原 PDF 第 74 页
@@ -3542,7 +3542,7 @@ ht
 |hosts_file
 |SSL/SNI 文件名（postmaster）
 |\{PGDATA}/pg +
-\_hosts.conf
+_hosts.conf
 
 |io_max_workers
 |I/O 工作进程的最大数量（sighup）
