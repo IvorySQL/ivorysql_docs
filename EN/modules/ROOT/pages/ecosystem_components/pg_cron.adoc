@@ -35,7 +35,7 @@ make install
 # Keep the libraries IvorySQL loads by default and append pg_cron
 shared_preload_libraries = 'gb18030_2022, liboracle_parser, ivorysql_ora, pg_cron'
 
-# Specify task metadata storage database (default current database)
+# Specify task metadata storage database (defaults to postgres; connect to this database before CREATE EXTENSION)
 cron.database_name = 'ivorysql'
 
 # Maximum number of concurrent tasks allowed
