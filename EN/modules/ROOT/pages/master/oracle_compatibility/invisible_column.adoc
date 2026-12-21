@@ -9,11 +9,9 @@
 
 The introduction of this feature is to accommodate Oracle's invisible column functionality, making database design simpler and enhancing the flexibility of data management. Users will have better control over the visibility of columns.
 
-Invisible columns are also useful during application migration. Making new columns invisible means that they will not be visible to any existing application, but they can still be referenced by any new applications, thus simplifying the online migration of applications.
-
 == Function descriptions
 
-Invisible columns allow users to conceal specific columns during operations like SELECT *. You can use invisible column to make changes to a table without disrupting applications that use the table.  Any generic access of a table does not show the invisible columns in the table. Invisible columns must be explicitly referenced by column names in order to be accessed in queries and other operations.
+`SELECT *` omits invisible columns from its results. To read an invisible column, reference it by name in the query. To insert a value into an invisible column, name it in the target column list.
 
 Support for invisible columns in psql extended describe (\d+) is added, in oracle mode only.
 

@@ -7,7 +7,7 @@
 
 Apache AGE 是一个 PostgreSQL 扩展，为关系型数据库提供图数据库处理能力。AGE 代表 *Adaptive Graph Engine*（自适应图引擎），它将图数据库的功能引入 PostgreSQL，允许用户在同一数据库中同时使用关系模型和图模型。
 
-Apache AGE 是 Apache 软件基金会的顶级项目，完全兼容 openCypher 查询语言（Neo4j 使用的图查询语言）。
+Apache AGE 是 Apache 软件基金会的顶级项目，支持使用 openCypher 查询图数据。
 
 *核心特性：*
 
@@ -16,7 +16,7 @@ Apache AGE 是 Apache 软件基金会的顶级项目，完全兼容 openCypher �
 | 特性 | 描述
 
 | openCypher 支持
-| 完整支持 openCypher 查询语言，行业标准的图查询语言
+| 可使用 `CREATE`、`MATCH` 和 `RETURN` 创建和查询图数据
 
 | 混合数据库
 | 在同一数据库中同时使用关系型和图数据模型
@@ -25,7 +25,7 @@ Apache AGE 是 Apache 软件基金会的顶级项目，完全兼容 openCypher �
 | 继承 PostgreSQL 的完整 ACID 事务支持
 
 | SQL 集成
-| 可将 Cypher 图查询与 SQL 查询无缝集成
+| 可在 SQL 语句中调用 `cypher()` 执行图查询
 
 | 属性图模型
 | 支持带有属性的顶点和边的属性图模型

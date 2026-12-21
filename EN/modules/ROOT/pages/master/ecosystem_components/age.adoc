@@ -7,7 +7,7 @@
 
 Apache AGE is a PostgreSQL extension that provides graph database capabilities to relational databases. AGE stands for *Adaptive Graph Engine*, which brings graph database functionality to PostgreSQL, allowing users to use both relational and graph models in the same database.
 
-Apache AGE is a top-level project of the Apache Software Foundation and fully supports the openCypher query language (the graph query language used by Neo4j).
+Apache AGE is a top-level project of the Apache Software Foundation and supports querying graph data with openCypher.
 
 *Core Features:*
 
@@ -16,7 +16,7 @@ Apache AGE is a top-level project of the Apache Software Foundation and fully su
 | Feature | Description
 
 | openCypher Support
-| Full support for openCypher query language, the industry standard for graph queries
+| Create and query graph data with `CREATE`, `MATCH`, and `RETURN`
 
 | Hybrid Database
 | Use both relational and graph data models in the same database
@@ -25,7 +25,7 @@ Apache AGE is a top-level project of the Apache Software Foundation and fully su
 | Full ACID transaction support inherited from PostgreSQL
 
 | SQL Integration
-| Seamless integration of Cypher graph queries with SQL queries
+| Call `cypher()` from SQL statements to run graph queries
 
 | Property Graph Model
 | Support for property graphs with vertices and edges with attributes

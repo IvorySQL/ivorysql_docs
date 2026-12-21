@@ -4,7 +4,7 @@
 = PgDog
 
 == Overview
-PgDog is a high-performance, open-source clustering middleware (proxy tool) designed specifically for PostgreSQL and written in Rust. It integrates automatic sharding, connection pooling, and load balancing, enabling developers to achieve horizontal scaling and high-availability management of PostgreSQL databases without modifying any application code.
+PgDog is an open-source PostgreSQL cluster proxy written in Rust. It provides automatic sharding, connection pooling, and load balancing. Before connecting an application through PgDog, use the SQL it actually runs to verify that queries are routed to the expected shards.
 
 NOTE: PgDog uses PostgreSQL's native pg_query module to parse statements, so it currently does not support Oracle compatibility mode.
 

@@ -7,7 +7,7 @@
 
 PgBouncer is a lightweight connection pooling middleware that sits between the application layer and the database. It reduces connection overhead, protects database resources, and improves application concurrency performance by reusing backend connections.
 
-PgBouncer uses the standard PostgreSQL communication protocol, which IvorySQL fully supports.
+PgBouncer uses the PostgreSQL protocol. This guide shows how to connect to IvorySQL in PG mode and Oracle compatibility mode through PgBouncer.
 
 *Three Connection Pooling Modes:*
 
@@ -150,7 +150,7 @@ kill -INT $(cat /var/run/pgbouncer/pgbouncer.pid)
 
 === Client Connection
 
-Connecting through PgBouncer uses the exact same syntax as connecting directly to IvorySQL, only the port changes:
+The following examples use `psql` to connect to the PgBouncer listening port. Use the port, user, and database name configured for your deployment.
 
 [literal]
 ----

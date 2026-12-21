@@ -5,7 +5,7 @@
 = PostGIS
 
 == Overview
-IvorySQL is fully compatible with PostgreSQL, allowing for seamless integration with PostGIS.
+IvorySQL supports the PostGIS extension. This guide uses Ubuntu 24.04 (x86_64) to show how to install PostGIS from source with IvorySQL 5.0 or later.
 
 == Installation
 Users can select the installation method for PostGIS that best suits their development environment from the https://postgis.net/documentation/getting_started/#installing-postgis[PostGIS installation page].

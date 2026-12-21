@@ -95,7 +95,7 @@ For further details, visit https://www.postgresql.org/docs/release/18.0/[Postgre
 - Online Experience: IvorySQL v5.0: Featuare https://github.com/IvorySQL/IvorySQL/issues/887[#887] +
   An interactive, browser-based environment will be launched to allow users to explore and evaluate IvorySQL v5.0 in real time — no installation required.
 
-- Packaging for All Platforms: Featuare https://github.com/IvorySQL/IvorySQL/issues/949[#949] +
+- Installation Media for Multiple Architectures: Feature https://github.com/IvorySQL/IvorySQL/issues/949[#949] +
   Provides multi-platform media packages for X86、ARM、MIPS、LoongArch architecture.
 
 === Cloud-Native & Containerized

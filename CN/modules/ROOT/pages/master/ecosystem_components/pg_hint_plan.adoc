@@ -208,5 +208,5 @@ postgres=# /*+
 SELECT * FROM employees WHERE last_name = 'SMITH';
 ----
 
-在 Oracle 兼容模式下，hint 的使用方法与 PostgreSQL 模式完全相同，可以正常控制包含 IvorySQL 特有数据类型和语法的查询执行计划。
+在 Oracle 兼容模式下，可以像上例一样通过 SQL 注释指定 `IndexScan` hint。可用 `EXPLAIN` 查看实际采用的查询计划。
 
