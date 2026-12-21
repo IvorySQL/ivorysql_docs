@@ -6,11 +6,9 @@
 
 == 概述
 
-pgBackRest 是一款可靠的 PostgreSQL 备份和恢复解决方案。其核心基于 PostgreSQL 的物理级备份（数据目录的文件）和WAL归档管理机制。特点是项目质量很高：100%测试覆盖、高质量编码、精简依赖。
+pgBackRest 是 PostgreSQL 的备份和恢复工具，使用物理备份和 WAL 归档。本文保留了使用 pgBackRest 2.58.0 和基于 PostgreSQL 18 的 IvorySQL 演示备份和恢复的示例。
 
-NOTE: pgBackRest在 v2.48.0 版本引入了对 pg_control 文件的 CRC 校验，由于 IvorySQL 修改了 pg_control 文件布局，所以需要在 stanza 配置中使用 pg-version-force 选项指定 IvorySQL 对应的 PostgreSQL 版本。
-
-NOTE: pgBackRest 无需修改即可在 IvorySQL 6.x 下使用，但这仅是一个巧合，实际使用中仍建议增加 pg-version-force 选项。
+NOTE: pgBackRest 从 v2.48.0 起对 `pg_control` 文件执行 CRC 校验。IvorySQL 修改了该文件的布局，因此在 stanza 配置中通过 `pg-version-force` 指定该 IvorySQL 发行版所基于的 PostgreSQL 主版本。下文的 PostgreSQL 18 示例使用 `pg-version-force=18`。IvorySQL 6.0 基于 PostgreSQL 19，需使用支持 PostgreSQL 19 的 pgBackRest 版本，并将 `pg-version-force` 设为 `19`。
 
 项目地址：<https://github.com/pgbackrest/pgbackrest>
 
@@ -327,7 +325,7 @@ pg-version-force=$IVORY_PG_VERSION_MAJOR
 EOF
 ----
 
-TIP: `pg-version-force=$IVORY_PG_VERSION_MAJOR` 在IvorySQL 6.x 下即使不设置也可以正常使用，但是这是由于一些列巧合导致的，所以仍建议确认这项被设置了。
+TIP: 将 `IVORY_PG_VERSION_MAJOR` 设为该 IvorySQL 发行版所基于的 PostgreSQL 主版本。
 
 初始化数据：
 

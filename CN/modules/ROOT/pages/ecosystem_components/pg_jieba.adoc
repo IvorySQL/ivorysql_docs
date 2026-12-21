@@ -11,7 +11,7 @@ pg_jieba 是PostgreSQL的一个中文分词扩展，基于著名的结巴分词(
 == 功能特点
 
 * *支持三种分词模式*：精确模式、全模式和搜索引擎模式。
-* *与PostgreSQL/IvorySQL无缝集成*
+* *支持中文全文搜索*：在 IvorySQL 中可通过 `to_tsvector` 和 `to_tsquery` 使用 `jiebacfg` 分词配置。
 * *支持自定义词典*
 * *支持词性标注*
 

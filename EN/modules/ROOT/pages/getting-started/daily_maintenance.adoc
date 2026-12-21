@@ -283,11 +283,13 @@ The following table summarizes the capabilities of each of these scenarios.
 | Allows multiple primary servers      |             |                   |                          | •                                 |                     | •                     | •               | •                        
 | No overhead on primary               | •           |                   | •                        | •                                 |                     | •                     |                 |                          
 | No waiting for multiple servers      | •           |                   | with sync off            | with sync off                     | •                   |                       | •               |                          
-| Primary failure will never lose data | •           | •                 | with sync on             | with sync on                      |                     | •                     |                 | •                        
+| Are acknowledged commits preserved if the primary fails? | •           | •                 | with sync on             | with sync on                      |                     | •                     |                 | •
 | Replicas accept read-only queries    |             |                   | with hot standby         | •                                 | •                   | •                     | •               | •                        
 | Per-table granularity                |             |                   |                          | •                                 | •                   |                       | •               | •                        
 | No conflict resolution necessary     | •           | •                 | •                        |                                   | •                   | •                     |                 | •                        
 |====
+
+Entries marked `with sync on` apply when synchronous replication is enabled.
 
 There are a few solutions that do not fit into the above categories:
 

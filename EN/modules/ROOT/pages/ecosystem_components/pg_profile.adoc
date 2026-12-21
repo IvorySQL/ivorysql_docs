@@ -103,4 +103,4 @@ SELECT profile.get_report(1, 2);
 \o
 ----
 
-The above functions are invoked and produce identical results in an Oracle mode session (Oracle port/1521).
+In an Oracle compatibility mode session, you can call the sampling and reporting functions as shown above. The report content depends on the selected samples and the statistics they captured.

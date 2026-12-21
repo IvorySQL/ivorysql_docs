@@ -9,21 +9,20 @@
 
 Database migration refers to the process of transferring data from one database to another, and the databases at both ends may be PostgreSql, IvoySQL, MySQL, Oracle, SQL Server, etc. The migration process is a challenging, complex process that requires a thorough understanding of how databases work and their characteristics. If the application has been deployed to the production environment and is in a normal operating state, a smooth application migration is required after database migration to maintain uninterrupted business operation and no data loss.
 
-After migration, databases and systems should meet the following requirements:
+After migration, use the following acceptance checks:
 
-- The migrated database system should fully host the data of the original database system. Avoid data loss during migration that causes incomplete data to the new database system.
-
-- The migrated database system should fully adapt to the functions of the original database. Avoid the inability to run or throw errors of the entire business system due to data types, syntax, and functions that are not supported after migration, and there is no alternative.
-
-- The migrated database should be adapted to the upstream and downstream of the entire business system to ensure the stable and reliable operation of the entire business system.
-
-- The comprehensive performance of the migrated database cannot be weaker than that of the original database, providing performance guarantee for the entire business system.
+- Verify the data in scope by comparing row counts by table and spot-checking key fields and business aggregates.
+- Verify the data types, SQL syntax, functions, and alternatives used by critical business workflows.
+- Run integration tests for the application and its upstream and downstream systems.
+- Measure latency and throughput under representative workloads and compare the results with the agreed acceptance criteria.
 
 == Migration tool——Ora2Pg
 
-Ora2Pg is a free tool for migrating Oracle databases to an IvorySQL-compatible schema. It connects to your Oracle database, automatically scans and extracts its structure or data, and then generates SQL scripts that can be loaded into an IvorySQL database. Ora2Pg can migrate from a reverse-engineered Oracle database to a large enterprise database, or simply copy some Oracle data into an IvorySQL database. It is very easy to use and does not require any Oracle database knowledge without providing the parameters required to connect to Oracle Database.
+Ora2Pg is a free tool for migrating Oracle databases to an IvorySQL-compatible schema. It connects to your Oracle database, automatically scans and extracts its structure or data, and then generates SQL scripts that can be loaded into an IvorySQL database. Ora2Pg can migrate from a reverse-engineered Oracle database to a large enterprise database, or simply copy some Oracle data into an IvorySQL database.
 
-Ora2Pg consists of a Perl script (ora2pg) and a Perl module(https://github.com/darold/ora2pg/blob/master/lib/Ora2Pg.pm[Ora2Pg.pm]), the only thing that needs to be done is to modify its configuration file, ora2pg.conf, set the DSN to connect to the Oracle database, and an optional SCHEMA name. ONCE THAT'S DONE, YOU ONLY NEED TO SET THE EXPORTED TYPE: TABLE (INCLUDING CONSTRAINTS AND INDEXES), VIEW, MVIEW, TABLESPACE, SEQUENCE, INDEXES, TRIGGER, GRANT, FUNCTION, PROCEDURE, PACKAGE, PARTITION, TYPE, INSERT OR COPY, FDW, QUERY, KETTLE, AND SYNONYM.
+Ora2Pg consists of a Perl script (ora2pg) and a Perl module (https://github.com/darold/ora2pg/blob/master/lib/Ora2Pg.pm[Ora2Pg.pm]). After installing Ora2Pg and its dependencies, configure the source Oracle connection and export type in `ora2pg.conf`. Specify a source schema if you need to limit the scope of the export. Before importing the generated SQL scripts, you can review them and validate them in a test environment.
+
+Supported export types include TABLE (including constraints and indexes), VIEW, MVIEW, TABLESPACE, SEQUENCE, INDEXES, TRIGGER, GRANT, FUNCTION, PROCEDURE, PACKAGE, PARTITION, TYPE, INSERT or COPY, FDW, QUERY, KETTLE, and SYNONYM.
 
 By default, Ora2Pg exports an SQL file, which can be executed through the IvorySQL client tool psql. When performing data migration, you can set the DSN of the target database in the configuration file to import data directly from Oracle into the IvorySQL database.
 
