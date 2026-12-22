@@ -7,7 +7,7 @@
 
 PgBouncer 是轻量级连接池中间件，部署在应用层与数据库之间，通过复用后端连接来降低连接开销、保护数据库资源、提高应用并发性能。
 
-PgBouncer 使用 PostgreSQL 通信协议。下文演示如何通过 PgBouncer 连接 IvorySQL 的 PG 模式和 Oracle 兼容模式。
+PgBouncer 使用标准 PostgreSQL 通信协议，IvorySQL 完全兼容该协议。
 
 *三种连接池模式：*
 
@@ -150,7 +150,7 @@ kill -INT $(cat /var/run/pgbouncer/pgbouncer.pid)
 
 === 客户端连接
 
-以下示例使用 `psql` 连接 PgBouncer 的监听端口。端口、用户和数据库名应与实际部署的配置一致。
+通过 PgBouncer 连接与直连 IvorySQL 语法完全一致，只需修改端口：
 
 [literal]
 ----

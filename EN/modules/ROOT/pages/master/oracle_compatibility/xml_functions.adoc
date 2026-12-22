@@ -5,14 +5,16 @@
 
 == Objective
 
-IvorySQL provides 11 Oracle-compatible XML SQL functions. When migrating, use the function list and examples below to check the arguments and results of your existing SQL and compare the XML data before and after migration.
+In Oracle, SQL code often contains XML functions. To ensure consistency in data format and structure when migrating from Oracle to IvorySQL, IvorySQL achieves high compatibility with Oracle XML functions, building upon the foundation of PostgreSQL.
+
+This compatibility means that users do not need to make extensive modifications to their existing XML processing logic, thereby ensuring the integrity and accuracy of the data. Furthermore, IvorySQL's cross-platform compatibility reduces the additional user maintenance and upgrade costs caused by format differences, making data processing and management more efficient, reliable, and flexible.
 [TIP]
 ====
 XML (eXtended Markup Language) is a text-based format language used to structure any document that can be tagged. It is a lightweight, extensible, standard, and easy-to-understand language for storing data.
 ====
 
 == Implementation Principle
-These XML functions are provided by a subplugin of `ivorysql_ora` and use the `libxml2` library for XML processing.
+IvorySQL achieves compatibility with commonly used XML SQL functions. It maintains consistency with PostgreSQL by utilizing the same underlying processing functions, which are provided by the libxml2 library interface. These XML functions are provided as a sub-plugin of the ivorysql_ora plugin, ensuring compatibility and consistency with PostgreSQL databases in terms of XML processing.
 
 Due to Oracle's XML functions requiring certain parameter types to be XMLType, such as the existsnode() function below:
 
@@ -22,7 +24,7 @@ EXISTSNODE(XMLType_instance, XPath_string [, namespace_string ])
 Demo:
 SELECT existsnode(XMLType('<a><b>d</b></a>'), '/a') from dual;
 
-`XMLType` converts an input string to the internal XML type used by the `EXISTSNODE` call above.
+Therefore, for compatibility purposes, an XMLType data type has been added. Its function is to convert the string provided by the user into an internal XMLType type, allowing SQL statements to be migrated from Oracle to IvorySQL without modification.
 
 Additionally, to avoid confusion with the existing keyword "extract" in PostgreSQL, IvorySQL has renamed the original keyword to "PGEXTRACT" to ensure clarity and accuracy in function calls.
 

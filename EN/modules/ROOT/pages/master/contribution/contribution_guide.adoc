@@ -458,7 +458,7 @@ In response to this situation, the IvorySQL kernel provides a PG syntax whitelis
 * The extension's installation script will temporarily switch to using the PG parser for parsing and execution, unaffected by the current session's compatibility mode;
 * Functions created by the installation script will be automatically injected with the `SET ivorysql.compatible_mode = pg` configuration, and thereafter, regardless of which compatibility mode session calls them, the function body will be parsed and executed by the PG parser.
 
-After an extension is added to the `PgDialectExtensions` whitelist, the PG parser can process its installation script and the bodies of functions created by that script. This mechanism addresses parsing failures caused by PG-specific syntax. Verify the extension's installation and main functionality in both PG mode and Oracle compatibility mode after adding it to the whitelist. The whitelist currently includes extensions such as `pg_profile` and `pg_repack`.
+With this mechanism, extensions implemented using PG-specific syntax can be installed and run normally in Oracle compatibility mode clusters without modifying any code. The whitelist currently includes extensions such as pg_profile and pg_repack.
 
 This method is applicable to:
 

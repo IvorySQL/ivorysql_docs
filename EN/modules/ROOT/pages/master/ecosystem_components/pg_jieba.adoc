@@ -11,7 +11,7 @@ pg_jieba is a Chinese word segmentation extension for PostgreSQL, developed base
 == Features
 
 * *Supports three segmentation modes*: precise mode, full mode, and search engine mode.
-* *Chinese full-text search*: In IvorySQL, use the `jiebacfg` text search configuration with `to_tsvector` and `to_tsquery`.
+* *Seamless integration with PostgreSQL/IvorySQL*
 * *Supports custom dictionaries*
 * *Supports part-of-speech tagging*
 
