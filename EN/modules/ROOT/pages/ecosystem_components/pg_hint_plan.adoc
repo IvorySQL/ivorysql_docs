@@ -208,4 +208,4 @@ postgres=# /*+
 SELECT * FROM employees WHERE last_name = 'SMITH';
 ----
 
-In Oracle compatibility mode, you can specify an `IndexScan` hint in a SQL comment, as shown above. Use `EXPLAIN` to see which query plan was selected.
+In Oracle compatibility mode, hint usage is identical to PostgreSQL mode and can normally control query execution plans containing IvorySQL-specific data types and syntax.

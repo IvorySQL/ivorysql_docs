@@ -145,9 +145,16 @@ DROP TABLE lnnvl_test;
 
 == Behavioral Differences from Oracle
 
-IvorySQL implements `LNNVL` as a function that takes a Boolean expression.
-IvorySQL accepts the argument forms listed in the following table, including
-the examples with `AND`, `OR`, and `BETWEEN`. Oracle rejects those forms.
+Oracle's grammar accepts only a single simple condition. IvorySQL implements
+LNNVL as an ordinary function, and by the time overload resolution runs its
+argument is already a boolean expression: the `AND`, `OR`, `NOT` or `BETWEEN`
+that produced it is no longer visible to the function. The restrictions
+therefore cannot be reproduced, and **the accepted forms are a superset of
+Oracle's**.
+
+The direction is safe: any LNNVL usage that runs on Oracle also runs on
+IvorySQL, but not the reverse -- a compound form written on IvorySQL will raise
+an error when moved back to Oracle.
 
 [cols="2,1,1"]
 |===
@@ -241,8 +248,9 @@ practice.
 
 == Equivalent Formulations
 
-`LNNVL(cond)` and `cond IS NOT TRUE` return the same result for a given Boolean condition.
-Use `EXPLAIN` to compare the execution plans for specific queries.
+`LNNVL(cond)` is equivalent to the SQL standard predicate
+`cond IS NOT TRUE`. Where Oracle compatible syntax is not required, the latter
+can be used directly; the execution plans are identical.
 
 For the NOT IN with NULL case, the idiomatic PostgreSQL solution is
 `NOT EXISTS`:

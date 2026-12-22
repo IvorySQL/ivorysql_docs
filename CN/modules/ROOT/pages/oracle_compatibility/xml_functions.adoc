@@ -4,14 +4,14 @@
 = XML
 
 == 目的
-本文介绍 IvorySQL 提供的 Oracle 兼容 XML SQL 函数。迁移时可参考下文的函数列表和示例，核对现有 SQL 的参数和返回结果，并验证迁移前后的 XML 数据是否一致。
+在Oracle中，常会出现带有XML函数的SQL代码，IvorySQL在PostgreSQL的基础上，实现与Oracle XML函数的高度兼容，确保了从Oracle迁移到IvorySQL后的数据格式和结构的一致性。这种兼容性意味着用户无需对现有的XML处理逻辑进行大规模修改，从而保证了数据的完整性和准确性。此外，IvorySQL的这种跨平台的兼容特性，也降低了因格式差异带来的额外用户维护和升级成本，使得数据处理和管理更加高效、可靠和灵活。
 [TIP]
 ====
 XML（eXtended Markup Language可扩展标记语言）是一种基于文本的，用于结构化任何可标记文档的格式语言。它是一种轻便的，可扩展的，标准的且简单易懂的保存数据的语言。
 ====
 
 == 实现原理
-这些 XML 函数作为 `ivorysql_ora` 的子插件提供，底层 XML 处理使用 `libxml2` 库提供的接口。
+IvorySQL在实现与Oracle 12c中常用XML SQL函数的兼容性时，与PostgreSQL保持了一致，底层处理函数同样采用了libxml2库提供的接口。这些XML函数作为ivorysql_ora插件的一个子插件提供，确保了与PostgreSQL数据库在XML处理方面的兼容性和一致性。
 
 由于Oracle的xml函数要求某些参数类型是 XMLType，比如下面这个existsnode()函数：
 
@@ -21,7 +21,7 @@ EXISTSNODE(XMLType_instance, XPath_string [, namespace_string ])
 示例：
 SELECT existsnode(XMLType('<a><b>d</b></a>'), '/a') from dual;
 
-`XMLType` 将输入字符串转换为内部 XML 类型，可用于上例中的 `EXISTSNODE` 调用。
+因此为了兼容，添加了一个 XMLType 数据类型，作用是把用户提供的字符串转换成内部的xmltype类型，让用户的SQL语句从Oracle迁移到IvorySQL不用做改动
 
 另外，为了避免与PostgreSQL中已有的同名关键字“extract”产生混淆，IvorySQL将原有的同名关键字重命名为“PGEXTRACT”，以确保函数调用的清晰性和准确性。
 

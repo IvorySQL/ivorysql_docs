@@ -141,8 +141,12 @@ DROP TABLE lnnvl_test;
 
 == 与 Oracle 的行为差异
 
-IvorySQL 将 `LNNVL` 实现为接收布尔表达式的函数。
-下表列出的 `AND`、`OR`、`BETWEEN` 等写法可作为 IvorySQL 中 `LNNVL` 的参数，Oracle 会拒绝这些写法。
+Oracle 的语法只接受单个简单条件。IvorySQL 以普通函数实现，
+参数在重载决议时已经是一个布尔表达式，产生它的 `AND`、`OR`、`NOT`、`BETWEEN`
+对函数不可见，因此无法复现 Oracle 的形态限制，**接受的形态是 Oracle 的超集**。
+
+方向性结论：能在 Oracle 上运行的 LNNVL 写法在 IvorySQL 上一定能运行；
+反之不保证 —— 在 IvorySQL 上写通的复合条件形式搬回 Oracle 会报错。
 
 [cols="2,1,1"]
 |===
@@ -233,8 +237,8 @@ SELECT NOT LNNVL(1 = 1);                -- 期望：t
 
 == 相关等价写法
 
-`LNNVL(cond)` 与 `cond IS NOT TRUE` 对同一布尔条件返回相同的结果。
-可以用 `EXPLAIN` 比较具体查询采用的执行计划。
+`LNNVL(cond)` 等价于 SQL 标准谓词 `cond IS NOT TRUE`。在不要求 Oracle
+兼容写法的场合可直接使用后者，两者的执行计划完全相同。
 
 对于 `NOT IN` 遇 NULL 的场景，PostgreSQL 的惯用解法是 `NOT EXISTS`：
 
