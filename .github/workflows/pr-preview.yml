@@ -67,7 +67,7 @@ jobs:
             .content.sources[0].url = "../ivorysql_doc" |
             .content.sources[0].branches = ["HEAD"] |
             .content.sources[0].edit_url = false |
-            .ui.bundle.url = "./entemplates.zip" |
+            .ui.bundle.url = ("./" + strenv(DOC_LANGUAGE) + "templates.zip") |
             .site.start_page = strenv(PREVIEW_START_PAGE)
           ' "$playbook"
 
