@@ -1,0 +1,54 @@
+= 按确定范围检查 WAL 记录
+:sectnums:
+
+`pg_waldump` 用于显示物理 WAL 记录。本例使用专门的 PostgreSQL 兼容测试实例以及与之匹配的服务端安装，先记录起止 LSN 和实际起始段文件，再在实例停止后读取 WAL。
+
+== 记录小规模事务对应的范围
+
+通过 `psql` 连接测试数据库并执行：
+
+[source,sql]
+----
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.wal_events(id integer PRIMARY KEY, payload text);
+CHECKPOINT;
+SELECT pg_current_wal_insert_lsn() AS start_lsn \gset
+SELECT :'start_lsn' AS start_lsn,
+       pg_walfile_name(:'start_lsn'::pg_lsn) AS start_segment;
+
+INSERT INTO docdemo.wal_events VALUES (1, 'one'), (2, 'two');
+UPDATE docdemo.wal_events SET payload = 'changed' WHERE id = 1;
+DELETE FROM docdemo.wal_events WHERE id = 2;
+SELECT pg_current_wal_insert_lsn() AS end_lsn;
+SHOW data_directory;
+----
+
+保存打印出的三个值。`\gset` 是 `psql` 命令，不是服务端 SQL。不同实例的 LSN 和文件名并不相同，不能使用另一个实例的值。
+
+== 读取已记录的范围
+
+读取测试实例的 WAL 目录前，先正常关闭该实例。以下 `/srv/ivorysql/lab` 代表查询得到的数据目录：
+
+[source,text]
+----
+pg_ctl -D /srv/ivorysql/lab -m fast -w stop
+pg_waldump --path=/srv/ivorysql/lab/pg_wal --start=START_LSN --end=END_LSN --stats=record START_SEGMENT
+pg_waldump --path=/srv/ivorysql/lab/pg_wal --start=START_LSN --end=END_LSN --rmgr=Heap --limit=5 START_SEGMENT
+----
+
+将 `START_LSN`、`END_LSN` 和 `START_SEGMENT` 替换为已保存的值。`START_SEGMENT` 是文件名，不是 LSN 或完整路径。此位置参数选择实际的 WAL 文件，供工具确定 WAL 段大小。显式选择文件可避免依赖目录自动查找，因为目录中还可能存在尚未写入有效 WAL 页头的预分配文件。
+
+第一条检查命令按记录类型汇总统计信息；第二条命令选择 `Heap` 资源管理器，并将输出限制为五条记录。本例会产生堆修改和事务记录；如果过滤结果为空，也可能是范围或资源管理器没有选中相应记录。
+
+结束 LSN 用于限制检查范围，不会触发 WAL 重放。如果范围跨越段边界，应保留该范围需要的所有 WAL 段。
+
+== 启动并验证测试数据
+
+使用测试实例原有的启动参数恢复运行，然后查询：
+
+[source,sql]
+----
+SELECT id, payload FROM docdemo.wal_events ORDER BY id;
+----
+
+剩余行为 `(1, 'changed')`，检查操作不会改变它。WAL 记录描述的是物理操作；`pg_waldump` 不会还原应用原始 SQL，也不能替代逻辑解码或恢复工具。
