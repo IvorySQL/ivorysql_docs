@@ -1,0 +1,89 @@
+= 编译并运行 ECPG 客户端
+:sectnums:
+
+`ecpg` 先转换 C 源文件中的嵌入式 SQL，再由 C 编译器编译生成文件。本例使用 PostgreSQL 兼容监听端口，演示输入、输出宿主变量，以及通过 SQL 通信区报告错误。
+
+== 保存嵌入式 SQL 程序
+
+将以下内容保存为 `demo.pgc`：
+
+[source,c]
+----
+#include <stdio.h>
+#include <stdlib.h>
+EXEC SQL INCLUDE sqlca;
+
+static int sql_error(void)
+{
+    fprintf(stderr, "%.*s\n", (int) sqlca.sqlerrm.sqlerrml,
+            sqlca.sqlerrm.sqlerrmc);
+    return 1;
+}
+
+int main(int argc, char **argv)
+{
+    EXEC SQL BEGIN DECLARE SECTION;
+    char *target;
+    char *login_name;
+    int input_value = 42;
+    int result = 0;
+    EXEC SQL END DECLARE SECTION;
+
+    if (argc != 3)
+    {
+        fprintf(stderr, "usage: demo CONNECTION USER\n");
+        return 2;
+    }
+    target = argv[1];
+    login_name = argv[2];
+    EXEC SQL CONNECT TO :target USER :login_name;
+    if (sqlca.sqlcode < 0)
+        return sql_error();
+    EXEC SQL SELECT :input_value + 1 INTO :result;
+    if (sqlca.sqlcode < 0)
+        return sql_error();
+    printf("%d\n", result);
+    EXEC SQL ROLLBACK;
+    if (sqlca.sqlcode < 0)
+        return sql_error();
+    EXEC SQL DISCONNECT CURRENT;
+    if (sqlca.sqlcode < 0)
+        return sql_error();
+    return 0;
+}
+----
+
+`BEGIN DECLARE SECTION` 与 `END DECLARE SECTION` 之间声明的 C 变量可用于嵌入式 SQL。输入变量向 SQL 提供数值，`INTO :result` 将结果复制回 C。本例显式回滚只读事务，并断开连接。
+
+== 使用匹配安装的开发文件进行预处理和编译
+
+查询当前安装的开发文件路径：
+
+[source,text]
+----
+pg_config --includedir
+pg_config --libdir
+ecpg -o demo.c demo.pgc
+----
+
+如果输出路径为 `/opt/ivorysql/include` 和 `/opt/ivorysql/lib`，Unix C 工具链可使用：
+
+[source,text]
+----
+cc -I/opt/ivorysql/include demo.c -L/opt/ivorysql/lib -Wl,-rpath,/opt/ivorysql/lib -lecpg -o demo
+----
+
+应将两个路径替换为实际输出。开发头文件、`ecpg` 和客户端库应来自同一套安装。运行时链接器也必须能够找到相应共享库；本例向链接器指定了该安装的库路径。
+
+== 运行正常和错误路径
+
+为角色 `ivorysql` 配置正常的数据库认证后执行：
+
+[source,text]
+----
+./demo tcp:postgresql://127.0.0.1:5432/postgres ivorysql
+----
+
+成功时打印 `43`，退出状态为零。当 `sqlca.sqlcode < 0` 时，程序向标准错误输出 SQL 错误并以状态 `1` 退出。例如，选择一个不存在的数据库即可验证连接失败路径。缺少两个命令行参数时，程序打印用法并以状态 `2` 退出。
+
+TCP 连接格式显式使用 PostgreSQL 兼容连接，本例没有启用 ECPG 的 Oracle 预处理兼容模式。
