@@ -3207,6 +3207,8 @@ testdb(> \crosstabview "A" "B" "AxB" ord
 
 === reindexdb
 
+完整操作示例见xref:tools/reindex-concurrent.adoc[使用 MAINTAIN 权限并发维护索引]。
+
 reindexdb — 重索引一个IvorySQL数据库
 
 #### 大纲

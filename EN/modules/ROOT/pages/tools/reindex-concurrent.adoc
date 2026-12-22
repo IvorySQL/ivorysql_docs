@@ -1,0 +1,60 @@
+= Rebuild an index concurrently with MAINTAIN privilege
+:sectnums:
+
+This exercise uses a disposable PostgreSQL-compatible database at `127.0.0.1:5432`. An administrative role creates the fixture and grants a second role permission to maintain it, without transferring table ownership.
+
+== Prepare the table and maintenance role
+
+Connect as the exercise database owner, here `ivorysql`, and execute:
+
+[source,sql]
+----
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.reindex_demo(id integer PRIMARY KEY, payload text);
+INSERT INTO docdemo.reindex_demo
+SELECT i, 'item-' || i FROM generate_series(1, 100) AS i;
+CREATE INDEX reindex_payload ON docdemo.reindex_demo(payload);
+
+CREATE ROLE docmaint LOGIN;
+GRANT USAGE ON SCHEMA docdemo TO docmaint;
+GRANT MAINTAIN ON docdemo.reindex_demo TO docmaint;
+SELECT 'docdemo.reindex_payload'::regclass::oid AS old_index_oid;
+----
+
+Use a fresh role name and the installation's normal authentication for that role. The table is still owned by its creator. The table-level `MAINTAIN` privilege permits this maintenance operation without granting the role ownership or general write access to the table.
+
+== Rebuild the selected index
+
+[source,text]
+----
+reindexdb -h 127.0.0.1 -p 5432 -U docmaint -d postgres --index=docdemo.reindex_payload --concurrently --verbose
+----
+
+Concurrent rebuilding allows ordinary table writes during most of the operation, but it still takes locks and can wait for transactions or old snapshots. It is not a promise of zero blocking. Run it as its own command; concurrent reindexing cannot run inside an explicit transaction block.
+
+Select the intended index with a schema-qualified name. To rebuild a table's indexes instead, select the table with `--table`; do not assume that an index selection rebuilds unrelated indexes.
+
+== Check completion and observe a longer operation
+
+After successful exit, query as the administrative role:
+
+[source,sql]
+----
+SELECT c.oid AS new_index_oid, i.indisvalid, i.indisready
+FROM pg_class AS c
+JOIN pg_index AS i ON i.indexrelid = c.oid
+WHERE c.oid = 'docdemo.reindex_payload'::regclass;
+SELECT count(*) FROM docdemo.reindex_demo;
+----
+
+The concurrent rebuild replaces the index: its OID differs from the saved value, both validity flags are true, and the table still has `100` rows. Object OIDs are observations from this exercise, not values to hard-code into monitoring.
+
+During a larger rebuild, a suitably privileged monitoring session can query:
+
+[source,sql]
+----
+SELECT command, phase, relid::regclass, index_relid::regclass
+FROM pg_stat_progress_create_index;
+----
+
+The progress view can be empty after completion or between observable work. If rebuilding fails, inspect the command's diagnostics and index validity before deciding how to handle any leftover invalid index; a failed command is not a completed repair.

@@ -2917,6 +2917,8 @@ psql returns 0 to the shell if it finished normally, 1 if a fatal error of its o
 
 === reindexdb
 
+For a worked procedure, see xref:tools/reindex-concurrent.adoc[concurrent index maintenance with MAINTAIN].
+
 reindexdb — reindex a IvorySQL database
 
 #### Synopsis
