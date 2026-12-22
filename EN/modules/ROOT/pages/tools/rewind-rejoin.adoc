@@ -1,0 +1,65 @@
+= Rejoin a fenced former primary with pg_rewind
+:sectnums:
+
+`pg_rewind` makes a former primary's data directory follow a new primary descended from the same physical cluster. It can discard the former primary's divergent changes. Use a controlled primary/standby exercise before applying this procedure to an operational cluster.
+
+In this example, the new primary accepts PostgreSQL-compatible connections at `127.0.0.1:5432`, and `/srv/ivorysql/old-primary` is the stopped former primary's data directory. Both installations must use compatible major versions.
+
+== Establish the recovery prerequisites
+
+The nodes must share a database system identifier and have a common WAL history. Separately initialized clusters cannot be joined with `pg_rewind`.
+
+The target must have had data checksums enabled, or `wal_log_hints = on`, before the divergence. `full_page_writes` must also have been enabled. Enabling these settings after divergence does not supply the missing earlier information.
+
+Fence the former primary from application traffic and automatic restart. Stop it cleanly before rewinding. Keep the target WAL needed to find the divergence point; if it has been removed, a suitable archive and `restore_command` may be required with `--restore-target-wal`. Otherwise take a new base backup instead.
+
+The source connection must have the server-file and other privileges required by `pg_rewind`; the example uses an administrative role named `ivorysql`.
+
+== Check the target and run a dry run
+
+[source,text]
+----
+pg_controldata -D /srv/ivorysql/old-primary
+pg_rewind --target-pgdata=/srv/ivorysql/old-primary --source-server="host=127.0.0.1 port=5432 user=ivorysql dbname=postgres" --dry-run --progress
+----
+
+Check the target's clean-shutdown state and system identifier. On the source, an administrative connection can obtain its system identifier with:
+
+[source,sql]
+----
+SELECT system_identifier FROM pg_control_system();
+----
+
+Read the dry-run diagnostics. A missing-WAL, connection, privilege or lineage error must be resolved before modifying the target. Dry-run success is a preflight result, rather than a replacement for retaining a recoverable copy of the target.
+
+== Rewind and prepare standby startup
+
+[source,text]
+----
+pg_rewind --target-pgdata=/srv/ivorysql/old-primary --source-server="host=127.0.0.1 port=5432 user=ivorysql dbname=postgres" --write-recovery-conf --progress
+----
+
+`--write-recovery-conf` writes standby recovery configuration for the source-server connection. Without it or an equivalent explicit recovery configuration, do not simply start the target as another writable primary.
+
+Review the target configuration before startup: configuration files can have been copied from the source. Restore node-specific ports, paths, authentication, certificates and service settings as appropriate. Arrange WAL retention on the new primary so the target can complete recovery.
+
+For a same-host laboratory where the rejoined node uses port `5433`:
+
+[source,text]
+----
+pg_ctl -D /srv/ivorysql/old-primary -o "-p 5433" -w start
+----
+
+== Verify that recovery follows the new primary
+
+Connect to the rejoined node's PostgreSQL-compatible listener and query:
+
+[source,sql]
+----
+SELECT pg_is_in_recovery();
+SELECT status, sender_host, sender_port FROM pg_stat_wal_receiver;
+----
+
+The first query should return true. Once streaming is established, the receiver should report the intended source. Verify application data as well: in a divergence exercise, changes unique to the old primary must be absent and committed changes from the new primary must be present.
+
+If the actual rewind fails after it has begun changing files, keep the target stopped and restore a known-good copy or take a fresh base backup. Do not treat a partly modified target as a usable primary.

@@ -1,0 +1,65 @@
+= 使用 pg_rewind 让已隔离的原主库重新加入
+:sectnums:
+
+`pg_rewind` 使原主库的数据目录跟随同一物理实例派生的新主库，它可能丢弃原主库独有的分叉变更。应用于实际业务实例前，应先在受控主备测试环境中验证此流程。
+
+本例假定新主库通过 `127.0.0.1:5432` 接受 PostgreSQL 兼容连接，`/srv/ivorysql/old-primary` 是已经停止的原主库数据目录，两套安装必须使用兼容的主版本。
+
+== 确认恢复前提
+
+两端必须具有相同的数据库系统标识，并存在共同的 WAL 历史。分别初始化的实例不能通过 `pg_rewind` 连接。
+
+目标实例必须在发生分叉之前已经启用数据校验和，或设置了 `wal_log_hints = on`，同时还必须启用 `full_page_writes`。分叉后再开启这些设置，不能补回此前缺失的信息。
+
+应隔离原主库的应用流量及自动重启机制，并在回切前将其正常关闭。保留目标上定位分叉点需要的 WAL；如果这些 WAL 已被移除，可能需要正确的归档和 `restore_command`，并使用 `--restore-target-wal`。无法满足条件时，应重新获取基础备份。
+
+源连接需要具有 `pg_rewind` 所需的服务端文件访问等权限，本例使用管理角色 `ivorysql`。
+
+== 检查目标并试运行
+
+[source,text]
+----
+pg_controldata -D /srv/ivorysql/old-primary
+pg_rewind --target-pgdata=/srv/ivorysql/old-primary --source-server="host=127.0.0.1 port=5432 user=ivorysql dbname=postgres" --dry-run --progress
+----
+
+检查目标的正常关闭状态和系统标识。在源实例上，管理连接可通过以下查询获取系统标识：
+
+[source,sql]
+----
+SELECT system_identifier FROM pg_control_system();
+----
+
+应阅读试运行诊断信息，先解决 WAL 缺失、连接、权限或物理来源不匹配等错误，再修改目标。试运行成功只代表预检查结果，不能替代一份可恢复的目标副本。
+
+== 执行回切并准备备库启动
+
+[source,text]
+----
+pg_rewind --target-pgdata=/srv/ivorysql/old-primary --source-server="host=127.0.0.1 port=5432 user=ivorysql dbname=postgres" --write-recovery-conf --progress
+----
+
+`--write-recovery-conf` 会为源服务端连接写入备库恢复配置。如果没有此选项或等效的显式恢复配置，不能直接将目标启动为另一个可写主库。
+
+启动前应检查目标配置，因为配置文件也可能从源复制而来。按节点实际情况恢复端口、路径、认证、证书及服务配置，并在新主库上安排足够的 WAL 保留，供目标完成恢复。
+
+在同机测试中，重新加入的节点使用端口 `5433` 时：
+
+[source,text]
+----
+pg_ctl -D /srv/ivorysql/old-primary -o "-p 5433" -w start
+----
+
+== 确认已跟随新主库恢复
+
+连接重新加入节点的 PostgreSQL 兼容监听端口并查询：
+
+[source,sql]
+----
+SELECT pg_is_in_recovery();
+SELECT status, sender_host, sender_port FROM pg_stat_wal_receiver;
+----
+
+第一条查询应返回真。流复制建立后，接收进程应显示预期的源实例。还应检查应用数据：在分叉测试中，原主库独有的变更应已移除，而新主库已提交的变更应存在。
+
+如果实际回切在已经开始修改文件后失败，应保持目标停止，恢复可靠副本或重新获取基础备份，不能将部分修改的数据目录当作可用主库启动。
