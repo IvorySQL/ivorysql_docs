@@ -1,0 +1,55 @@
+= 接收物理 WAL 并释放复制槽
+:sectnums:
+
+`pg_receivewal` 将物理 WAL 流写入目录。本例使用 PostgreSQL 兼容监听地址 `127.0.0.1:5432`、角色 `ivorysql`，以及专用空目录 `/srv/ivorysql/receivewal-lab`。请替换为实际参数，并为运行接收程序的操作系统账号准备具有写入权限的目录。
+
+== 准备复制连接
+
+源实例必须允许所选角色建立复制连接。该角色需要 `REPLICATION` 或超级用户权限，源实例还需要可用的 WAL 发送进程和复制槽。通过普通数据库连接检查：
+
+[source,sql]
+----
+SHOW wal_level;
+SHOW max_wal_senders;
+SHOW max_replication_slots;
+----
+
+物理复制至少需要 `replica` 级别；源实例使用 `logical` 时也可完成本例。
+
+== 创建复制槽并启动接收
+
+使用专门保留给本例的复制槽名称：
+
+[source,text]
+----
+pg_receivewal -h 127.0.0.1 -p 5432 -U ivorysql -D /srv/ivorysql/receivewal-lab --slot=doc_wal --create-slot
+pg_receivewal -h 127.0.0.1 -p 5432 -U ivorysql -D /srv/ivorysql/receivewal-lab --slot=doc_wal --synchronous --no-loop --verbose
+----
+
+保持第二条命令运行。`--synchronous` 在收到 WAL 后立即刷新到存储，而不是等到整个段接收完成后才刷新；它本身不会在主库上配置同步复制。`--no-loop` 使连接中断后接收程序退出，不进行无限重连。
+
+== 产生并检查完整段文件
+
+通过另一个源实例连接，确认复制槽已激活并切换 WAL 段：
+
+[source,sql]
+----
+SELECT slot_name, active, restart_lsn
+FROM pg_replication_slots WHERE slot_name = 'doc_wal';
+SELECT pg_switch_wal();
+----
+
+等待接收程序报告段接收完成。未压缩的完整段使用 24 位十六进制文件名，正在写入的文件可能带有 `.partial` 后缀。应将文件大小与源实例实际的 WAL 段大小比较，不能假定所有实例都采用 16 MB。
+
+在受控测试中，还可在两端文件都存在时逐字节比较完整接收段和对应源段。仅看到接收程序存在，并不能证明某个指定 LSN 已接收且刷新到存储。
+
+本例完成后，通过中断信号停止接收程序。确认复制槽已变为非活动状态，再删除它：
+
+[source,text]
+----
+pg_receivewal -h 127.0.0.1 -p 5432 -U ivorysql -D /srv/ivorysql/receivewal-lab --slot=doc_wal --drop-slot
+----
+
+再次查询复制槽时应返回零行。断开接收程序不会移除复制槽，源实例仍可能为遗留的槽保留 WAL。
+
+接收的 WAL 文件用于物理恢复。恢复还需要匹配的基础备份、必要的 WAL 范围和时间线，以及恢复配置；仅有此目录并不构成基础备份。

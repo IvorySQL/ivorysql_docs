@@ -2167,6 +2167,8 @@ $ echo $?
 
 === pg_receivewal
 
+完整操作示例见xref:tools/receivewal-workflow.adoc[物理 WAL 接收与复制槽清理]。
+
 pg_receivewal — 以流的方式从一个IvorySQL服务器得到预写式日志
 
 ==== 大纲

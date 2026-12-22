@@ -2147,6 +2147,8 @@ $ echo $?
 
 === pg_receivewal
 
+For a worked procedure, see xref:tools/receivewal-workflow.adoc[physical WAL streaming and slot cleanup].
+
 pg_receivewal — stream write-ahead logs from a IvorySQL server
 
 #### Synopsis
