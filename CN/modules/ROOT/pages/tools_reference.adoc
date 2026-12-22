@@ -709,6 +709,8 @@ cc -o prog1 prog1.o -L/usr/local/pgsql/lib -lecpg
 
 === pg_amcheck
 
+完整操作示例见xref:tools/amcheck-workflow.adoc[堆表与 B-tree 完整性检查]。
+
 pg_amcheck — 在一个或多个IvorySQL数据库中检查损坏
 
 ==== 大纲

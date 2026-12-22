@@ -1,0 +1,52 @@
+= Check a heap and its B-tree indexes
+:sectnums:
+
+This exercise uses `pg_amcheck` against a disposable database through the PostgreSQL-compatible listener. The examples use host `127.0.0.1`, port `5432`, database `postgres`, and an administrative database role named `ivorysql`; substitute your connection settings.
+
+== Prepare objects with different index methods
+
+Run the following SQL in the exercise database:
+
+[source,sql]
+----
+CREATE SCHEMA IF NOT EXISTS docdemo;
+CREATE TABLE docdemo.integrity (
+    id integer PRIMARY KEY,
+    payload text,
+    tags integer[]
+);
+INSERT INTO docdemo.integrity
+SELECT i, repeat('x', 3000), ARRAY[i]
+FROM generate_series(1, 100) AS i;
+CREATE INDEX integrity_tags ON docdemo.integrity USING gin(tags);
+----
+
+The primary key creates a B-tree index. The additional GIN index makes the limits of this check visible: `pg_amcheck` checks heaps and B-tree indexes, rather than every index access method.
+
+== Install the server extension and run a targeted check
+
+[source,text]
+----
+pg_amcheck -h 127.0.0.1 -p 5432 -U ivorysql -d postgres --table=docdemo.integrity --install-missing --heapallindexed --verbose
+----
+
+`--install-missing` installs the `amcheck` extension in the selected database when it is absent. The extension must be available in the server installation, and the connecting role needs permission to install and execute it. Installing only the client executable on another machine does not install the server extension.
+
+`--heapallindexed` additionally checks that the heap tuples expected in a B-tree are represented in that index. Read the verbose output to confirm which heap and B-tree indexes were selected. The GIN index is outside this tool's supported checks; a successful exit does not certify it.
+
+Keep `--parent-check` and `--rootdescend` for checks whose stronger locking is acceptable. They are not required for the basic exercise above.
+
+== Interpret and record the result
+
+Exit status zero means that the selected checks completed without reporting corruption. Record the command, selected objects, server version, and exit status. A connection, permission, or extension-installation error is a failed check, rather than evidence that the data is healthy.
+
+Verify that the table is still readable:
+
+[source,sql]
+----
+SELECT count(*) FROM docdemo.integrity;
+----
+
+The result remains `100`. This query demonstrates that checking did not rewrite the fixture; the row count alone is not an integrity check.
+
+`pg_amcheck` does not repair corruption or verify a backup archive. If it reports corruption, preserve its diagnostics and investigate the affected relation before choosing a recovery action.
