@@ -3784,6 +3784,8 @@ pg_checksums — 在IvorySQL数据库集簇中启用、禁用或检查数据校�
 
 === pg_controldata
 
+完整操作示例见xref:tools/controldata-inspection.adoc[离线控制信息检查]。
+
 pg_controldata — 显示一个IvorySQL数据库集簇的控制信息
 
 #### 大纲

@@ -1,0 +1,53 @@
+= Inspect a stopped cluster's control information
+:sectnums:
+
+`pg_controldata` reads cluster-wide control information directly from a data directory. It does not connect to a database or require the server to start. Use the executable from the installation matching the cluster's major version, and run it as an operating-system account permitted to read that directory.
+
+== Select the intended data directory
+
+For a running exercise instance, obtain the actual path through its PostgreSQL-compatible connection:
+
+[source,sql]
+----
+SHOW data_directory;
+SHOW config_file;
+----
+
+The following commands use `/srv/ivorysql/lab` as a placeholder for that instance's data directory. Pass the path explicitly so the inspection is independent of a shell's existing `PGDATA` value.
+
+== Inspect a stable shutdown state
+
+Use a disposable instance, or arrange the required downtime before stopping an operational instance:
+
+[source,text]
+----
+pg_ctl -D /srv/ivorysql/lab -m fast -w stop
+pg_controldata -D /srv/ivorysql/lab
+----
+
+A fast shutdown disconnects clients and rolls back active transactions. The wait option makes the second command run after shutdown has completed. A normal standalone cluster then reports `Database cluster state: shut down`; a stopped standby can report `shut down in recovery`.
+
+Useful fields include:
+
+[cols="1,2",options="header"]
+|===
+|Field |Interpretation
+|Database system identifier |Identifies a cluster's lineage; copies and physical standbys retain it.
+|Database cluster state |Distinguishes a clean shutdown from a control file last marked in production or recovery.
+|Latest checkpoint location / TimeLineID |Locates the recorded checkpoint and its timeline; a checkpoint location alone is not a backup-retention rule.
+|Bytes per WAL segment |The segment size chosen for this cluster, rather than a value inferred from a filename.
+|Data page checksum version |Indicates whether data-page checksums are enabled. It does not report a scan of the data pages.
+|===
+
+Field labels shown above are from English output. An instance initialized with data checksums and the default WAL segment size reports checksum version `1` and `16777216` bytes per WAL segment.
+
+== Resume service and preserve the distinction between tools
+
+[source,text]
+----
+pg_ctl -D /srv/ivorysql/lab -w start
+----
+
+If an installation normally uses a service manager or custom startup options, use that same startup procedure instead.
+
+Reading control information does not modify it. It also does not validate all relation files, replay WAL, or make an inconsistent directory recoverable. On a running server, control fields can change while they are read; use a stopped cluster when a stable control-file observation is required.
