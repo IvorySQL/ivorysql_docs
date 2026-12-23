@@ -52,3 +52,7 @@ SELECT utl_url.unescape('a%2520b');              -- a%20b
 == Oracle 兼容性
 
 与 Oracle 省略字符集时使用 `utl_http.body_charset` 的行为不同，IvorySQL 在省略字符集或显式传入 `NULL` 时均使用数据库编码。非法百分号序列会报错，但不保证使用 Oracle 的 `UTL_URL.BAD_URL` 异常；`%00` 也会被拒绝，因为数据库文本不能包含 NUL 字节。
+
+== 实现说明
+
+编码和解码的调用过程见 xref:master/compatibility_features_design/utl_url_impl.adoc[UTL_URL 实现说明]。
