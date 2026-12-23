@@ -1,7 +1,7 @@
 = Welcome to IvorySQL
 :example-caption!:
 
-*IvorySQL* is the only Oracle compatible open source PostgreSQL.
+*IvorySQL* is an open-source database based on PostgreSQL that provides Oracle compatibility features.
 
 == Getting Started
 Get started by https://github.com/IvorySQL/IvorySQL[downloading the code from Github].

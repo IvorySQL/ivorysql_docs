@@ -95,7 +95,7 @@ IvorySQL 5.0 基于 PostgreSQL 18.0，带来更强的 Oracle 兼容能力、PL/i
 - 在线体验：IvorySQL v5.0：Feature https://github.com/IvorySQL/IvorySQL/issues/887[#887] +
   上线交互式浏览器环境，用户可实时体验与评估 IvorySQL v5.0，无需安装。
 
-- 全平台打包：Feature https://github.com/IvorySQL/IvorySQL/issues/949[#949] +
+- 多架构安装介质：Feature https://github.com/IvorySQL/IvorySQL/issues/949[#949] +
   为 X86、ARM、MIPS、龙芯架构等平台提供多架构安装介质。
 
 === 云原生与容器化
