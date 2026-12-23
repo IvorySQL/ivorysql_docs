@@ -187,7 +187,7 @@ IvorySQL 6.0 将 PostgreSQL 内核升级至 19.0，新增 48 项 Oracle 兼容�
 - CLA 自动签署与验证：link:https://cla.ivorysql.org[cla.ivorysql.org] +
   自动检查拉取请求的贡献者许可协议（CLA）签署状态。贡献者可直接从拉取请求进入签署流程：使用 GitHub 账号登录并填写简短表单后，检查状态会自动更新。签署后的协议 PDF 副本会通过电子邮件发送。
 
-- 全平台打包 +
+- 多架构安装介质 +
   为 X86、ARM、MIPS 和龙芯架构提供多平台安装介质。
 
 - 容器化部署支持 +

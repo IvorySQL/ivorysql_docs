@@ -187,7 +187,7 @@ For further details, visit https://www.postgresql.org/docs/release/19.0/[Postgre
 - Automated CLA Signing and Verification: https://cla.ivorysql.org[cla.ivorysql.org] +
   Pull requests are automatically checked against the Contributor License Agreement. Contributors can sign directly from the pull request: log in with their GitHub account, fill in a short form, and the check is updated automatically. A PDF copy of the signed agreement is delivered by email.
 
-- Packaging for All Platforms +
+- Installation Media for Multiple Architectures +
   Provides multi-platform media packages for X86, ARM, MIPS, and LoongArch architectures.
 
 - Containerized Deployment Support +
