@@ -17,9 +17,7 @@ It is Apache licensed Open Source and always free to use. Any comments please co
 == Docs Download
 https://docs.ivorysql.org/en/ivorysql-doc/v5.0/ivorysql.pdf[IvorySQL v5.0 pdf documentation]
 
-== Disclaimer
-
-=== ®Trademark & Disclaimer
+== ®Trademark & Disclaimer
 
 Oracle® is a registered trademark of Oracle Corporation and/or its affiliates.
 

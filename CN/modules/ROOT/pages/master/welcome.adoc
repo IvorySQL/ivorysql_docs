@@ -17,9 +17,7 @@ IvorySQL 开源并且可以免费使用，如果您有任何建议请联系 supp
 == 文档下载
 https://docs.ivorysql.org/cn/ivorysql-doc/v5.0/ivorysql.pdf[IvorySQL v5.0 pdf 文档]
 
-== 声明
-
-=== ®商标声明
+== ®商标声明
 
 Oracle® 是 Oracle 公司及其关联公司的注册商标。
 
