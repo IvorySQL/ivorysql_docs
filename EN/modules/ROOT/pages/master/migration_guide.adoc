@@ -1,703 +1,1446 @@
-
+= Migration guide
 :sectnums:
 :sectnumlevels: 5
 
-
-= Migration guide
-
+[#migration-overview]
 == Migration overview
 
-Database migration refers to the process of transferring data from one database to another, and the databases at both ends may be PostgreSql, IvoySQL, MySQL, Oracle, SQL Server, etc. The migration process is a challenging, complex process that requires a thorough understanding of how databases work and their characteristics. If the application has been deployed to the production environment and is in a normal operating state, a smooth application migration is required after database migration to maintain uninterrupted business operation and no data loss.
+This guide explains how to use Ora2Pg to migrate an Oracle database to IvorySQL 6.0 in **PostgreSQL compatibility mode (PG mode)**. Migration to IvorySQL in Oracle compatibility mode is outside the scope of this guide.
 
-After migration, use the following acceptance checks:
+The procedure covers a full offline migration. First, define the scope and estimate the effort required to convert database objects and adapt applications. Export object definitions and table data to separate SQL files. Review and adjust the scripts, import them with the IvorySQL client `psql`, then validate the data and test the applications.
 
-- Verify the data in scope by comparing row counts by table and spot-checking key fields and business aggregates.
-- Verify the data types, SQL syntax, functions, and alternatives used by critical business workflows.
-- Run integration tests for the application and its upstream and downstream systems.
-- Measure latency and throughput under representative workloads and compare the results with the agreed acceptance criteria.
+IMPORTANT: Back up the source database before the production migration. Before the final export, suspend writes and schema changes for all objects in scope. Keep them suspended until the import and validation are complete.
 
-== Migration tool——Ora2Pg
+Define acceptance criteria before migration. After migration, check the same set of objects and data against those criteria.
 
-Ora2Pg is a free tool for migrating Oracle databases to an IvorySQL-compatible schema. It connects to your Oracle database, automatically scans and extracts its structure or data, and then generates SQL scripts that can be loaded into an IvorySQL database. Ora2Pg can migrate from a reverse-engineered Oracle database to a large enterprise database, or simply copy some Oracle data into an IvorySQL database.
+- **Data integrity.** Compare row counts, key fields, and business totals across the two databases.
+- **Database functionality.** Verify the data types, SQL statements, stored procedures, functions, and other objects your applications use.
+- **Application compatibility.** Test connections and workflows across the application and its upstream and downstream systems.
+- **Performance.** Measure response times and throughput under representative workloads and compare them with your requirements.
 
-Ora2Pg consists of a Perl script (ora2pg) and a Perl module (https://github.com/darold/ora2pg/blob/master/lib/Ora2Pg.pm[Ora2Pg.pm]). After installing Ora2Pg and its dependencies, configure the source Oracle connection and export type in `ora2pg.conf`. Specify a source schema if you need to limit the scope of the export. Before importing the generated SQL scripts, you can review them and validate them in a test environment.
+**How to use this guide.** To migrate your own database, start with <<migration-export,Section 3>>. The optional <<migration-sh,SH sample data>> from Oracle illustrates how to choose settings, review scripts, and verify results. The Oracle version, object names, connection settings, and row counts in the examples apply to the test environment.
 
-Supported export types include TABLE (including constraints and indexes), VIEW, MVIEW, TABLESPACE, SEQUENCE, INDEXES, TRIGGER, GRANT, FUNCTION, PROCEDURE, PACKAGE, PARTITION, TYPE, INSERT or COPY, FDW, QUERY, KETTLE, and SYNONYM.
+[#migration-tool]
+== The Ora2Pg migration tool
 
-By default, Ora2Pg exports an SQL file, which can be executed through the IvorySQL client tool psql. When performing data migration, you can set the DSN of the target database in the configuration file to import data directly from Oracle into the IvorySQL database.
+Ora2Pg is an open source migration tool written in Perl. It connects to Oracle or MySQL, extracts object definitions and data, and converts them to SQL that PostgreSQL can execute.
 
+IvorySQL supports PostgreSQL syntax in PG mode, so you can use Ora2Pg to migrate an Oracle database to IvorySQL.
+
+Ora2Pg supports the following tasks.
+
+- **Migration assessment.** Analyze source objects and their complexity to estimate the migration effort.
+- **Object migration.** Generate SQL scripts for tables, indexes, views, sequences, constraints, partitions, and other objects.
+- **Data migration.** Export table data using `COPY` or `INSERT`.
+- **Code conversion.** Convert Oracle PL/SQL to PostgreSQL PL/pgSQL.
+- **Validation.** Compare objects and data in the source and target databases.
+
+Ora2Pg can transfer data in two ways.
+
+- **File import.** Use Ora2Pg to export the source data to SQL files. Run the files with the IvorySQL client `psql` to load the data into the target database.
+- **Direct import.** Configure both database connections in Ora2Pg. Ora2Pg connects to both databases and transfers the data directly from source to target.
+
+This guide uses file import. Ora2Pg exports object definitions and table data separately so you can review and adjust the SQL scripts before running them with `psql`.
+
+[NOTE]
+====
+Differences in data types, SQL syntax, and object behavior limit what Ora2Pg can convert automatically. Review the generated SQL for stored procedures, functions, packages, triggers, tablespaces, and privileges. Adjust it as needed for the target database.
+====
+
+[#migration-type]
+=== The TYPE parameter
+
+`TYPE` is the main Ora2Pg configuration parameter. It selects the operation to run. Set it in `ora2pg.conf` or use the `-t` option to override it for a single command.
+
+The table groups common operations into five categories. `TYPE` selects the operation. Parameters such as `SCHEMA`, `ALLOW`, and `EXCLUDE` determine which objects it applies to.
+
+[cols="2,4,6",options="header"]
 |===
-| Object | Whether ora2pg is supported
-| view | yes
-| trigger           | yes，In some cases, you need to modify the script manually
-| sequence          | yes
-| function          | yes
-| procedure         | yes，In some cases, you need to modify the script manually
-| type              | yes，In some cases, you need to modify the script manually
-| materialized view | yes，In some cases, you need to modify the script manually
+|Category |Purpose |Example values
+|Inspection |Check the source version, schemas, tables, and columns. |`SHOW_VERSION`, `SHOW_TABLE`
+|Assessment |Estimate the complexity and effort of a migration. |`SHOW_REPORT`
+|Object export |Generate SQL scripts for object definitions. |`TABLE`, `VIEW`, `SEQUENCE`, `PARTITION`
+|Data export |Write table data to a file. |`COPY`, `INSERT`
+|Validation |Compare objects, row counts, and data. |`TEST`, `TEST_COUNT`
 |===
 
-== Migrate Oracle Database to IvorySQL
+For example, `TYPE TABLE` exports table definitions. `TYPE SHOW_VERSION` connects to the source database and displays its version. To check the version of Ora2Pg itself, run `ora2pg --version`.
 
-=== Environment preparation
+[discrete]
+==== Set the operation in the configuration file
 
+To export several types of objects, separate the values on the same `TYPE` line with commas. For example, after configuring the source connection in `ora2pg.conf`, add the following settings to export table, partition, view, and materialized view definitions.
+
+[source,ini]
+----
+TYPE            TABLE,PARTITION,VIEW,MVIEW
+OUTPUT          objects.sql
+----
+
+Run Ora2Pg to export the object definitions specified by `TYPE`.
+
+[source,bash]
+----
+ora2pg -c ora2pg.conf
+----
+
+When exporting multiple object types, Ora2Pg prefixes the file name in `OUTPUT` with the object type. For example, it writes table definitions to `TABLE_objects.sql` and partition definitions to `PARTITION_objects.sql`.
+
+[discrete]
+==== Override the operation on the command line
+
+The `-t` option takes precedence over `TYPE` for the current command only. All three examples use the same configuration file.
+
+[source,bash]
+----
+# Check the Oracle database version
+ora2pg -c ora2pg.conf -t SHOW_VERSION
+
+# Export the object definitions specified by TYPE in the configuration file
+ora2pg -c ora2pg.conf
+
+# Export table data in COPY format and specify the output file with -o
+ora2pg -c ora2pg.conf -t COPY -o data.sql
+----
+
+[NOTE]
+====
+- Ora2Pg 24.0 exits after running a `SHOW_*` operation such as `SHOW_VERSION`. Run inspection and assessment commands separately from object exports.
+- Use `COPY` or `INSERT` on its own. Do not combine either with other export types.
+- After loading the data, configure both database connections before running validation operations such as `TEST`.
+====
+
+.Common TYPE values
+[%collapsible]
+====
+
+[cols="2,4,6",options="header"]
 |===
-| linux | Oracle Version | IvorySQL Version
-| Centos Stream 9 | 19.0.0.0 | 4.2 
+|Category |Value |Operation
+|Inspection |`SHOW_VERSION` |Display the source database version.
+|Inspection |`SHOW_SCHEMA` |List source schemas.
+|Inspection |`SHOW_TABLE` |List source tables.
+|Inspection |`SHOW_COLUMN` |Show columns and data type mappings.
+|Assessment |`SHOW_REPORT` |Generate a migration assessment report.
+|Object export |`TABLE` |Export table definitions, including indexes, primary keys, unique constraints, foreign keys, and check constraints.
+|Object export |`VIEW` |Export views.
+|Object export |`MVIEW` |Export materialized views.
+|Object export |`SEQUENCE` |Export sequences.
+|Object export |`PARTITION` |Export partition definitions.
+|Object export |`TABLESPACE` |Export tablespaces.
+|Object export |`TRIGGER` |Export triggers.
+|Object export |`FUNCTION` |Export functions.
+|Object export |`PROCEDURE` |Export stored procedures.
+|Object export |`PACKAGE` |Export package specifications and bodies.
+|Object export |`TYPE` |Export user-defined types.
+|Object export |`SYNONYM` |Convert synonyms to views.
+|Object export |`GRANT` |Export users, roles, and privileges.
+|Object export |`DBLINK` |Convert database links to definitions that use foreign data wrappers.
+|Data export |`INSERT` |Export data as `INSERT` statements.
+|Data export |`COPY` |Export data in `COPY` format.
+|Validation |`TEST` |Compare database objects.
+|Validation |`TEST_COUNT` |Compare table row counts.
+|Validation |`TEST_VIEW` |Compare row counts returned by views.
+|Validation |`TEST_DATA` |Compare table data.
 |===
 
-=== Environment-dependent installation
+In `TYPE TYPE`, the first `TYPE` is the parameter name. The second is the value that selects user-defined types for export.
+====
+
+For details, see the following Ora2Pg resources.
+
+- link:https://ora2pg.darold.net/[Ora2Pg website]
+- link:https://ora2pg.darold.net/docs[Ora2Pg documentation]
+- link:https://github.com/darold/ora2pg[Ora2Pg GitHub repository]
+
+[#migration-sh]
+=== SH sample data
+
+This section is optional. If you already have an Oracle source database, skip ahead to Section 3 and use your own schema.
+
+Oracle publishes the link:https://github.com/oracle-samples/db-sample-schemas/tree/v19.2/sales_history[Sales History (SH) sample data] on GitHub. The dedicated `SH` schema keeps the sample objects separate from application data. The sample package version is `v19.2`. The source database is Oracle AI Database 26ai Free.
+
+This example migrates nine tables and their data, including the date-partitioned `SALES` and `COSTS` tables. It also migrates the associated indexes, enabled primary and foreign keys, one view, and two materialized views. The following objects need no separate import in this example.
+
+- **Dimension objects.** Ora2Pg 24.0 identifies five `DIMENSION` objects but cannot automatically convert their hierarchy definitions. The migration includes the underlying dimension tables and their data.
+- **External table.** The example excludes `SALES_TRANSACTIONS_EXT` because the sample scripts use it only to populate `COSTS`.
+- **Auxiliary tables.** Oracle creates internal tables for features such as full-text indexing. On the target, create the indexes from the converted definitions.
+
+To run the example in a new test environment, expand the steps below in order and use the same Bash session throughout. If the SH data is already present, go directly to the row count check in the last step.
+
+.Set up the Ubuntu working directory and Oracle client
+[%collapsible]
+====
+
+Run the following commands in the same Bash session. The examples use `$R` for the path to a private temporary directory.
+
+[source,bash]
+----
+umask 077
+export R=$(mktemp -d /tmp/ivy-sh.XXXXXXXX)
+cd "$R"
+----
+
+These steps require Docker, curl, tar, unzip, Perl, and build tools. Start in an empty directory and make sure the two ports and the container name are available.
+
+Download matching versions of the Basic, SDK, SQL*Plus, and Tools packages from link:https://www.oracle.com/database/technologies/instant-client/linux-x86-64-downloads.html[Oracle Instant Client for Linux x86-64]. This example uses 23.26.4.0.0. Basic provides the client libraries, the SDK provides the files needed to build the driver, and Tools includes SQL*Loader.
+
+[source,bash]
+----
+base=https://download.oracle.com/otn_software/linux/instantclient/2326400
+for pkg in basic sdk sqlplus tools; do
+  curl -fL "$base/instantclient-$pkg-linux.x64-23.26.4.0.0.zip" -o "$pkg.zip" &&
+    unzip -oq "$pkg.zip"
+done
+----
+
+On Ubuntu 24.04, `libaio1t64` provides `libaio.so.1t64`. Unpack the dependencies into the private directory and create a symbolic link named `libaio.so.1` for the Oracle client. The test host runs Perl 5.38.2.
+
+[source,bash]
+----
+mkdir -p "$R/deps"
+cd "$R/deps"
+apt-get download libaio1t64 libnsl2 libdbi-perl=1.643-4build3 \
+  libterm-readkey-perl libdbd-pg-perl
+for f in *.deb; do dpkg-deb -x "$f" .; done
+ln -s libaio.so.1t64 usr/lib/x86_64-linux-gnu/libaio.so.1
+cd "$R"
+export ORACLE_HOME="$R/instantclient_23_26"
+export LD_LIBRARY_PATH="$ORACLE_HOME:$R/deps/usr/lib/x86_64-linux-gnu:$R/ivy/lib"
+export PATH="$R/local/usr/local/bin:$R/local/bin:$ORACLE_HOME:$R/ivy/bin:$PATH"
+export PERL5LIB="$R/local/usr/local/share/perl/5.38.2:$R/local/lib/perl5"
+export PERL5LIB="$PERL5LIB:$R/deps/usr/lib/x86_64-linux-gnu/perl5/5.38:$R/deps/usr/share/perl5"
+export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
+sqlplus -v
+sqlldr -help
+----
+
+The test used `libdbi-perl=1.643-4build3`. If your package repository does not provide that version, omit `=1.643-4build3` to use the available version. `DBD::Pg` connects to the target through the IvorySQL client library `libpq` installed later in this guide.
+
+====
+
+.Start the Oracle AI Database 26ai Free container
+[%collapsible]
+====
+
+Use the link:https://container-registry.oracle.com/ords/ocr/ba/database/free[Oracle Free container image] and publish the listener port on the local host only. Create a private file named `oracle.env` containing one line, `ORACLE_PWD=your_admin_password`. Replace the placeholder with the actual administrator password. Keep the file out of documentation and version control. The SH scripts pass connection details to SQL*Loader, so use a dedicated test password and protect the working directory and logs.
+
+[source,bash]
+----
+cd "$R"
+docker run -d --name ivyguide-26ai --env-file oracle.env \
+  -p 127.0.0.1:11521:1521 \
+  container-registry.oracle.com/database/free:23.26.0.0-lite
+docker logs --tail 20 ivyguide-26ai
+----
+
+Once the log shows `DATABASE IS READY TO USE!`, verify that `FREEPDB1` is open in `READ WRITE` mode.
+
+[source,bash]
+----
+docker exec -i ivyguide-26ai sqlplus -s / as sysdba <<SQL
+SHOW PDBS
+SQL
+----
+
+====
+
+WARNING: link:https://github.com/oracle-samples/db-sample-schemas/blob/v19.2/sales_history/sh_main.sql[sh_main.sql] drops the existing SH user and all of its objects. Run the following load procedure only in a new test database.
+
+.Load SH into the test database and check row counts
+[%collapsible]
+====
+
+. Download the sample package on the Ubuntu host. In the Free Lite container, a direct path load with SQL*Loader failed with `ORA-65047`. Change `direct=yes` to `direct=no` in the SH script to use a conventional path load.
++
+[source,bash]
+----
+cd "$R"
+base=https://github.com/oracle-samples/db-sample-schemas/archive/refs/tags
+curl -fL "$base/v19.2.tar.gz" -o sh.tar.gz
+tar -xzf sh.tar.gz
+cd db-sample-schemas-19.2
+mkdir -p log
+perl -pi.bak -e 's#__SUB__CWD__#$ENV{PWD}#g' *.sql */*.sql */*.dat
+sed -i 's/direct=yes/direct=no/g' sales_history/lsh_v3.sql
+----
+
+. Oracle populates `COSTS` by reading `sale1v3.dat` through an external table. Copy the file to the same path inside the container. Keep the original on the host for SQL*Loader.
++
+[source,bash]
+----
+docker exec ivyguide-26ai mkdir -p "$PWD/log" "$PWD/sales_history"
+docker cp sales_history/sale1v3.dat ivyguide-26ai:"$PWD/sales_history/"
+printf '%s\n' "$PWD/sales_history/" "$PWD/log/"
+sqlplus system@127.0.0.1:11521/FREEPDB1
+----
+
+. In SQL*Plus, confirm that you are connected to `FREEPDB1`. The test container had no `USERS` tablespace, so create `SH_DATA` for SH. When prompted, enter a new SH password and the container's SYS password. Then paste the two absolute paths from the previous step in order, including the trailing `/`. The argument `v3` identifies the script version.
++
+[source,sql]
+----
+SHOW CON_NAME
+SELECT tablespace_name FROM dba_tablespaces;
+CREATE TABLESPACE sh_data
+  DATAFILE '/opt/oracle/oradata/FREE/FREEPDB1/sh_data01.dbf'
+  SIZE 256M AUTOEXTEND ON NEXT 64M MAXSIZE 1536M;
+SET VERIFY OFF
+ACCEPT sh_pwd CHAR PROMPT 'SH password: ' HIDE
+ACCEPT sys_pwd CHAR PROMPT 'SYS password: ' HIDE
+ACCEPT data_dir CHAR PROMPT 'Data directory: '
+ACCEPT log_dir CHAR PROMPT 'Log directory: '
+DEFINE pdb = 127.0.0.1:11521/FREEPDB1
+@sales_history/sh_main.sql &sh_pwd SH_DATA TEMP &sys_pwd &data_dir &log_dir v3 &pdb
+UNDEFINE sh_pwd sys_pwd data_dir log_dir pass pass_sys pdb
+----
++
+If the initial attempt to drop the user reports `ORA-01918`, verify that SH did not already exist. Check `log/` for rejected records and other errors.
+
+. In the same PDB, check the row counts for the main tables. Enter `EXIT` to leave SQL*Plus when you finish.
++
+[source,sql]
+----
+SELECT 'SALES' AS tab, COUNT(*) AS n FROM sh.sales
+UNION ALL SELECT 'COSTS', COUNT(*) FROM sh.costs
+UNION ALL SELECT 'CUSTOMERS', COUNT(*) FROM sh.customers;
+----
++
+[cols="5,>6",options="header"]
+|===
+|Table |Rows in the test run
+|SALES |918,843
+|COSTS |82,112
+|CUSTOMERS |55,500
+|===
+
+====
+
+[#migration-export]
+== Migrate an Oracle database to IvorySQL
+
+List the schemas, objects, and data to migrate, then check their dependencies. For example, if you migrate only a child table, verify that the referenced parent table and key values will be available on the target. Decide how to convert and validate stored procedures, packages, triggers, cross-schema references, and grants.
+
+[#migration-environment]
+=== Prepare the environment
+
+[cols="1,3",options="header"]
+|===
+|Component |Preparation
+|Oracle source |Confirm the host, port, service name, character set, and schema to migrate. Verify that the export account can read the object definitions and table data.
+|Migration host |Install the Oracle client, Perl, Ora2Pg, and `psql`. Check network connectivity and reserve disk space for exports, logs, and temporary files used during validation.
+|IvorySQL target |Verify that the instance uses PG mode. Check the encoding and identify the target database, object owners, and application accounts. Review the converted SQL for required extensions.
+|===
+
+Use the same Bash session for the following commands. Create a separate working directory for each migration and store its path in the environment variable `R`. If you set `R` in Section 2.2, skip these commands and keep using that directory.
+
+[source,bash]
+----
+umask 077
+export R="$HOME/ora2pg-migration"
+mkdir -p "$R/run"
+cd "$R"
+----
+
+The commands below assume Ubuntu 24.04. If your clients and database instances are already available, check their versions and connections. Adjust package names, installation paths, and connection settings for your environment.
+
+.SH example environment
+[%collapsible]
+====
+
+The migration ran on a single Ubuntu host. Oracle ran in a Docker container. Ora2Pg, the Oracle client, and IvorySQL ran directly on the host.
+
+[cols="1,2",options="header"]
+|===
+|Component |Test configuration
+|Host |Ubuntu 24.04.3 LTS, x86_64
+|Source database |Oracle AI Database 26ai Free (Lite image, 23.26.0.0.0)
+|Source connection |`127.0.0.1:11521/FREEPDB1`, port 1521 inside the container
+|Source user and character set |`SH`, `AL32UTF8`
+|Migration tools |Ora2Pg 24.0, Oracle Instant Client 23.26.4.0.0
+|Target database |IvorySQL 6.0 in PG mode, based on PostgreSQL 19.0
+|Target connection |Private Unix domain socket, port 15432, database `orcl`
+|Target role and encoding |`sh`, `UTF8`
+|===
+
+====
+
+.Build IvorySQL 6.0 and initialize a PG mode instance for the SH example
+[%collapsible]
+====
+
+Use the link:https://github.com/IvorySQL/IvorySQL/tree/IvorySQL_6.0[IvorySQL_6.0 release source]. The host needs Git, build tools, Bison, Flex, and the development files for UUID, zlib, and libxml2. Set `IVORY_SRC` to the path of a local Git repository containing the `IvorySQL_6.0` tag.
+
+[source,bash]
+----
+cd "$R"
+mkdir ivorysrc
+git -C "$IVORY_SRC" archive IvorySQL_6.0 | tar xf - -C ivorysrc
+cd ivorysrc
+./configure --prefix="$R/ivy" --with-uuid=e2fs --with-libxml \
+  --without-icu --without-readline CFLAGS=-O0
+make -sj5 && make -sj5 install
+make -s -C contrib/unaccent install
+make -s -C contrib/btree_gin install
+cd "$R"
+export PGDATA="$R/pgdata" PGHOST="$R" PGPORT=15432 PGUSER=ivorysql PGDATABASE=orcl
+initdb -m pg -U ivorysql -E UTF8 --locale=C -D "$PGDATA" \
+  --auth-local=trust --auth-host=reject
+pg_ctl -D "$PGDATA" -l "$R/pg.log" \
+  -o "-p 15432 -k $R -c listen_addresses=''" -w start
+----
+
+This instance uses local trust authentication over a Unix domain socket in a private directory with permissions `0700`. It does not listen on TCP. Do not use this authentication setup in a shared directory or in production. The build settings are for functional testing only. The export time below is unsuitable as a performance benchmark.
+
+====
+
+=== Install dependencies
+
+Install the dependencies on the migration host. If they are already installed, check their versions and test connectivity. Building the Oracle driver requires the Oracle Instant Client Basic and SDK packages. Install the SQL*Plus package to check the source with `sqlplus` and the Tools package if you use SQL*Loader.
 
 ==== Install Perl
 
-```
-# dnf install -y perl perl-ExtUtils-CBuilder perl-ExtUtils-MakeMaker
-# perl -v
+[source,bash]
+----
+sudo apt install perl libperl-dev build-essential
+perl -e 'print "$^V\n"'
+----
 
-
-This is perl 5, version 16, subversion 3 (v5.16.3) built for x86_64-linux-thread-multi
-(with 44 registered patches, see perl -V for more detail)
-
-
-Copyright 1987-2012, Larry Wall
-
-
-Perl may be copied only under the terms of either the Artistic License or the
-GNU General Public License, which may be found in the Perl 5 source kit.
-
-
-Complete documentation for Perl, including FAQ lists, should be found on
-this system using "man perl" or "perldoc perl".  If you have access to the
-Internet, point your browser at http://www.perl.org/, the Perl Home Page.
-```
+The test host ran Perl `v5.38.2`.
 
 ==== Install the DBI module
 
-DBI，Database Independent Interface，is the interface of the Perl language to connect to the database
+DBI provides the database interface. `Term::ReadKey` handles interactive password prompts. File import uses `psql`. This example requires `DBD::Pg` only when Ora2Pg connects to the target for validation in Section 5.
 
-Download address: https://cpan.metacpan.org/authors/id/T/TI/TIMB/DBI-1.643.tar.gz
+Skip this installation if you unpacked the dependencies during client setup. To install them as Ubuntu system packages, run the following command.
 
-```
-# tar zxvf DBI-1.643.tar.gz 
-# cd DBI-1.643/
-# perl Makefile.PL
-# make
-# make install
-```
+[source,bash]
+----
+sudo apt install libdbi-perl libterm-readkey-perl libdbd-pg-perl
+----
 
-==== Install DBD-Oracle
+==== Install DBD::Oracle
 
-Download address: https://cpan.metacpan.org/authors/id/Z/ZA/ZARQUON/DBD-Oracle-1.76.tar.gz
+Building `DBD::Oracle` requires the Instant Client Basic and SDK packages. Verify that `ORACLE_HOME` points to the extracted client directory and that `LD_LIBRARY_PATH` includes it.
 
-Set environment variables; Load environment variables; Because ORACLE must be defined_ HOME environment variable; This example configures environment variables under the ivorysql user
+The commands below install the driver and Ora2Pg under `$R/local`. Set `PERL5LIB` and `PATH` to match your Perl version and installation paths. If you set these variables in Section 2.2, keep those settings.
 
-```
-export ORACLE_HOME=/usr/lib/oracle/18.3/client64
-# tar -zxvf DBD-Oracle-1.76.tar.gz 
-# source /home/postgres/.bashrc
-# cd DBD-Oracle-1.76
-# perl Makefile.PL
-# make
-# make install
-```
+[source,bash]
+----
+perl_version=$(perl -MConfig -e 'print $Config{version}')
+export PERL5LIB="$R/local/lib/perl5:$R/local/usr/local/share/perl/$perl_version${PERL5LIB:+:$PERL5LIB}"
+export PATH="$R/local/bin:$R/local/usr/local/bin:$PATH"
+----
 
-==== Install DBD-PG (optional)
+[source,bash]
+----
+cd "$R"
+cpan=https://cpan.metacpan.org/authors/id/Z/ZA/ZARQUON
+curl -fL "$cpan/DBD-Oracle-1.95.tar.gz" -o dbd.tar.gz
+tar -xzf dbd.tar.gz
+cd DBD-Oracle-1.95
+perl Makefile.PL INSTALL_BASE="$R/local"
+make -j2 && make install
+cd "$R"
+perl -MDBI -MDBD::Oracle -MDBD::Pg -MTerm::ReadKey \
+  -e 'printf "DBI %s, DBD::Oracle %s, DBD::Pg %s, Term::ReadKey %s\n",
+       $DBI::VERSION, $DBD::Oracle::VERSION, $DBD::Pg::VERSION,
+       $Term::ReadKey::VERSION'
+----
 
-Download address：https://metacpan.org/release/DBD-Pg/
+If you use `psql` for the import and Ora2Pg never connects to the target, you can omit both the `DBD::Pg` module and its version check from the Perl command above.
 
-Set environment variables：
+.Driver versions in the test environment
+[listing]
+----
+DBI 1.643, DBD::Oracle 1.95, DBD::Pg 3.18.0, Term::ReadKey 2.38
+----
 
-```
-export POSTGRES_HOME=/opt/ivorysql/3.2
-# tar -zxvf DBD-Pg-3.8.0.tar.gz
-# source /home/ivorysql/.bashrc
-# cd DBD-Pg-3.8.0
-# perl Makefile.PL
-# make
-# make install
-```
+=== Install Ora2Pg
 
-=== Install Ora2pg
+The following commands use link:https://github.com/darold/ora2pg/tree/v24.0[Ora2Pg 24.0]. After installation, run `ora2pg --version` to verify the installed version.
 
-Download address：https://sourceforge.net/projects/ora2pg/
+[source,bash]
+----
+cd "$R"
+curl -fL https://github.com/darold/ora2pg/archive/refs/tags/v24.0.tar.gz -o ora2pg.tar.gz
+tar -xzf ora2pg.tar.gz
+cd ora2pg-24.0
+perl Makefile.PL INSTALL_BASE="$R/local"
+make && make install
+cd "$R"
+ora2pg --version
+----
 
-```
-# tar -xjf  ora2pg-24.0.tar.bz2
-# cd ora2pg-xx/
-# perl Makefile.PL  PREFIX=<your_install_dir>
-# make && make install
-```
+[listing]
+----
+Ora2Pg v24.0
+----
 
-Installed in/usr/local/bin/directory by default
-Check the software environment:
+[discrete]
+==== Check the source database
 
-```
-# vi check.pl
-#!/usr/bin/perl
-use strict;
-use ExtUtils::Installed;
-my $inst= ExtUtils::Installed->new();
-my @modules = $inst->modules();
-foreach(@modules)
-{
-        my $ver = $inst->version($_) || "???";
-        printf("%-12s --  %s\n", $_, $ver); 
+Connect to Oracle as the export user and confirm the database and service. As the object owner, run the following queries to check the database version and list partitioned tables in the current schema. If the export user and owner differ, query the appropriate data dictionary views available to the export user and filter by owner.
 
-}
-exit;
-# perl check.pl
-DBD::Oracle  --  1.76
-DBD::Pg      --  3.8.0
-DBI          --  1.643
-Ora2Pg       --  24.0
-Perl         --  5.16.3
-```
+[source,sql]
+----
+SELECT banner_full FROM v$version;
+SELECT table_name, partitioning_type, partition_count
+FROM user_part_tables ORDER BY table_name;
+----
 
-Set environment variables
+.SH example database version and partition counts
+[%collapsible]
+====
 
-```
-export PERL5LIB=<your_install_dir>
-#export PERL5LIB=/usr/local/bin/
-```
+In the test environment, run `sqlplus sh@127.0.0.1:11521/FREEPDB1`, enter the SH password, and run the queries above.
 
-=== Source side preparation
+[listing]
+----
+Oracle AI Database 26ai Free Release 23.26.0.0.0 - Develop, Learn, and Run for Free
+Version 23.26.0.0.0
 
-Update oracle statistics to improve performance
+TABLE_NAME  PARTITIONING_TYPE  PARTITION_COUNT
+COSTS       RANGE                           28
+SALES       RANGE                           28
+----
 
-```
-BEGIN
-DBMS_STATS.GATHER_SCHEMA_STATS('SH');
-DBMS_STATS.GATHER_SCHEMA_STATS('SCOTT');
-DBMS_STATS.GATHER_SCHEMA_STATS('HR');
-DBMS_STATS.GATHER_DATABASE_STATS ;
-DBMS_STATS.GATHER_DICTIONARY_STATS;
-END;/
-```
+The two tables have 56 partitions in total. Use this count to check the import in Section 4.
 
-Query the source end object pair type
+====
 
-```
-SYS@PROD1>set pagesize 200
-SYS@PROD1>select distinct OBJECT_TYPE from  dba_objects where OWNER in ('SH','SCOTT','HR');
-OBJECT_TYPE
--------------------
-INDEX PARTITION
-TABLE PARTITION
-SEQUENCE
-PROCEDURE
-LOB                                X
-TRIGGER
-DIMENSION                          X
-MATERIALIZED VIEW
-TABLE
-INDEX
-VIEW
-11 rows selected.
-```
-=== Ora2pg export table structure
+[#migration-config]
+=== Export object definitions and table data with Ora2Pg
 
-Configure ora2pg.conf
+Exit SQL*Plus and switch to the export directory on the migration host. For file import, specify only the source connection in the Ora2Pg export configuration. Section 5 adds the target connection to a separate configuration for validation.
 
-By default, Ora2Pg will find the/etc/ora2pg/ora2pg.conf configuration file. If the file exists, you only need to execute:/usr/local/bin/ora2pg
+[source,bash]
+----
+umask 077
+mkdir -p "$R/run"
+cd "$R/run"
+----
 
-```
-cat /etc/ora2pg/ora2pg.conf.dist  | grep -v ^# |grep -v ^$ >ora2pg.conf
-vi ora2pg.conf
-# cat ora2pg.conf
-ORACLE_HOME     /opt/oracle/product/19c/dbhome_1
-ORACLE_DSN      dbi:Oracle:host=localhost;sid=ORCLCDB;port=1521
-ORACLE_USER     system
-ORACLE_PWD      oracle
+Create `ora2pg.conf` in the current directory. Replace each placeholder, including the angle brackets, with the actual value. These settings preserve the source schema and write constraints, indexes, and foreign keys to separate scripts so you can apply them after loading the data.
+
+[source,ini]
+----
+ORACLE_DSN      dbi:Oracle:host=<source_host>;service_name=<service_name>;port=<port>
+ORACLE_USER     <export_user>
+SCHEMA          <source_schema>
+EXPORT_SCHEMA   1
+PG_VERSION      19
+FILE_PER_CONSTRAINT 1
+FILE_PER_INDEX  1
+FILE_PER_FKEYS  1
+TYPE            TABLE,PARTITION,VIEW,MVIEW
+OUTPUT          objects.sql
+----
+
+Adjust the following settings to match your migration plan.
+
+- **Object selection.** `SCHEMA` specifies the owner of the source objects. Use `ALLOW` to select objects or `EXCLUDE` to omit them. Use a table-specific filter such as `TABLE[table_name]` to avoid applying global filters to `SHOW_*` checks.
+- **Object types.** Set `TYPE` to the types you need. The configuration above exports four types. If applications also depend on sequences, functions, triggers, or other objects, include those types in the migration plan and review the generated SQL.
+- **Type mappings.** `PG_VERSION 19` matches the PostgreSQL major version underlying IvorySQL 6.0. Review column precision, value ranges, and primary and foreign key relationships before adjusting `PG_INTEGER_TYPE` or `PG_NUMERIC_TYPE`.
+
+The following commands use two Bash variables. `DDL` holds the base file name for object definitions, and `DATA` holds the data file name. Set `DDL` to the value of `OUTPUT`. If you change `TYPE` or the file splitting options, use the actual file names from your export when importing.
+
+[source,bash]
+----
+export DDL=objects.sql DATA=data.sql
+----
+
+.Complete configuration and file names for the SH example
+[%collapsible]
+====
+
+To reproduce the SH migration, replace the configuration above with the following settings and set the example file names.
+
+[source,ini]
+----
+ORACLE_DSN      dbi:Oracle:host=127.0.0.1;service_name=FREEPDB1;port=11521
+ORACLE_USER     SH
 SCHEMA          SH
-EXPORT_SCHEMA  1       
-SKIP  fkeys ukeys checks      
-TYPE            TABLE,VIEW,GRANT,SEQUENCE,TABLESPACE,PROCEDURE,TRIGGER,FUNCTION,PACKAGE,PARTITION,TYPE,MVIEW,QUERY,DBLINK,SYNONYM,DIRECTORY,TEST,TEST_VIEW
-NLS_LANG    AMERICAN_AMERICA.UTF8
-OUTPUT     sh.sql
-```
+EXPORT_SCHEMA   1
+PRESERVE_CASE   0
+PG_VERSION      19
+PG_NUMERIC_TYPE 0
+PG_INTEGER_TYPE 0
+DEFAULT_NUMERIC numeric
+DISABLE_UNLOGGED 1
+EXCLUDE         TABLE[SALES_TRANSACTIONS_EXT]
+FILE_PER_CONSTRAINT 1
+FILE_PER_INDEX 1
+FILE_PER_FKEYS 1
+TYPE            TABLE,PARTITION,VIEW,MVIEW
+OUTPUT          sh.sql
+----
+
+[source,bash]
+----
+export DDL=sh.sql DATA=sh_data.sql
+----
+
+- `EXCLUDE` excludes only the external table used to populate `COSTS`. The `TABLE[SALES_TRANSACTIONS_EXT]` filter applies specifically to tables, avoiding conflicts between global filters and `SHOW_*` operations.
+- `PG_INTEGER_TYPE 0` maps `PRODUCTS.PROD_ID` and `PROMOTIONS.PROMO_ID` to `numeric(6)`. The first export mapped them to `integer`, which was incompatible with the referencing `numeric` columns in the detail tables. IvorySQL rejected the foreign keys.
+- `PG_NUMERIC_TYPE 0` preserves decimal precision for amounts and quantities. `PG_VERSION 19` matches the PostgreSQL version underlying the target.
+- The three `FILE_PER_*` settings put constraints, indexes, and foreign keys in separate scripts so you can apply them after loading the data.
+
+====
+
+Connect to Oracle as the export user. Enter the password when prompted, or read it in the current Bash session and pass it to Ora2Pg through `ORA2PG_PASSWD`. Keep passwords out of configuration files and command lines.
+
+[source,bash]
+----
+read -rs -p 'Oracle password: ' ORA2PG_PASSWD
+echo
+export ORA2PG_PASSWD
+----
+
+==== Test the connection
+
+[source,bash]
+----
+ora2pg -c ora2pg.conf -t SHOW_VERSION
+ora2pg -c ora2pg.conf -t SHOW_TABLE
+ora2pg -c ora2pg.conf -t SHOW_COLUMN
+----
+
+Check that the reported version matches the expected source database. Compare the table list with your migration plan. Pay particular attention to the types of primary and foreign key columns, the precision of monetary amounts, and the time component of dates. Adjust any incorrect mappings and repeat the checks.
+
+.SH connection checks and column mappings (excerpt)
+[%collapsible]
+====
+
+[listing]
+----
+Oracle AI Database 26ai Free Release 23.26.0.0.0
+[2] PARTITIONED TABLE COSTS (owner: SH, 82112 rows) - 28 RANGE partitions
+...
+[7] PARTITIONED TABLE SALES (owner: SH, 918843 rows) - 28 RANGE partitions
+...
+Total number of rows: 1063384
+
+TIME_ID : DATE(7) => timestamp(0) (date?)
+QUANTITY_SOLD : NUMBER(10,2) => decimal(10,2)
+AMOUNT_SOLD : NUMBER(10,2) => decimal(10,2)
+----
+
+Keep the `timestamp(0)` mapping. Mapping Oracle `DATE` to PostgreSQL `date` would discard the time of day.
+
+====
+
+==== Assess the migration effort
+
+[source,bash]
+----
+ora2pg -c ora2pg.conf -t SHOW_REPORT --estimate_cost >report.log 2>&1
+----
+
+Review the object counts, migration level, and conversion recommendations in `report.log`. For each object that requires manual conversion, document the approach, dependencies, and validation procedure. The report estimates conversion effort. To plan the downtime window, also allow for the time spent exporting, transferring, loading, building indexes, and validating data during a trial migration.
+
+.SH assessment report (excerpt)
+[%collapsible]
+====
+
+Ora2Pg assigned migration level `A-1` in `report.log`. The table shows only object types with nonzero counts and omits the comments and details.
+
+[cols="4,>2,>4",options="header"]
+|===
+|Object type |Count |Estimated cost units
+|Tables |9 |1.00
+|Table partitions |56 |5.60
+|Indexes |20 |3.40
+|Index partitions |196 |0.00
+|Views |1 |1.00
+|Materialized views |2 |6.00
+|Dimensions |5 |0.00
+|Total |289 |17.00
+|===
+
+The SH migration excludes the five dimension objects in the report. Even with a migration level of `A-1`, the data types, partition definitions, and disabled constraints required manual review.
+
+====
+
+==== Export table definitions and other objects
 
-> 1. Only one type of export can be executed at the same time, so the TYPE instruction must be unique. If you have more than one, only the last one will be found in the file. But I can export multiple types at the same time.
-> 2. Please note that you can link multiple exports by providing a comma-separated list of export types to the TYPE directive, but in this case, you cannot use COPY or INSERT with other export types.
-> 3. Some export types cannot or should not be directly loaded into the IvorySQL database, and still require little manual editing. This is the case for GRANT, TABLESPACE, TRIGGER, FUNCTION, PROCEDURE, TYPE, QUERY and PACKAGE export types, especially if you have PLSQL code or Oracle specific SQL.
-> 4. For TABLESPACE, you must ensure that the file path exists on the system. For SYNONYM, you can ensure that the owner and schema of the object correspond to the new PostgreSQL database design.
-> 5. It is recommended to export the table structure one type at a time to avoid other errors affecting each other.
+Run Ora2Pg with the configured `TYPE` and review the export log and generated files. Keep the original scripts. In working copies, adjust unsupported syntax, type mappings, and object references for the target database. Use object dependencies to determine the execution order.
 
-==== **Test connection**
+[source,bash]
+----
+ora2pg -c ora2pg.conf >ddl.log 2>&1
+ls -1 *.sql
+----
 
-After setting the Oracle database DSN, you can execute ora2pg to check whether it is valid：
+.Eight scripts generated for the SH example
+[%collapsible]
+====
 
-```
-#  ora2pg -t SHOW_VERSION -c config/ora2pg.conf
+[listing]
+----
+CONSTRAINTS_sh.sql
+FKEYS_sh.sql
+FTS_INDEXES_sh.sql
+INDEXES_sh.sql
+MVIEW_sh.sql
+PARTITION_sh.sql
+TABLE_sh.sql
+VIEW_sh.sql
+----
 
-Oracle Database 19c Enterprise Edition Release 19.0.0.0.0
-```
+Keep the original files. In Section 4, you will create two revised scripts based on the source partition boundaries and constraint status.
 
-==== Migration cost assessment
+====
 
-It is not easy to estimate the cost of the migration process from Oracle to PostgreSQL. In order to obtain a good evaluation of the migration cost, Ora2Pg will check all database objects, all functions and stored procedures to detect whether there are still some objects and PL/SQL code that cannot be automatically converted by Ora2Pg.
-Ora2Pg has a content analysis mode, which checks the Oracle database to generate a text report about the content contained in the Oracle database and the content that cannot be exported.
+[#migration-copy]
+==== Export table data
 
-```
-# ora2pg -t SHOW_REPORT --estimate_cost  -c ora2pg.conf
-[========================>] 11/11 tables (100.0%) end of scanning.                       
-[========================>] 11/11 objects types (100.0%) end of objects auditing.         
--------------------------------------------------------------------------------
-Ora2Pg v24.0 - Database Migration Report
--------------------------------------------------------------------------------
-Version Oracle Database 19c Enterprise Edition Release 19.0.0.0.0
-Schema  SH
-Size    287.25 MB
--------------------------------------------------------------------------------
-Object  Number  Invalid Estimated cost  Comments        Details
--------------------------------------------------------------------------------
-DATABASE LINK   0       0       0       Database links will be exported as SQL/MED IvorySQL's Foreign Data Wrapper (FDW) extensions using oracle_fdw.
-DIMENSION       5       0       0
-GLOBAL TEMPORARY TABLE  0       0       0       Global temporary table are not supported by PostgreSQL and will not be exported. You will have to rewrite some application code to match the PostgreSQL temporary table behavior.
-INDEX   20      0       3.4     14 index(es) are concerned by the export, others are automatically generated and will do so on PostgreSQL. Bitmap will be exported as btree_gin index(es) and hash index(es) will be exported as b-tree index(es) if any. Domain index are exported as b-tree but commented to be edited to mainly use FTS. Cluster, bitmap join and IOT indexes will not be exported at all. Reverse indexes are not exported too, you may use a trigram-based index (see pg_trgm) or a reverse() function based index and search. Use 'varchar_pattern_ops', 'text_pattern_ops' or 'bpchar_pattern_ops' operators in your indexes to improve search with the LIKE operator respectively into varchar, text or char columns.      11 bitmap index(es). 1 domain index(es). 2 b-tree index(es).
+Reuse `ora2pg.conf` from the object export. The options `-t COPY` and `-o "$DATA"` override `TYPE` and `OUTPUT` for this run only.
 
-INDEX PARTITION 196     0       0       Only local indexes partition are exported, they are build on the column used for the partitioning.
+`COPY` exports data in PostgreSQL COPY format. By default, it includes all eligible regular and partitioned tables in the selected schema. It exports the rows in each partition without a separate `PARTITION` operation. It skips view and materialized view results by default. To export those results as table data, set `VIEW_AS_TABLE` or `MVIEW_AS_TABLE`, respectively.
 
-JOB     0       0       0       Job are not exported. You may set external cron job with them.
+Use `ALLOW` or `EXCLUDE` to limit the tables and `WHERE` to filter rows. For partial exports, verify that the target will contain the referenced parent rows. Apply the same filters to the source when validating the results.
 
-MATERIALIZED VIEW       2       0       6       All materialized view will be exported as snapshot materialized views, they are only updated when fully refreshed.
+Confirm that the backup is complete and suspend writes and schema changes for the objects in scope before the final export. Check the exit status, review `copy.log` for errors and row counts, and record the data file size.
 
-SYNONYM 0       0       0       SYNONYMs will be exported as views. SYNONYMs do not exists with PostgreSQL but a common workaround is to use views or set the PostgreSQL search_path in your session to access object outside the current schema.
+[source,bash]
+----
+ora2pg -c ora2pg.conf -t COPY -o "$DATA" >copy.log 2>&1
+wc -c "$DATA"
+----
 
-TABLE   11      0       1.1     1 external table(s) will be exported as standard table. See EXTERNAL_TO_FDW configuration directive to export as file_fdw foreign tables or use COPY in your code if you just want to load data from external files.     Total number of rows: 1063384. Top 10 of tables sorted by number of rows:. sales has 918843 rows. costs has 82112 rows. customers has 55500 rows. supplementary_demographics has 4500 rows. times has 1826 rows. promotions has 503 rows. products has 72 rows. countries has 23 rows. channels has 5 rows. sales_transactions_ext has 0 rows. Top 10 of largest tables:.
+.SH export scope and elapsed time
+[%collapsible]
+====
 
-TABLE PARTITION 56      0       5.6     Partitions are exported using table inheritance and check constraint. Hash and Key partitions are not supported by PostgreSQL and will not be exported.  56 RANGE partitions..
+To export only `SALES` and `COSTS`, add `-a SALES,COSTS` to the command. The test run exported all nine tables. With the SH file names, the command below is equivalent to the one above. Run it only once.
 
-VIEW    1       0       1       Views are fully supported but can use specific functions.
+[source,bash]
+----
+ora2pg -c ora2pg.conf -t COPY -o sh_data.sql >copy.log 2>&1
+wc -c sh_data.sql
+----
 
--------------------------------------------------------------------------------
+The following excerpt shows the end of the export log and the output of `wc`. It omits progress messages for individual partitions.
 
-Total   291     0       17.10   17.10 cost migration units means approximatively 1 man-day(s). The migration unit was set to 5 minute(s)
-------------------------------------------------------------------------------
-Migration level : A-1
--------------------------------------------------------------------------------
-Migration levels:
+[listing]
+----
+1063384/1063384 total rows (100.0%) - (14 sec., avg: 75956 recs/sec).
+55727855 sh_data.sql
+----
 
-    A - Migration that might be run automatically
+The 14 seconds in the log cover only the data export for this test.
 
-    B - Migration with code rewrite and a human-days cost up to 5 days
+====
 
-    C - Migration with code rewrite and a human-days cost above 5 days
+[#migration-database]
+=== Prepare the target database
 
-Technical levels:
+Select or create the target database in IvorySQL and check that its encoding matches your migration plan. To create a UTF-8 database, run `createdb -T template0 -E UTF8 database_name` with the desired database name. Connect as an administrator and check the database version, cluster mode, and current session mode.
 
-    1 = trivial: no stored functions and no triggers
+[source,sql]
+----
+SELECT version();
+SHOW ivorysql.database_mode;
+SHOW ivorysql.compatible_mode;
+----
 
-    2 = easy: no stored functions but with triggers, no manual rewriting
+If either mode differs from `pg`, check the target instance and connection settings before proceeding. Review the `CREATE SCHEMA` statements, object ownership, and extension dependencies in the scripts. Create the required roles and grant the necessary privileges. If a schema or object already exists under the same name, check its definition, ownership, and existing data to avoid duplicate creation or loading.
 
-    3 = simple: stored functions and/or triggers, no manual rewriting
+.Target database, role, and extensions for the SH example
+[%collapsible]
+====
 
-    4 = manual: no stored functions but with triggers or views with code rewriting
+On the Ubuntu host, use the administrator role `ivorysql` to create an empty database and a login role in the new instance. The example uses `PGHOST=$R` and `PGPORT=15432`.
 
-    5 = difficult: stored functions and/or triggers with code rewriting
+[source,bash]
+----
+createdb -T template0 -E UTF8 orcl
+psql -X -v ON_ERROR_STOP=1 -U ivorysql -d orcl
+----
 
--------------------------------------------------------------------------------
-```
+[source,sql]
+----
+SELECT version();
+SHOW ivorysql.database_mode;
+SHOW ivorysql.compatible_mode;
+CREATE ROLE sh LOGIN;
+GRANT CREATE ON DATABASE orcl TO sh;
+CREATE EXTENSION btree_gin;
+CREATE EXTENSION unaccent;
+----
 
-==== **Export SH table structure**
+In the test run, `version()` began with `PostgreSQL 19.0 (IvorySQL 6.0)`. Both the cluster and session modes were `pg`. The converted GIN indexes require `btree_gin`, and full-text search uses `unaccent`. The `TABLE_sh.sql` script creates the `sh` schema. Create the role and schema only once.
 
-```
-# ora2pg  -c ora2pg.conf              
-[========================>] 11/11 tables (100.0%) end of scanning.                       
+Exit the administrator session with `\q` and verify that you can connect as `sh`.
 
-[========================>] 12/12 tables (100.0%) end of table export.              
+[source,bash]
+----
+psql -XAt -U sh -d orcl -c "SELECT current_database(), current_user,
+ current_setting('ivorysql.compatible_mode'), current_setting('server_encoding');"
+----
 
-[========================>] 1/1 views (100.0%) end of output.        
+[listing]
+----
+orcl|sh|pg|UTF8
+----
 
-[========================>] 0/0 sequences (100.0%) end of output.
+====
 
-[========================>] 0/0 procedures (100.0%) end of procedures export.
+[#migration-import]
+== Import objects and data into IvorySQL
 
-[========================>] 0/0 triggers (100.0%) end of output.            
+Connect to the target database with `psql`. Create the tables and partitions needed for the load, then load the data. Add the remaining constraints and indexes and refresh materialized views. Create views, functions, and other dependent objects after the objects they reference. Run only the scripts you have reviewed for this migration.
 
-[========================>] 0/0 functions (100.0%) end of functions export.
+Use the working directory and file names from Section 3. Set `PGHOST` to the target host or socket directory, `PGPORT` to the port, `PGDATABASE` to the database name, and `PGUSER` to the import role. Verify the database, role, and current schema for the connection. If the scripts leave the schema unspecified, check `search_path` to avoid creating objects in the wrong schema.
 
-[========================>] 0/0 packages (100.0%) end of output.          
+[source,bash]
+----
+cd "$R/run"
+psql -X -v ON_ERROR_STOP=1 -c 'SELECT current_database(), current_user, current_schema();'
+----
 
-[========================>] 56/56 partitions (100.0%) end of output.               
+The `-X` option tells `psql` to ignore startup files. With `ON_ERROR_STOP=1`, execution stops at the first error. For schema scripts that can run in one transaction and do not manage their own transactions, add `-1` to roll back the entire script on error. Identify which steps have already committed before retrying.
 
-[========================>] 0/0 types (100.0%) end of output.      
+.Import connection for the SH example
+[%collapsible]
+====
 
-[========================>] 2/2 materialized views (100.0%) end of output.                
-[========================>] 0/0 dblink (100.0%) end of output.           
+Use the private socket and port from Section 3.1 and import as `sh`. Set the target database and role in Bash before running the connection check above.
 
-[========================>] 0/0 synonyms (100.0%) end of output.
+[source,bash]
+----
+cd "$R/run"
+export PGDATABASE=orcl PGUSER=sh
+----
 
-[========================>] 2/2 directory (100.0%) end of output.        
+The `sh` role owns the imported application objects, so this example requires no additional grant script.
 
-Fixing function calls in output files.... 
-```
+====
 
-==== **Export SH user data**
+=== Import table definitions
 
-Configure the type of ora2pg.conf as COPY or INSERT
+Review the schema, column types, defaults, and constraints in the table creation script. Create any user-defined types, functions, or sequences that the tables reference first. The following command assumes the export configuration for multiple object types in Section 3.
 
-```
-# cp ora2pg.conf sh_data.conf
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f "TABLE_$DDL" >table.log
+----
 
-# vi sh_data.conf
+Check the log and the list of tables in the target database. Count partitioned parent tables and their child partitions separately.
 
-ORACLE_HOME     /usr/lib/oracle/18.3/client64
+.Tables created in the SH example
+[%collapsible]
+====
 
-ORACLE_DSN      dbi:Oracle:host=10.85.10.6 ;sid=PROD1;port=1521
+With `DDL=sh.sql`, the command above reads `TABLE_sh.sql`. Use `grep -c '^CREATE TABLE' table.log` to count successful table creation commands. This example created nine tables, including `sales` and `costs`, both partitioned by `time_id`.
 
-ORACLE_USER     system
+====
 
-ORACLE_PWD      oracle
+=== Grant object privileges
 
-SCHEMA          SH
+Verify object ownership and access privileges for each target role. The import role needs permission to create objects in the target schema. Application roles typically need usage privileges on the schema and appropriate privileges on tables, views, and sequences. Grant the required privileges after creating the objects and test them with the application accounts.
 
-EXPORT_SCHEMA  1
+If you exported a `GRANT` script, verify how Oracle users and roles map to IvorySQL roles before running it. When importing as the object owner, skip any statements that would recreate that role.
 
-DISABLE_UNLOGGED  1
+=== Import materialized view definitions
 
-SKIP  fkeys ukeys checks
+Confirm that the tables, views, and functions referenced by each materialized view exist. If the base tables are still empty, either defer creation of the materialized views until after the load or create them now and refresh them after the load. Check the current schema first if the script leaves it unspecified.
 
-TYPE           COPY
+[source,bash]
+----
+psql -XAt -c 'SELECT current_schema();'
+psql -X -v ON_ERROR_STOP=1 -1 -f "MVIEW_$DDL"
+----
 
-NLS_LANG    AMERICAN_AMERICA.UTF8
+.Why the SH materialized views initially returned zero rows
+[%collapsible]
+====
 
-OUTPUT     sh_data.sql
-```
+After confirming that the current schema is `sh`, run `MVIEW_sh.sql`. The script created two materialized views and four indexes.
 
-Export Data
-
-```
-# ora2pg  -c sh_data.conf
-
-[========================>] 11/11 tables (100.0%) end of scanning.                       
-
-[========================>] 5/5 rows (100.0%) Table CHANNELS (5 recs/sec)
-
-[>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
-
-[>                        ]     0/82112 rows (0.0%) Table COSTS_1995 (0 recs/sec)                       
-
-[>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
-
-[>                        ]     0/82112 rows (0.0%) Table COSTS_H1_1997 (0 recs/sec)     
-
-[>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
-
-[>                        ]     0/82112 rows (0.0%) Table COSTS_1996 (0 recs/sec)        
-
-[>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
-
-……………………………………………………………
-
-[========================>] 4500/4500 rows (100.0%) Table SUPPLEMENTARY_DEMOGRAPHICS (4500 recs/sec)          
-
-[=======================> ] 1061558/1063384 total rows (99.8%) - (45 sec., avg: 23590 recs/sec).   
-
-[========================>] 1826/1826 rows (100.0%) Table TIMES (1826 recs/sec)                               
-
-[========================>] 1063384/1063384 total rows (100.0%) - (45 sec., avg: 23630 recs/sec).
-
-[========================>] 1063384/1063384 rows (100.0%) on total estimated data (45 sec., avg: 23630 recs/sec)
-
-Fixing function calls in output files...
-```
-
-To view the exported file:  
-
-```
-# ls -lrt *.sql
-
--rw-r--r-- 1 root root 15716 Jul  2 21:21 TABLE_sh.sql
-
--rw-r--r-- 1 root root   858 Jul  2 21:21 VIEW_sh.sql
-
--rw-r--r-- 1 root root  2026 Jul  2 21:21 TABLESPACE_sh.sql
-
--rw-r--r-- 1 root root   345 Jul  2 21:21 SEQUENCE_sh.sql
-
--rw-r--r-- 1 root root  2382 Jul  2 21:21 GRANT_sh.sql
-
--rw-r--r-- 1 root root   344 Jul  2 21:21 TRIGGER_sh.sql
-
--rw-r--r-- 1 root root   346 Jul  2 21:21 PROCEDURE_sh.sql
-
--rw-r--r-- 1 root root   344 Jul  2 21:21 PACKAGE_sh.sql
-
--rw-r--r-- 1 root root   345 Jul  2 21:21 FUNCTION_sh.sql
-
--rw-r--r-- 1 root root  6771 Jul  2 21:21 PARTITION_sh.sql
-
--rw-r--r-- 1 root root   341 Jul  2 21:21 TYPE_sh.sql
-
--rw-r--r-- 1 root root   342 Jul  2 21:21 QUERY_sh.sql
-
--rw-r--r-- 1 root root   950 Jul  2 21:21 MVIEW_sh.sql
-
--rw-r--r-- 1 root root   344 Jul  2 21:21 SYNONYM_sh.sql
-
--rw-r--r-- 1 root root   926 Jul  2 21:21 DIRECTORY_sh.sql
-
--rw-r--r-- 1 root root   343 Jul  2 21:21 DBLINK_sh.sql
-
--rw-r--r-- 1 root root 55281235 Jul  2 17:11 sh_data.sql
-
- 
-```
-
-Export HR and SCOTT user data in the same way.
-
-=== Create orcl library in IvorySQL environment
-
-Create ORCL database
-
-```
-# su - ivorysql  
-
-Last login: Tue Jul  2 20:04:30 CST 2019 on pts/3
-
-$ createdb orcl
-
-$ psql
-
-psql (18.0)
-
-Type "help" for help.
-
- 
-
-ivorysql=# \l
-
-                                             List of databases
-   Name    |  Owner   | Encoding  | Collate | Ctype | ICU Locale | Locale Provider |   Access privileges
------------+----------+-----------+---------+-------+------------+-----------------+-----------------------
- ivorysql  | ivorysql | SQL_ASCII | C       | C     |            | libc            |
- orcl      | ivorysql | SQL_ASCII | C       | C     |            | libc            |
- postgres  | ivorysql | SQL_ASCII | C       | C     |            | libc            |
- template0 | ivorysql | SQL_ASCII | C       | C     |            | libc            | =c/ivorysql          +
-           |          |           |         |       |            |                 | ivorysql=CTc/ivorysql
- template1 | ivorysql | SQL_ASCII | C       | C     |            | libc            | =c/ivorysql          +
-           |          |           |         |       |            |                 | ivorysql=CTc/ivorysql
-
-(5 rows)
-
-ivorysql=#
-```
-
-Create SH, HR, SCOTT users:
-
-```
-$ psql orcl
-
-psql (18.0)
-
-Type "help" for help.
-
-orcl=#
-
-orcl=# create user sh with password 'sh';
-
-CREATE ROLE 
-```
-
-== Migration Portal
-
-=== Import table structure
-
-Because of the materialized view, in TABLE_ The sh.sql contains the index of the materialized view, which will fail to create. You need to first create a table, then create a materialized view, and finally create an index.
-Cancel the materialized view index and create it separately later:
-
-```
-CREATE INDEX fw_psc_s_mv_chan_bix ON fweek_pscat_sales_mv (channel_id);
-
-CREATE INDEX fw_psc_s_mv_promo_bix ON fweek_pscat_sales_mv (promo_id);
-
-CREATE INDEX fw_psc_s_mv_subcat_bix ON fweek_pscat_sales_mv (prod_subcategory);
-
-CREATE INDEX fw_psc_s_mv_wd_bix ON fweek_pscat_sales_mv (week_ending_day);
-
-CREATE TEXT SEARCH CONFIGURATION en (COPY = pg_catalog.english);
-ALTER TEXT SEARCH CONFIGURATION en ALTER MAPPING FOR hword, hword_part, word WITH unaccent, english_stem;
-```
-
-```
-psql orcl  -f  tab.sql.sql
-
-ALTER TABLE PARTITION sh.sales OWNER TO sh;
-COMMENT
-COMMENT
-COMMENT
-COMMENT
-COMMENT
-COMMENT
-COMMENT
-ALTER TABLE
-ALTER TABLE
-ALTER TABLE
-………………………………
-```
-
-=== Authorize objects
-
-```
-cat psql orcl  -f  GRANT_sh.sql
-CREATE USER SH WITH PASSWORD 'change_my_secret' LOGIN;
-ALTER TABLE sh.fweek_pscat_sales_mv OWNER TO sh;
-GRANT ALL ON  sh.fweek_pscat_sales_mv TO sh;
-```
-
-=== Import materialized view structure
-
-Materialized views require relevant query permissions, so import permissions. Please keep up with users here
-
-```
-$  psql orcl sh -f  MVIEW_sh.sql  
+[listing]
+----
 SELECT 0
 SELECT 0
 CREATE INDEX
-CREATE INDEX
-CREATE INDEX
-CREATE INDEX
-```
+... (3 more CREATE INDEX messages)
+----
 
-=== Import View
+The base tables are still empty. Refresh both materialized views after loading the data in Section 4.6.
 
-```
-$  psql orcl  -f  VIEW_sh.sql
-SET
-SET
-SET
-CREATE VIEW
+====
 
-```
+=== Import views
 
-=== Import partition table
+Check object references, functions, and type conversions in the view definitions. If a materialized view depends on a regular view, import the regular view first. When one view references another, create the referenced view first.
 
-```
-$  psql orcl  -f  PARTITION_sh.sql
-SET
-SET
-SET
-CREATE TABLE
-CREATE TABLE
-CREATE TABLE
-CREATE TABLE
-CREATE TABLE
-CREATE TABLE
-…………………………
-```
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f "VIEW_$DDL"
+----
 
-=== Import data
+The `CREATE VIEW` message confirms creation of the view. After loading the base tables, run the same queries against the corresponding views in both databases and compare the results.
 
-```
-$  psql orcl   -f   sh_data.sql
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 4500
-SET
-COPY 1826
-COMMIT
-```
+=== Create the table partitions
 
+The table creation script creates the parent tables. Before loading data, check the partition key, partitioning method, bounds, default partition, and partition count for each table. Verify that every incoming row has a matching partition. If the exported script contains errors, correct a copy and review it again.
+
+If the script matches the source definitions, import it directly. If you made corrections, use the revised file instead. Run the import only once. For the SH example, skip the command below and follow the steps at the end of this section.
+
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f "PARTITION_$DDL" >partitions.log
+----
+
+.Correct two partition statements with missing table names in the SH example
+[%collapsible]
+====
+
+For the SH example, use the following procedure in place of the direct import above. The filter applies only to the two invalid statements shown here. If your source has a default partition, complete its definition and preserve its behavior.
+
+In this SH data set, `COSTS` and `SALES` each have 28 range partitions. The last partition of each table has an upper bound of 2004-01-01. Neither source table has a default partition. Ora2Pg 24.0 generated two extra statements with missing table names. Both produce a syntax error at `DEFAULT`.
+
+.Invalid statements generated during the test run (do not execute)
+[source,sql]
+----
+CREATE TABLE  PARTITION OF costs DEFAULT;
+CREATE TABLE  PARTITION OF sales DEFAULT;
+----
+
+In the Oracle SH session, check the upper bound of the last partition of each table.
+
+[source,sql]
+----
+SELECT table_name, partition_position, high_value
+FROM user_tab_partitions
+WHERE table_name IN ('COSTS','SALES') AND partition_position = 28;
+----
+
+After verifying the source boundaries, return to the Ubuntu terminal and filter out only those two statements. Keep the original file and use the revised script for the import.
+
+[source,bash]
+----
+sed -E '/^CREATE TABLE +PARTITION OF (costs|sales) DEFAULT;$/d' \
+  PARTITION_sh.sql > partitions.sql
+grep -c '^CREATE TABLE ' partitions.sql
+----
+
+Confirm that the count is `56` before running the import.
+
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f partitions.sql >partitions.log
+grep -c '^CREATE TABLE' partitions.log
+----
+
+Both counts were `56` in the test run. If the partition count differs from the source, check the partition script before loading any data.
+
+====
+
+[#migration-load]
+=== Load the data
+
+Verify that the target tables are ready to receive data and check whether the data script manages its own transactions. The following command loads an SQL file exported with `COPY`. After a successful import, sum the row counts in the log and then compare the actual row counts for each table in both databases.
+
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -f "$DATA" >load_pg.log &&
+  awk '/^COPY /{n+=$2} END{print n}' load_pg.log
+----
+
+If the load stops partway through, identify the point of failure, check which transactions committed, and inspect the target data before deciding what to retry. Replaying committed statements can duplicate rows.
+
+.SH data load results
+[%collapsible]
+====
+
+The data file `sh_data.sql` contains `BEGIN` and `COMMIT`. The log recorded 152 `COPY` results totaling 1,063,384 rows.
+
+====
+
+[discrete]
+==== Restore constraints and indexes
+
+Check which constraints are enabled and validated on the source. The following query lists disabled primary and foreign keys owned by the current Oracle user.
+
+[source,sql]
+----
+SELECT table_name, constraint_name
+FROM user_constraints
+WHERE status = 'DISABLED' AND constraint_type IN ('P','R')
+ORDER BY table_name, constraint_name;
+----
+
+Review how the scripts handle disabled constraints. Verify that the required index methods, operator classes, and extensions are available. Create primary or unique keys before the foreign keys that reference them.
+
+Run only the scripts that your export generated and that you have reviewed. Use the names of your revised copies where applicable. For the SH example, skip this group of commands and follow the example below.
+
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f "CONSTRAINTS_$DDL"
+psql -X -v ON_ERROR_STOP=1 -1 -f "FKEYS_$DDL"
+psql -X -v ON_ERROR_STOP=1 -1 -f "INDEXES_$DDL"
+psql -X -v ON_ERROR_STOP=1 -1 -f "FTS_INDEXES_$DDL"
+----
+
+.Select foreign keys and create indexes in the SH example
+[%collapsible]
+====
+
+The following constraints were disabled in the source SH schema.
+
+[cols="5,6",options="header"]
+|===
+|Table |Constraints disabled on the source
+|COSTS |COSTS_CHANNEL_FK, COSTS_PROMO_FK
+|SUPPLEMENTARY_DEMOGRAPHICS |SUPP_DEMO_PK
+|===
+
+The primary key script omitted `SUPP_DEMO_PK`, but the foreign key script included both disabled foreign keys. Return to the Ubuntu terminal and filter them out so that only keys enabled on the source are created on the target.
+
+[source,bash]
+----
+sed -E '/ADD CONSTRAINT costs_(channel|promo)_fk /d' \
+  FKEYS_sh.sql > foreign_keys.sql
+grep -c 'FOREIGN KEY' foreign_keys.sql
+----
+
+Confirm that eight foreign keys remain, then run the scripts in the following order.
+
+[source,bash]
+----
+(
+  set -e
+  for f in CONSTRAINTS_sh.sql foreign_keys.sql INDEXES_sh.sql FTS_INDEXES_sh.sql; do
+    psql -X -v ON_ERROR_STOP=1 -1 -f "$f" >"$f.log"
+  done
+)
+----
+
+Verify that all scripts completed successfully. This run created six primary keys, eight foreign keys, 13 regular or GIN indexes, and one full-text index. The notice that the script skipped the existing `unaccent` extension is expected.
+
+====
+
+[discrete]
+==== Refresh materialized views and update statistics
+
+Check for unvalidated constraints on the target. For constraints that should apply to existing data, resolve any violations before running `ALTER TABLE ... VALIDATE CONSTRAINT`. Refresh any materialized views created before the load in dependency order. Finally, run `ANALYZE` on the loaded tables and materialized views to update optimizer statistics.
+
+.Post-load script for the SH example
+[%collapsible]
+====
+
+The export marked `customers_country_fk` as `NOT VALID`. Validate the existing data before refreshing the materialized views. Run the following statements in the target database `orcl`, or save them as `post.sql` and run `psql -X -v ON_ERROR_STOP=1 -f post.sql`.
+
+[source,sql]
+----
+ALTER TABLE sh.customers VALIDATE CONSTRAINT customers_country_fk;
+REFRESH MATERIALIZED VIEW sh.cal_month_sales_mv;
+REFRESH MATERIALIZED VIEW sh.fweek_pscat_sales_mv;
+ANALYZE sh.channels, sh.costs, sh.countries, sh.customers, sh.products,
+        sh.promotions, sh.sales, sh.supplementary_demographics, sh.times,
+        sh.cal_month_sales_mv, sh.fweek_pscat_sales_mv;
+----
+
+Both refresh statements returned `REFRESH MATERIALIZED VIEW`, and `ANALYZE` completed successfully.
+
+====
+
+[#migration-verify]
 == Data validation
 
-Source database and target side extract part of objects for comparison：
+Compare both databases using the scope and acceptance criteria you defined before migration. Check objects and row counts first, followed by business totals and individual records. Investigate and document discrepancies, then use the actual application accounts to test privileges, workflows, and performance. Keep the source data unchanged until validation is complete.
 
-```
-SYS@PROD1>select count(*) from sh.products;
-  COUNT(*)
-----------
-        72
+=== Check row counts and business totals
 
-orcl=#  select count(*) from sh.products;
- count
--------
-    72
-(1 row)
----------------------------------------------------------------------------
+Run `SELECT COUNT(*) FROM schema_name.table_name` for each table in both databases, replacing `schema_name.table_name` with the actual schema and table names. Apply any export filters to the source count as well. For partitioned tables, check the overall count first, then compare partitions to locate discrepancies. Avoid double-counting rows from parent tables and their partitions.
 
-SYS@PROD1>select count(*) from sh.channels;
+Choose measures relevant to your business, such as monthly order totals or inventory quantities by warehouse. Use the same grouping rules, time ranges, and precision on both sides. Compare each view with its source counterpart. For materialized views, also check when they were last refreshed.
 
-  COUNT(*)
+.SH row counts and sales totals
+[%collapsible]
+=====
 
-----------
+Run the same queries as the Oracle user `SH` and the IvorySQL role `sh`. First check the row counts for each table, then compare the view and materialized view results. You can save these queries as `rowcheck.sql`.
 
-         5
+.SQL to check row counts and totals
+[%collapsible]
+====
 
-orcl=#   select count(*) from sh.channels;
- count
--------
+[source,sql]
+----
+SELECT 'channels' AS object_name, count(*) AS n FROM sh.channels
+UNION ALL SELECT 'costs', count(*) FROM sh.costs
+UNION ALL SELECT 'countries', count(*) FROM sh.countries
+UNION ALL SELECT 'customers', count(*) FROM sh.customers
+UNION ALL SELECT 'products', count(*) FROM sh.products
+UNION ALL SELECT 'promotions', count(*) FROM sh.promotions
+UNION ALL SELECT 'sales', count(*) FROM sh.sales
+UNION ALL SELECT 'supplementary_demographics', count(*) FROM sh.supplementary_demographics
+UNION ALL SELECT 'times', count(*) FROM sh.times
+UNION ALL SELECT 'profits', count(*) FROM sh.profits
+UNION ALL SELECT 'cal_month_sales_mv', count(*) FROM sh.cal_month_sales_mv
+UNION ALL SELECT 'fweek_pscat_sales_mv', count(*) FROM sh.fweek_pscat_sales_mv
+ORDER BY 1;
+SELECT channel_id, count(*) AS n, sum(quantity_sold) AS qty, sum(amount_sold) AS amt
+FROM sh.sales GROUP BY channel_id ORDER BY channel_id;
+SELECT COUNT(*) AS n, SUM(quantity_sold) AS qty, SUM(amount_sold) AS amt FROM sh.sales;
+SELECT COUNT(*) AS n, SUM(unit_cost) AS total_cost, SUM(unit_price) AS total_price FROM sh.costs;
+----
 
-     5
+====
 
-(1 row)
+The table shows selected results from both databases. For the complete comparison, see <<migration-compare,Compare all columns>>.
 
---------------------------------------------------------------------------
+[cols="6,>2,>2",options="header"]
+|===
+|Object |Oracle |IvorySQL
+|All nine tables |1,063,384 |1,063,384
+|SALES (included in total) |918,843 |918,843
+|COSTS (included in total) |82,112 |82,112
+|View PROFITS |916,039 |916,039
+|Materialized view CAL_MONTH_SALES_MV |48 |48
+|Materialized view FWEEK_PSCAT_SALES_MV |11,266 |11,266
+|===
 
-SYS@PROD1>select count(*) from sh.customers ;
+`PROFITS` returns only sales with matching cost records. Compare it with the same view on the source. If either materialized view still has zero rows, check the refresh step in Section 4.6.
 
-  COUNT(*)
-----------
+Compare sales totals and row counts by channel.
 
-     55500
-orcl=# select count(*) from sh.customers ;
- count
--------
- 55500
-(1 row)
-```
+[source,sql]
+----
+SELECT channel_id, COUNT(*) AS n, SUM(amount_sold) AS amt
+FROM sh.sales
+GROUP BY channel_id
+ORDER BY channel_id;
+----
 
-== Generate migration template
+The results matched. The table shows amounts to two decimal places. The totals come from a separate query over the entire table.
 
-When using, there are two options -- project_ Base and -- init_ Project indicates to ora2pg that he must create a project template, which contains the work tree, configuration files and scripts for exporting all objects from the Oracle database. Generate a generic configuration file. 1. Create script export_ Schema.sh to automatically perform all exports. 2. Create script import_ All.sh to automatically perform all imports. example：
+[cols="2,>3,>4",options="header"]
+|===
+|Channel |Rows |Sales amount
+|2 |258,025 |26,346,342.32
+|3 |540,328 |57,875,260.60
+|4 |118,416 |13,706,802.03
+|9 |2,074 |277,426.26
+|Total |918,843 |98,205,831.21
+|===
 
-```
-mkdir -p  /ora2pg/migration
+=====
 
-# ora2pg --project_base /ora2pg/migration/ --init_project test_project
-Creating project test_project.
-/ora2pg/migration//test_project/
-        schema/
-                dblinks/
-                directories/
-                functions/
-                grants/
-                mviews/
-                packages/
-                partitions/
-                procedures/
-                sequences/
-                synonyms/
-                tables/
-                tablespaces/
-                triggers/
-                types/
-                views/
-        sources/
-                functions/
-                mviews/
-                packages/
-                partitions/
-                procedures/
-                triggers/
-                types/
-                views/
-        data/
-        config/
-        reports/
-Generating generic configuration file
-Creating script export_schema.sh to automate all exports.
-Creating script import_all.sh to automate all imports.
-```
+=== Validate with Ora2Pg
+
+Copy the export configuration to `check.conf`, keeping the same source connection and object selection. Append the target connection settings to the copy and replace all placeholders. Keeping the validation configuration separate prevents later file exports from accidentally using the target connection.
+
+[source,bash]
+----
+cp ora2pg.conf check.conf
+----
+
+[source,ini]
+----
+PG_DSN    dbi:Pg:dbname=<target_database>;host=<target_host_or_socket_dir>;port=<port>
+PG_USER   <validation_role>
+PG_SCHEMA <target_schema>
+----
+
+Use accounts that can read the data on each side. Run `TEST_COUNT` to compare table row counts, `TEST_VIEW` to compare view row counts, and `TEST` to check object statistics. Enter passwords at the prompts. Keep real passwords off the command line.
+
+[source,bash]
+----
+ora2pg -c check.conf -t TEST_COUNT
+ora2pg -c check.conf -t TEST_VIEW
+ora2pg -c check.conf -t TEST
+----
+
+Review the results and details of each discrepancy. For partial exports, converted columns, or renamed objects, use queries that apply the same rules as the migration.
+
+.SH validation configuration and output
+[%collapsible]
+====
+
+This example keeps the original export configuration and creates a separate `sh_test.conf` file. The private socket uses local trust authentication. The value `unused_for_socket` only suppresses the interactive password prompt.
+
+[source,bash]
+----
+cp ora2pg.conf sh_test.conf
+cat >>sh_test.conf <<EOF
+PG_DSN dbi:Pg:dbname=orcl;host=$R;port=15432
+PG_USER sh
+PG_SCHEMA sh
+EOF
+ora2pg -c sh_test.conf -t TEST_COUNT --pg_pwd unused_for_socket > TEST_COUNT.log 2>&1
+ora2pg -c sh_test.conf -t TEST_VIEW --pg_pwd unused_for_socket > TEST_VIEW.log 2>&1
+ora2pg -c sh_test.conf -t TEST --pg_pwd unused_for_socket > TEST.log 2>&1
+grep '^DIFF:' TEST.log
+----
+
+The following excerpts show the output of `TEST_COUNT` and `TEST_VIEW`. Ora2Pg labels the IvorySQL target as `POSTGRES`.
+
+[listing]
+----
+ORACLEDB:SALES:918843
+POSTGRES:sh.sales:918843
+...
+OK, Oracle and PostgreSQL have the same number of rows.
+
+ORACLEDB:profits:916039
+POSTGRES:profits:916039
+----
+
+====
+
+=== Investigate schema differences
+
+A report can contain `DIFF` entries even when the command exits successfully. Identify the objects by name and compare their definitions. Then check what each count includes. Look for double-counting of partitioned parent tables and their partitions, differences in how disabled constraints were imported, and objects from extensions or other schemas.
+
+For missing objects, correct the scripts and repeat validation. For intentional changes, document the source definition, the target implementation, and the impact on applications.
+
+.Investigate the 11 differences reported in the SH example
+[%collapsible]
+=====
+
+`TEST` returned a successful exit status even though `TEST.log` contained 11 `DIFF` entries. Always review the report as well as the exit status.
+
+[cols="3,>1,6",options="header"]
+|===
+|Check |Entries |Findings
+|Non-null columns |9 |Both databases have the same 110 non-null columns.
+|Foreign keys on COSTS |1 |Both databases have two enabled foreign keys.
+|Functions |1 |The target has three additional helper functions.
+|===
+
+**Non-null columns.** Ora2Pg 24.0 counted both column attributes and non-null check constraints on the source and skipped partitioned parent tables on the target. For example, it reported 14 non-null columns for `SALES` on the source and zero on the target. Direct catalog queries showed seven on each side.
+
+**Foreign keys on COSTS.** Oracle has four foreign keys on this table, two of which are disabled. The target has only the two keys enabled on the source.
+
+**Functions.** The source SH schema has no functions. On the target, the full-text index script created `sh.unaccent_immutable`. The other two functions, `sys.ora_deref_internal` and `sys.ora_set_next_rowid`, belong to the `sys` schema.
+
+Run the queries below and compare the lists of non-null columns by table and column name. For details, see how Ora2Pg 24.0 counts link:https://github.com/darold/ora2pg/blob/v24.0/lib/Ora2Pg.pm#L17919-L17965[non-null columns] and link:https://github.com/darold/ora2pg/blob/v24.0/lib/Ora2Pg.pm#L18550-L18582[functions].
+
+.SQL to compare non-null columns
+[%collapsible]
+====
+
+Run this query in SQL*Plus on Oracle.
+
+[source,sql]
+----
+set pages 0 feedback off lines 300
+SELECT LOWER(table_name||'.'||column_name) FROM user_tab_columns
+WHERE nullable='N' AND table_name IN (
+    'CHANNELS','COSTS','COUNTRIES','CUSTOMERS',
+    'PRODUCTS','PROMOTIONS','SALES','SUPPLEMENTARY_DEMOGRAPHICS','TIMES')
+ORDER BY 1;
+----
+
+Run this query in IvorySQL.
+
+[source,sql]
+----
+SELECT c.relname||'.'||a.attname FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
+WHERE a.attnum>0 AND NOT a.attisdropped AND a.attnotnull
+  AND c.relkind IN ('r','p') AND NOT c.relispartition
+  AND c.relnamespace='sh'::regnamespace ORDER BY 1;
+----
+
+====
+
+Check the partitions, constraints, and indexes on the target.
+
+.SQL to check the target schema
+[%collapsible]
+====
+
+[source,sql]
+----
+SELECT parent.relname AS name,count(*) AS partitions
+FROM pg_inherits i JOIN pg_class parent ON parent.oid=i.inhparent
+WHERE parent.oid IN ('sh.sales'::regclass,'sh.costs'::regclass)
+GROUP BY 1 ORDER BY 1;
+
+SELECT contype,convalidated,count(*) AS n FROM pg_constraint
+WHERE connamespace='sh'::regnamespace AND conparentid=0
+  AND contype IN ('p','f','u','c') GROUP BY 1,2 ORDER BY 1;
+SELECT indisvalid,count(*) AS n FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
+WHERE c.relnamespace='sh'::regnamespace AND NOT c.relispartition GROUP BY 1;
+SELECT relkind,count(*) FROM pg_class
+WHERE relnamespace='sh'::regnamespace AND NOT relispartition GROUP BY 1 ORDER BY 1;
+----
+
+====
+
+Both `sales` and `costs` had 28 partitions. All six primary keys and eight foreign keys passed validation. There were 24 valid indexes, excluding child indexes on individual partitions. Ora2Pg converted the Oracle bitmap and full-text indexes to GIN indexes in this example. Test their performance with representative application queries.
+
+=====
+
+[#migration-compare]
+=== Compare all columns
+
+Matching counts and totals can still hide differences in individual values. Match records by primary key or a stable business key, then compare each column. If there is no unique key, sort by all columns being compared and preserve the number of occurrences of each duplicate row.
+
+Define how to compare dates, times, time zones, and numeric precision based on the actual type mappings. Distinguish nulls from non-null values and avoid rounding that could conceal a loss of precision. For large tables, compare batches by primary key range or partition. Record the key values and column names for any differences.
+
+.SH comparison script and results
+[%collapsible]
+=====
+
+The following script is specific to the SH sample data used here. It reads every column from both databases, formats dates to the second, removes insignificant trailing zeros from decimal values, and sorts the rows before comparing them. It preserves nulls and duplicate rows. Save it as `$R/run/compare.pl` and reuse the connection settings and `ORA2PG_PASSWD` from Section 3. Keep both data sets unchanged during the comparison and allow enough temporary disk space for sorting.
+
+.Full comparison script (compare.pl)
+[%collapsible]
+====
+
+[source,perl]
+----
+#!/usr/bin/env perl
+# SH v19.2: compare all columns and preserve duplicate counts.
+use strict;
+use warnings;
+use DBI;
+use File::Temp qw(tempdir);
+use File::Compare qw(compare);
+use Encode qw(encode_utf8);
+my $dir=tempdir(CLEANUP=>1);
+my $ora=DBI->connect($ENV{SH_DSN} || 'dbi:Oracle:host=127.0.0.1;service_name=FREEPDB1;port=11521',
+    'SH',$ENV{ORA2PG_PASSWD},{ RaiseError=>1, ora_charset=>'AL32UTF8' });
+my $pg=DBI->connect('dbi:Pg:dbname=orcl','sh',undef,{ RaiseError=>1,pg_enable_utf8=>1 });
+$ora->do(q{ALTER SESSION SET NLS_NUMERIC_CHARACTERS='.,'});
+$ENV{LC_ALL}='C';
+$|=1;
+my $bad=0;
+for my $table (qw(CHANNELS COSTS COUNTRIES CUSTOMERS PRODUCTS PROMOTIONS SALES SUPPLEMENTARY_DEMOGRAPHICS TIMES CAL_MONTH_SALES_MV FWEEK_PSCAT_SALES_MV PROFITS)) {
+    my $cols=$ora->selectall_arrayref('SELECT column_name,data_type FROM user_tab_columns WHERE table_name=? ORDER BY column_id',undef,$table);
+    die "$table: no columns" unless @$cols;
+    my @select=map { $_->[1] eq 'DATE' ? "to_char($_->[0],'YYYY-MM-DD HH24:MI:SS')" : $_->[0] } @$cols;
+    my @num=grep {$cols->[$_][1] eq 'NUMBER'} 0..$#$cols;
+    my $sql="SELECT ".join(',',@select)." FROM sh.$table";
+    my @counts;
+    for my $db ($ora,$pg) {
+        my $id=@counts;
+        my $st=$db->prepare($sql, $id ? {} : {ora_prefetch_rows=>5000});
+        $st->execute;
+        open(my $out,'|-','sort','-S','64M','-T',$dir,'-o',"$dir/$id") or die $!;
+        my $n=0;
+        while(my $r=$st->fetchrow_arrayref) {
+            for my $i (@num) {
+                next unless defined $r->[$i];
+                $r->[$i] =~ s/^(-?)\./${1}0./;
+                if ($r->[$i] =~ /\./) { $r->[$i] =~ s/0+$//; $r->[$i] =~ s/\.$//; }
+            }
+            my $line=join('',map {defined($_)?length($_).":".$_:"-:"} @$r);
+
+            print $out unpack('H*',encode_utf8($line)),"\n" or die $!;
+            ++$n;
+        }
+        close $out or die "sort failed";
+        $st->finish;
+        push @counts,$n;
+    }
+    my $diff=compare("$dir/0","$dir/1");
+    print join('|',$table,scalar @$cols,@counts,$diff?'DIFF':'OK'),"\n";
+    ++$bad if $diff;
+}
+exit($bad?1:0);
+----
+
+====
+
+Run the following commands in the export directory.
+
+[source,bash]
+----
+cd "$R/run"
+perl compare.pl
+unset ORA2PG_PASSWD
+----
+
+Each line shows the object name, column count, source row count, target row count, and comparison result. All 12 objects returned `OK`.
+
+[listing]
+----
+CHANNELS|6|5|5|OK
+COSTS|6|82112|82112|OK
+COUNTRIES|10|23|23|OK
+CUSTOMERS|23|55500|55500|OK
+PRODUCTS|22|72|72|OK
+PROMOTIONS|11|503|503|OK
+SALES|7|918843|918843|OK
+SUPPLEMENTARY_DEMOGRAPHICS|14|4500|4500|OK
+TIMES|38|1826|1826|OK
+CAL_MONTH_SALES_MV|2|48|48|OK
+FWEEK_PSCAT_SALES_MV|5|11266|11266|OK
+PROFITS|10|916039|916039|OK
+----
+
+A separate comparison covered the monthly sales and cost totals and the individual rows in both materialized views. All 11,410 rows matched.
+
+.SQL to compare monthly totals and materialized view contents
+[%collapsible]
+====
+
+[source,sql]
+----
+SELECT TO_CHAR(time_id,'YYYY-MM') AS ym,COUNT(*) AS n,SUM(quantity_sold) AS qty,SUM(amount_sold) AS amt
+FROM sh.sales
+GROUP BY TO_CHAR(time_id,'YYYY-MM') ORDER BY 1;
+SELECT TO_CHAR(time_id,'YYYY-MM') AS ym,COUNT(*) AS n,SUM(unit_cost) AS cost,SUM(unit_price) AS price
+FROM sh.costs
+GROUP BY TO_CHAR(time_id,'YYYY-MM') ORDER BY 1;
+SELECT calendar_month_desc,dollars FROM sh.cal_month_sales_mv ORDER BY 1;
+SELECT TO_CHAR(week_ending_day,'YYYY-MM-DD'),prod_subcategory,channel_id,promo_id,dollars
+FROM sh.fweek_pscat_sales_mv ORDER BY 1,2,3,4;
+----
+
+====
+
+Repeating the steps in <<migration-import,Section 4>> with the same export files and a second empty database produced identical row counts, totals, schema statistics, and comparison results for all 12 objects.
+
+These checks cover only the SH sample data and the objects listed above. Before switching production traffic to the target, test privileges, workflows, and performance using the actual application accounts.
+
+=====
+
+If you set `ORA2PG_PASSWD`, run `unset ORA2PG_PASSWD` after validation. Store the export files, logs, and validation records according to your project requirements.
+
+[#migration-template]
+== Generate a migration project template
+
+To manage configuration files, scripts, and reports separately for each schema, you can create project directories with Ora2Pg before starting the migration. Project templates are optional. Once you have imported the data, do not rerun the import scripts from the template.
+
+Specify the project root directory and a project name. The example uses `migration_project`. Check that the directory name is available before running the commands.
+
+[source,bash]
+----
+ora2pg --project_base "$R" --init_project migration_project
+ls -1 "$R/migration_project"
+----
+
+[listing]
+----
+config
+data
+export_schema.sh
+import_all.sh
+reports
+schema
+sources
+----
+
+The `config/` directory holds configuration files. The `schema/` directory groups export scripts by object type. The `data/` and `reports/` directories hold data and reports, respectively. Use `sources/` to store source object definitions.
+
+The scripts `export_schema.sh` and `import_all.sh` are generic templates. Check the source and target connections, object selection, and execution order before using them. Incorporate the type mappings, partition handling, constraint checks, and materialized view refresh steps you verified during the trial migration.
+
+.Stop the temporary instances used in the SH example
+[%collapsible]
+====
+
+Run these commands only for the temporary instances created in Sections 2.2 and 3.1. First confirm that `PGDATA` and the container name identify the test instances.
+
+[source,bash]
+----
+pg_ctl -D "$PGDATA" -m fast -w stop
+docker stop ivyguide-26ai
+----
+
+====
