@@ -33,8 +33,7 @@ Currently, IvorySQL supports but is not limited to linux(CentOS 8.X/CentOS Strea
 
 +
 
-Before getting started, please create an user and grant it root privileges. All the installation steps will be performed by this user. Here we just name it 'ivorysql'.
-https://www.ionos.com/help/server-cloud-infrastructure/server-administration/creating-a-sudo-enabled-user[How to create a sudo user]
+Use an administrator account to install the package and a separate, unprivileged operating-system account and group named `ivorysql` to run the database.
 
 ** installation
 
@@ -52,6 +51,12 @@ gpgcheck=0
 After saving and exiting, you can install IvorySQL 6 with the following steps
 ```
 $ sudo dnf install -y ivorysql6-6.0
+```
+
+For a new cluster, create an empty data directory for the database account. Leave the package files owned by the installer and switch to the database account before initializing the cluster:
+```
+$ sudo install -d -m 0700 -o ivorysql -g ivorysql /usr/ivory-6/data
+$ sudo -iu ivorysql
 ```
 
 [[setting-environment-variables]]
