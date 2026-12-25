@@ -76,16 +76,19 @@ $ docker run --name ivorysql -p 5434:5432 -e IVORYSQL_PASSWORD=your_password -d 
 $ sudo dnf install -y lz4 libicu libxslt python3
 ```
 ** 获取rpm包
+
+下面以 x86_64 的 RPM 包为例。其他架构请在 https://github.com/IvorySQL/IvorySQL/releases/tag/IvorySQL_6.0[6.0 发布页]选择对应的 RPM 包，并在下载和安装命令中使用同一个文件名。
+
 ```
-$ sudo wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_6.0/IvorySQL-6.0-COMMIT-20261202.x86_64.rpm
+$ wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_6.0/IvorySQL-6.0-2269591-20261203.x86_64.rpm
 ```
 ** 安装rpm包
 
 +
 
-使用以下命令安装所有rpm包：
+安装刚下载的 RPM 包：
 ```
-$ sudo yum --disablerepo=* localinstall *.rpm
+$ sudo yum --disablerepo='*' localinstall ./IvorySQL-6.0-2269591-20261203.x86_64.rpm
 ```
 数据库将被安装在/usr/ivory-6/路径下。
 
@@ -141,13 +144,16 @@ $ sudo apt -y install pkg-config libreadline-dev libicu-dev libldap2-dev uuid-de
 ```
 
 ** 获取deb包
+
+下面以 amd64 的 DEB 包为例。其他架构请在同一 6.0 发布页选择对应的文件名，同时替换下载和安装命令中的文件名。
+
 ```
-$ sudo wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_6.0/IvorySQL-6.0-COMMIT-20261202.amd64.deb
+$ wget https://github.com/IvorySQL/IvorySQL/releases/download/IvorySQL_6.0/IvorySQL-6.0-2269591-20261203.amd64.deb
 ```
 
 ** 安装deb包
 ```
-$ sudo dpkg -i IvorySQL-6.0-COMMIT-20261202.amd64.deb
+$ sudo dpkg -i ./IvorySQL-6.0-2269591-20261203.amd64.deb
 ```
 数据库将被安装在/usr/ivory-6/路径下。
 
