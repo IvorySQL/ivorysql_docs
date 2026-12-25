@@ -1,693 +1,1446 @@
-
+= 迁移指南
 :sectnums:
 :sectnumlevels: 5
 
-
-= 迁移指南
-
+[#migration-overview]
 == 迁移概述
 
-数据库迁移是指将数据从一个数据库转移到另一个数据库的过程，两端的数据库可能是PostgreSQL, IvorySQL, MySQL, Oracle, SQL Server等。迁移过程是一个具有挑战性的复杂过程，需要对数据库的原理以及各自的特性了如指掌。如果应用已经部署到生产环境并处于正常运行状态，为了保持业务不中断运行，并且不发生数据丢失，数据库迁移后需进行平滑的应用迁移。
+本指南介绍如何使用 Ora2Pg 将 Oracle 数据库迁移到 IvorySQL 6.0。目标数据库使用 **PostgreSQL 兼容模式（以下简称 PG 模式）**。本指南不涉及 IvorySQL 的 Oracle 兼容模式。
 
-迁移后按以下项目验收：
+本文采用离线全量迁移方式。先确定迁移范围，评估对象转换和应用改造的工作量，再将对象定义和表数据分别导出为 SQL 文件。检查并调整脚本后，使用 IvorySQL 客户端 `psql` 导入，最后核对数据并验证应用。
 
-- 核对迁移范围内的数据，可按表比对行数，并抽查关键字段和业务汇总结果。
-- 验证关键业务流程使用的数据类型、SQL 语法、函数及其替代方案。
-- 对应用和上下游系统执行集成测试。
-- 用代表性业务负载测试延迟和吞吐量，并按事先约定的指标验收。
+IMPORTANT: 正式迁移前备份源库。在最终导出前，停止迁移范围内的业务写入和结构变更，直到导入和验证完成。
 
-== 迁移工具Ora2Pg
+迁移前应确定验收标准，迁移后按相同范围逐项核对。
 
-Ora2Pg 是一个免费的工具，用于将 Oracle 数据库迁移到 IvorySQL 兼容的模式。它连接您的 Oracle 数据库，自动扫描并提取它的结构或数据，然后生成可以装载到 IvorySQL 数据库的 SQL 脚本。Ora2Pg 可以从逆向工程 Oracle 数据库到大型企业数据库迁移，或者简单地将一些 Oracle 数据复制到 IvorySQL 数据库中。
+- **数据完整性**　核对源数据库与目标数据库的表记录数、关键字段及业务汇总结果，确保数据完整、一致。
+- **功能兼容性**　验证数据库对象、数据类型、SQL 语句、存储过程及函数等是否能够正常使用。
+- **应用兼容性**　验证应用程序及其上下游系统能否正常连接和访问目标数据库，各项业务功能是否正常运行。
+- **性能要求**　使用具有代表性的业务负载进行性能测试，确保目标数据库的响应时间、吞吐量等指标满足业务需求。
 
-Ora2Pg 由一个 Perl 脚本（ora2pg）以及一个 Perl 模块（ https://github.com/darold/ora2pg/blob/master/lib/Ora2Pg.pm[Ora2Pg.pm]）组成。安装 Ora2Pg 及所需依赖后，在 `ora2pg.conf` 中配置 Oracle 源库的连接信息和导出类型。需要限定导出范围时，可指定源模式。导出的 SQL 脚本可在导入前检查，并在测试环境中验证。
+**阅读说明**　迁移自己的数据库时，可从 <<migration-export,第 3 章>> 开始。文中用 Oracle 的 <<migration-sh,SH 示例数据>> 演示如何选择参数、检查脚本和核对结果。示例中的 Oracle 版本、对象名称、连接参数和行数仅用于复现演练。
 
-可选的导出类型包括：TABLE（包括约束和索引）、VIEW、MVIEW、TABLESPACE、SEQUENCE、INDEXES、TRIGGER、GRANT、FUNCTION、PROCEDURE、PACKAGE、PARTITION、TYPE、INSERT 或 COPY、FDW、QUERY、KETTLE 以及 SYNONYM。
+[#migration-tool]
+== 迁移工具 Ora2Pg
 
-默认情况下，Ora2Pg 导出一个 SQL 文件，可以通过 IvorySQL 客户端工具 psql 执行导出的SQL文件。当进行数据迁移时，可以在配置文件中设置一个目标数据库的 DSN，直接将数据从Oracle导入到 IvorySQL 数据库中。
+Ora2Pg 是一款使用 Perl 语言开发的开源数据库迁移工具，主要用于将 Oracle 和 MySQL 数据库迁移至 PostgreSQL。它能够连接源数据库，自动提取数据库对象定义和数据，并将其转换为 PostgreSQL 支持的 SQL 语句。
 
-[%autowidth]
+IvorySQL 的 PG 模式兼容 PostgreSQL，因此可以使用 Ora2Pg 将 Oracle 数据库迁移至 IvorySQL。
+
+Ora2Pg 的主要功能如下。
+
+- **迁移评估**　分析源数据库中的对象及其复杂程度，评估迁移难度和工作量。
+- **数据库对象迁移**　提取表、索引、视图、序列、约束、分区等数据库对象的定义，并生成相应的 SQL 脚本。
+- **数据迁移**　支持使用 COPY 或 INSERT 方式导出数据。
+- **代码转换**　支持将 Oracle PL/SQL 代码转换为 PostgreSQL PL/pgSQL 代码。
+- **迁移验证**　支持对源数据库和目标数据库的对象及数据进行对比验证。
+
+Ora2Pg 支持两种数据迁移方式。
+
+- **文件导入**　使用 Ora2Pg 将源数据库中的数据导出为 SQL 文件，然后通过 IvorySQL 客户端工具 `psql` 执行 SQL 文件，将数据导入目标数据库。
+- **直接导入**　在配置文件中设置源数据库和目标数据库的连接信息，由 Ora2Pg 同时连接源数据库和目标数据库，将数据直接从源数据库导入目标数据库。
+
+本文采用文件导入方式，使用 Ora2Pg 分别导出数据库对象定义和数据，检查并调整生成的 SQL 脚本后，通过 `psql` 将其导入 IvorySQL。
+
+[NOTE]
+====
+由于 Oracle 与 PostgreSQL 在数据类型、SQL 语法及数据库对象实现等方面存在差异，Ora2Pg 无法自动完成所有数据库对象的转换。对于存储过程、函数、包、触发器、表空间及权限等对象，需要根据实际情况对生成的 SQL 脚本进行检查和必要的修改。
+====
+
+[#migration-type]
+=== TYPE 参数
+
+`TYPE` 是 Ora2Pg 的核心配置参数，用于指定本次运行要执行的操作。可以在配置文件 `ora2pg.conf` 中设置 `TYPE`，也可以在命令行中使用 `-t` 选项临时指定操作。
+
+下表按用途列出五类常用操作。`TYPE` 指定要执行的操作，`SCHEMA`、`ALLOW` 和 `EXCLUDE` 等参数限定操作范围。
+
+[cols="2,4,6",options="header"]
 |===
-| **对象** | ora2pg是否支持
-| view | 是
-| trigger | 是，某些情况下需要手工修改脚本
-| sequence | 是
-| function | 是
-| procedure | 是，某些情况下需要手工修改脚本
-| type | 是，某些情况下需要手工修改脚本
-| materialized view | 是，某些情况下需要手工修改脚本
+|操作类别 |用途 |典型参数值
+|信息查询 |查看源数据库的版本、Schema、表和列信息 |`SHOW_VERSION`、`SHOW_TABLE`
+|迁移评估 |分析源数据库中的对象，评估迁移难度和工作量 |`SHOW_REPORT`
+|对象导出 |提取数据库对象定义，生成 SQL 脚本 |`TABLE`、`VIEW`、`SEQUENCE`、`PARTITION`
+|数据导出 |将表中的数据导出到文件 |`COPY`、`INSERT`
+|迁移验证 |对比源数据库和目标数据库的对象、行数及数据内容 |`TEST`、`TEST_COUNT`
 |===
 
-== 迁移Oracle数据库至IvorySQL
+例如，`TYPE TABLE` 用于导出表结构，`TYPE SHOW_VERSION` 则让 Ora2Pg 连接源数据库并显示其版本。要查看 Ora2Pg 工具自身的版本，请使用 `ora2pg --version`。
 
+[discrete]
+==== 在配置文件中指定操作
+
+导出多种对象时，在同一行 `TYPE` 中用逗号分隔各个值。例如，要导出表、分区、视图和物化视图的定义，可在配置好源库连接的 `ora2pg.conf` 中加入以下设置。
+
+[source,ini]
+----
+TYPE            TABLE,PARTITION,VIEW,MVIEW
+OUTPUT          objects.sql
+----
+
+执行以下命令，按配置文件中的 `TYPE` 导出对象定义。
+
+[source,bash]
+----
+ora2pg -c ora2pg.conf
+----
+
+导出多种对象时，Ora2Pg 在 `OUTPUT` 指定的文件名前添加类型前缀。例如，表结构写入 `TABLE_objects.sql`，分区定义写入 `PARTITION_objects.sql`。
+
+[discrete]
+==== 在命令行中临时指定操作
+
+命令行选项 `-t` 优先于配置文件中的 `TYPE`，只对本次执行生效。使用同一份配置文件，可以分别执行以下命令。
+
+[source,bash]
+----
+# 查询 Oracle 版本
+ora2pg -c ora2pg.conf -t SHOW_VERSION
+
+# 按配置文件中的 TYPE 导出对象定义
+ora2pg -c ora2pg.conf
+
+# 以 COPY 方式导出表数据，并用 -o 指定数据文件名
+ora2pg -c ora2pg.conf -t COPY -o data.sql
+----
+
+[NOTE]
+====
+- 在 Ora2Pg 24.0 中，执行 `SHOW_VERSION` 等 `SHOW_*` 操作后程序会退出。请将查询和评估命令与对象导出分开执行。
+- 导出数据时，单独指定 `COPY` 或 `INSERT`，不要与其他类型组合。
+- 在数据导入完成后执行 `TEST` 等校验操作。校验时需同时配置源库和目标库的连接信息。
+====
+
+.常用 TYPE 参数及说明
+[%collapsible]
+====
+
+[cols="2,4,6",options="header"]
+|===
+|操作类别 |参数值 |功能说明
+|信息查询 |`SHOW_VERSION` |显示源数据库版本信息
+|信息查询 |`SHOW_SCHEMA` |列出源数据库中的 Schema
+|信息查询 |`SHOW_TABLE` |显示源数据库中的表
+|信息查询 |`SHOW_COLUMN` |显示表的列信息及数据类型映射
+|迁移评估 |`SHOW_REPORT` |生成数据库迁移评估报告
+|对象导出 |`TABLE` |导出表结构，包括索引、主键、唯一约束、外键和检查约束
+|对象导出 |`VIEW` |导出视图
+|对象导出 |`MVIEW` |导出物化视图
+|对象导出 |`SEQUENCE` |导出序列
+|对象导出 |`PARTITION` |导出分区定义
+|对象导出 |`TABLESPACE` |导出表空间
+|对象导出 |`TRIGGER` |导出触发器
+|对象导出 |`FUNCTION` |导出函数
+|对象导出 |`PROCEDURE` |导出存储过程
+|对象导出 |`PACKAGE` |导出包及包体
+|对象导出 |`TYPE` |导出用户自定义类型
+|对象导出 |`SYNONYM` |导出同义词并转换为视图
+|对象导出 |`GRANT` |导出用户、角色及权限
+|对象导出 |`DBLINK` |导出数据库链接并转换为外部数据包装器相关定义
+|数据导出 |`INSERT` |以 INSERT 语句形式导出数据
+|数据导出 |`COPY` |以 COPY 方式导出数据
+|迁移验证 |`TEST` |对比源数据库和目标数据库的对象信息
+|迁移验证 |`TEST_COUNT` |对比源数据库和目标数据库的表记录数
+|迁移验证 |`TEST_VIEW` |对比源数据库和目标数据库的视图查询结果行数
+|迁移验证 |`TEST_DATA` |对比源数据库和目标数据库的表数据
+|===
+
+例如，配置 `TYPE TYPE` 时，第一个 `TYPE` 是参数名，第二个 `TYPE` 是参数值，表示导出用户自定义类型。
+====
+
+更多用法见以下资料。
+
+- link:https://ora2pg.darold.net/[Ora2Pg 官方网站]
+- link:https://ora2pg.darold.net/docs[Ora2Pg 官方文档]
+- link:https://github.com/darold/ora2pg[Ora2Pg GitHub 仓库]
+
+[#migration-sh]
+=== SH 示例数据
+
+本节供需要搭建测试环境的读者使用。已有 Oracle 源库时，可跳过本节，直接使用自己的 Schema。
+
+SH（Sales History，销售历史）是 Oracle 在 GitHub 上发布的 link:https://github.com/oracle-samples/db-sample-schemas/tree/v19.2/sales_history[示例数据集]。示例对象存放在独立的 `SH` Schema 中，便于与业务数据分开管理。这里使用的 `v19.2` 是示例数据包的版本，源数据库为 Oracle AI Database 26ai Free。
+
+本例迁移 9 张业务表及其数据，包括按日期分区的 `SALES` 和 `COSTS`，以及相关索引、启用的主外键、1 个视图和 2 个物化视图。以下对象不单独迁移。
+
+- **维度对象**　Ora2Pg 24.0 能识别 5 个 `DIMENSION` 对象，但不能自动转换这些层次关系定义。相关的维度表及数据照常迁移。
+- **外部表**　`SALES_TRANSACTIONS_EXT` 仅用于加载 `COSTS` 数据，本例在配置中将其排除。
+- **辅助表**　Oracle 为全文索引等功能生成内部表，目标端按转换后的索引定义创建索引。
+
+在空的测试环境中演练时，按顺序展开以下步骤，在同一个 Bash 终端中操作。已有 SH 数据时，只需核对最后一步的表行数。
+
+.准备 Ubuntu 工作目录和 Oracle 客户端
+[%collapsible]
+====
+
+在同一个 Bash 终端执行以下命令。`R` 代表本次演练的私有目录。下文用它代替临时目录的实际路径。
+
+[source,bash]
+----
+umask 077
+export R=$(mktemp -d /tmp/ivy-sh.XXXXXXXX)
+cd "$R"
+----
+
+本例使用 Docker、curl、tar、unzip、Perl 和编译工具。以下命令假设使用空目录，演练用的两个端口和容器名均未占用。
+
+从 link:https://www.oracle.com/database/technologies/instant-client/linux-x86-64-downloads.html[Oracle Instant Client for Linux x86-64] 下载同版本的 Basic、SDK、SQL*Plus 和 Tools。本次使用 23.26.4.0.0。Basic 提供客户端库，SDK 用于编译驱动，Tools 包含 SQL*Loader。
+
+[source,bash]
+----
+base=https://download.oracle.com/otn_software/linux/instantclient/2326400
+for pkg in basic sdk sqlplus tools; do
+  curl -fL "$base/instantclient-$pkg-linux.x64-23.26.4.0.0.zip" -o "$pkg.zip" &&
+    unzip -oq "$pkg.zip"
+done
+----
+
+Ubuntu 24.04 的 `libaio1t64` 提供 `libaio.so.1t64`。本例将依赖解包到私有目录，在该目录提供客户端需要的 `libaio.so.1` 名称。Perl 版本为 5.38.2。
+
+[source,bash]
+----
+mkdir -p "$R/deps"
+cd "$R/deps"
+apt-get download libaio1t64 libnsl2 libdbi-perl=1.643-4build3 \
+  libterm-readkey-perl libdbd-pg-perl
+for f in *.deb; do dpkg-deb -x "$f" .; done
+ln -s libaio.so.1t64 usr/lib/x86_64-linux-gnu/libaio.so.1
+cd "$R"
+export ORACLE_HOME="$R/instantclient_23_26"
+export LD_LIBRARY_PATH="$ORACLE_HOME:$R/deps/usr/lib/x86_64-linux-gnu:$R/ivy/lib"
+export PATH="$R/local/usr/local/bin:$R/local/bin:$ORACLE_HOME:$R/ivy/bin:$PATH"
+export PERL5LIB="$R/local/usr/local/share/perl/5.38.2:$R/local/lib/perl5"
+export PERL5LIB="$PERL5LIB:$R/deps/usr/lib/x86_64-linux-gnu/perl5/5.38:$R/deps/usr/share/perl5"
+export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
+sqlplus -v
+sqlldr -help
+----
+
+本次演练使用了 `libdbi-perl=1.643-4build3`。如本机软件源没有该版本，去掉 `=1.643-4build3`，使用软件源提供的版本。`DBD::Pg` 通过下文安装的 IvorySQL 客户端库 `libpq` 访问目标库。
+
+====
+
+.启动 Oracle AI Database 26ai Free 容器
+[%collapsible]
+====
+
+使用已有的 link:https://container-registry.oracle.com/ords/ocr/ba/database/free[Oracle Free 容器镜像]，只将监听端口发布到本机。新建私有文件 `oracle.env`，写入一行 `ORACLE_PWD=实际设置的管理员密码`。请勿将该文件纳入文档或版本库。SH 装载脚本会将连接信息传给 SQL*Loader，演练请使用专用密码，妥善保管工作目录及日志。
+
+[source,bash]
+----
+cd "$R"
+docker run -d --name ivyguide-26ai --env-file oracle.env \
+  -p 127.0.0.1:11521:1521 \
+  container-registry.oracle.com/database/free:23.26.0.0-lite
+docker logs --tail 20 ivyguide-26ai
+----
+
+等日志出现 `DATABASE IS READY TO USE!` 后，确认 `FREEPDB1` 的状态为 `READ WRITE`。
+
+[source,bash]
+----
+docker exec -i ivyguide-26ai sqlplus -s / as sysdba <<SQL
+SHOW PDBS
+SQL
+----
+
+====
+
+WARNING: link:https://github.com/oracle-samples/db-sample-schemas/blob/v19.2/sales_history/sh_main.sql[sh_main.sql] 会删除已有的 SH 用户及其全部对象。请仅在新建的测试库中执行以下加载操作。
+
+.在测试库加载 SH 示例数据并核对行数
+[%collapsible]
+====
+
+. 在 Ubuntu 主机下载数据包。Free Lite 上用 SQL*Loader 直接路径装载时报 `ORA-65047`，将 SH 脚本中的 `direct=yes` 改为 `direct=no`，使用常规路径。
++
+[source,bash]
+----
+cd "$R"
+base=https://github.com/oracle-samples/db-sample-schemas/archive/refs/tags
+curl -fL "$base/v19.2.tar.gz" -o sh.tar.gz
+tar -xzf sh.tar.gz
+cd db-sample-schemas-19.2
+mkdir -p log
+perl -pi.bak -e 's#__SUB__CWD__#$ENV{PWD}#g' *.sql */*.sql */*.dat
+sed -i 's/direct=yes/direct=no/g' sales_history/lsh_v3.sql
+----
+
+. `COSTS` 由数据库通过外部表读取 `sale1v3.dat` 生成。将该文件复制到容器内的同名路径，保留主机上的原文件供 SQL*Loader 使用。
++
+[source,bash]
+----
+docker exec ivyguide-26ai mkdir -p "$PWD/log" "$PWD/sales_history"
+docker cp sales_history/sale1v3.dat ivyguide-26ai:"$PWD/sales_history/"
+printf '%s\n' "$PWD/sales_history/" "$PWD/log/"
+sqlplus system@127.0.0.1:11521/FREEPDB1
+----
+
+. 在 SQL*Plus 中确认连接的是 `FREEPDB1`。本次容器没有 `USERS` 表空间，先为 SH 创建 `SH_DATA`。按提示输入新设的 SH 密码和容器的 SYS 密码，再依次粘贴上一步打印的两个绝对路径（含末尾的 `/`）。`v3` 是脚本版本标识。
++
+[source,sql]
+----
+SHOW CON_NAME
+SELECT tablespace_name FROM dba_tablespaces;
+CREATE TABLESPACE sh_data
+  DATAFILE '/opt/oracle/oradata/FREE/FREEPDB1/sh_data01.dbf'
+  SIZE 256M AUTOEXTEND ON NEXT 64M MAXSIZE 1536M;
+SET VERIFY OFF
+ACCEPT sh_pwd CHAR PROMPT 'SH password: ' HIDE
+ACCEPT sys_pwd CHAR PROMPT 'SYS password: ' HIDE
+ACCEPT data_dir CHAR PROMPT 'Data directory: '
+ACCEPT log_dir CHAR PROMPT 'Log directory: '
+DEFINE pdb = 127.0.0.1:11521/FREEPDB1
+@sales_history/sh_main.sql &sh_pwd SH_DATA TEMP &sys_pwd &data_dir &log_dir v3 &pdb
+UNDEFINE sh_pwd sys_pwd data_dir log_dir pass pass_sys pdb
+----
++
+首次运行时若删除旧用户提示 `ORA-01918`，请确认 SH 原先不存在。检查 `log/` 中有无拒绝记录或其他报错。
+
+. 在同一 PDB 查询主要表行数。核对完成后用 `EXIT` 退出 SQL*Plus。
++
+[source,sql]
+----
+SELECT 'SALES' AS tab, COUNT(*) AS n FROM sh.sales
+UNION ALL SELECT 'COSTS', COUNT(*) FROM sh.costs
+UNION ALL SELECT 'CUSTOMERS', COUNT(*) FROM sh.customers;
+----
++
+[cols="5,>6",options="header"]
+|===
+|表 |本次实测行数
+|SALES |918,843
+|COSTS |82,112
+|CUSTOMERS |55,500
+|===
+
+====
+
+[#migration-export]
+== 迁移 Oracle 数据库至 IvorySQL
+
+先列出需要迁移的 Schema、对象和数据范围，再检查对象之间的依赖关系。例如，只迁移一张明细表时，还要确认它引用的主表和键值在目标库中是否可用。对存储过程、包、触发器、跨 Schema 引用和授权，逐项确定转换和验证方法。
+
+[#migration-environment]
 === 环境准备
 
+[cols="1,3",options="header"]
 |===
-| linux环境 | Oracle版本 | IvorySQL版本
-| Centos Stream 9 | 19.0.0.0 | 4.2
+|位置 |准备工作
+|Oracle 源库 |确认主机、端口、服务名、字符集和待迁移的 Schema。确认导出账号可以读取相关对象定义和表数据。
+|迁移主机 |安装 Oracle 客户端、Perl、Ora2Pg 和 `psql`。检查网络连接，为导出文件、日志及比对时的临时文件预留空间。
+|IvorySQL 目标库 |确认实例使用 PG 模式，核对目标编码，确定数据库名、对象所有者和应用账号。根据转换后的 SQL 检查所需扩展。
 |===
+
+以下命令使用同一个 Bash 终端。为每次迁移准备独立的工作目录，用环境变量 `R` 记录路径。若已在第 2.2 节设置 `R`，请跳过下面的命令，继续使用原目录。
+
+[source,bash]
+----
+umask 077
+export R="$HOME/ora2pg-migration"
+mkdir -p "$R/run"
+cd "$R"
+----
+
+下文以 Ubuntu 24.04 为例。已有可用的客户端和数据库实例时，可直接检查连接和版本。使用其他环境时，请调整软件包名称、安装路径和连接参数。
+
+.SH 示例的运行环境
+[%collapsible]
+====
+
+本次在同一台 Ubuntu 主机上完成迁移。Oracle 运行在 Docker 容器中，Ora2Pg、Oracle 客户端和 IvorySQL 运行在宿主机上。
+
+[cols="1,2",options="header"]
+|===
+|项目 |实测环境
+|主机 |Ubuntu 24.04.3 LTS，x86_64
+|源数据库 |Oracle AI Database 26ai Free（Lite 镜像，23.26.0.0.0）
+|源端连接 |`127.0.0.1:11521/FREEPDB1`，容器内端口 1521
+|源端用户及字符集 |`SH`，`AL32UTF8`
+|迁移工具 |Ora2Pg 24.0，Oracle Instant Client 23.26.4.0.0
+|目标数据库 |IvorySQL 6.0，PG 模式，内核 19.0
+|目标端连接 |私有 Unix 套接字，端口号 15432，数据库 `orcl`
+|目标端用户及编码 |`sh`，`UTF8`
+|===
+
+====
+
+.SH 示例中如何编译 IvorySQL 6.0 并初始化 PG 模式实例
+[%collapsible]
+====
+
+使用 link:https://github.com/IvorySQL/IvorySQL/tree/IvorySQL_6.0[IvorySQL_6.0] 发布源码。以下命令假设主机已有 Git、编译工具、Bison、Flex、UUID、zlib 和 libxml2 开发文件。将 `IVORY_SRC` 设为包含 `IvorySQL_6.0` 标签的本地 Git 仓库路径。
+
+[source,bash]
+----
+cd "$R"
+mkdir ivorysrc
+git -C "$IVORY_SRC" archive IvorySQL_6.0 | tar xf - -C ivorysrc
+cd ivorysrc
+./configure --prefix="$R/ivy" --with-uuid=e2fs --with-libxml \
+  --without-icu --without-readline CFLAGS=-O0
+make -sj5 && make -sj5 install
+make -s -C contrib/unaccent install
+make -s -C contrib/btree_gin install
+cd "$R"
+export PGDATA="$R/pgdata" PGHOST="$R" PGPORT=15432 PGUSER=ivorysql PGDATABASE=orcl
+initdb -m pg -U ivorysql -E UTF8 --locale=C -D "$PGDATA" \
+  --auth-local=trust --auth-host=reject
+pg_ctl -D "$PGDATA" -l "$R/pg.log" \
+  -o "-p 15432 -k $R -c listen_addresses=''" -w start
+----
+
+本例仅在权限为 0700 的临时目录内使用 Unix 套接字和本地信任认证，不开放 TCP 监听。请勿将该认证方式用于共享目录或生产环境。编译选项用于功能验证，正文中的导出耗时不能作为性能基准。
+
+====
 
 === 依赖环境安装
 
-==== 安装Perl
+在迁移主机上安装依赖。已安装相关组件时，可直接检查版本和连接。编译 Oracle 驱动需要 Oracle Instant Client 的 Basic 和 SDK，使用 `sqlplus` 检查源库还需要 SQL*Plus。使用 SQL*Loader 时，还需安装 Tools 软件包。
 
-```bash
-[root@localhost /]# dnf install -y perl perl-ExtUtils-CBuilder perl-ExtUtils-MakeMaker
-[root@localhost /]# perl -v
+==== 安装 Perl
 
+[source,bash]
+----
+sudo apt install perl libperl-dev build-essential
+perl -e 'print "$^V\n"'
+----
 
-This is perl 5, version 16, subversion 3 (v5.16.3) built for x86_64-linux-thread-multi
-(with 44 registered patches, see perl -V for more detail)
+演练环境的 Perl 版本为 `v5.38.2`。
 
+==== 安装 DBI 模块
 
-Copyright 1987-2012, Larry Wall
+DBI 提供数据库访问接口，`Term::ReadKey` 用于交互式输入密码。文件导入使用 `psql`，第 5 章用 Ora2Pg 访问目标库时才需要 `DBD::Pg`。
 
+已在准备客户端时解包依赖的读者可跳过安装。若使用 Ubuntu 系统软件包，可执行以下命令。
 
-Perl may be copied only under the terms of either the Artistic License or the
-GNU General Public License, which may be found in the Perl 5 source kit.
+[source,bash]
+----
+sudo apt install libdbi-perl libterm-readkey-perl libdbd-pg-perl
+----
 
+==== 安装 DBD::Oracle
 
-Complete documentation for Perl, including FAQ lists, should be found on
-this system using "man perl" or "perldoc perl".  If you have access to the
-Internet, point your browser at http://www.perl.org/, the Perl Home Page.
-```
+编译 `DBD::Oracle` 需要 Instant Client 的 Basic 和 SDK。确认 `ORACLE_HOME` 指向解压后的目录，且 `LD_LIBRARY_PATH` 包含该目录。
 
-==== 安装DBI模块
+以下命令将驱动和 Ora2Pg 安装到 `$R/local`。按 Perl 版本和安装路径设置 `PERL5LIB` 和 `PATH`。如果第 2.2 节已设置这些变量，可沿用原配置。
 
-DBI，Database Independent Interface，是 Perl 语言连接数据库的接口
+[source,bash]
+----
+perl_version=$(perl -MConfig -e 'print $Config{version}')
+export PERL5LIB="$R/local/lib/perl5:$R/local/usr/local/share/perl/$perl_version${PERL5LIB:+:$PERL5LIB}"
+export PATH="$R/local/bin:$R/local/usr/local/bin:$PATH"
+----
 
-下载地址 https://mirrors.sjtug.sjtu.edu.cn/cpan/modules/by-module/Plack/TIMB/DBI-1.643.tar.gz
+[source,bash]
+----
+cd "$R"
+cpan=https://cpan.metacpan.org/authors/id/Z/ZA/ZARQUON
+curl -fL "$cpan/DBD-Oracle-1.95.tar.gz" -o dbd.tar.gz
+tar -xzf dbd.tar.gz
+cd DBD-Oracle-1.95
+perl Makefile.PL INSTALL_BASE="$R/local"
+make -j2 && make install
+cd "$R"
+perl -MDBI -MDBD::Oracle -MDBD::Pg -MTerm::ReadKey \
+  -e 'printf "DBI %s, DBD::Oracle %s, DBD::Pg %s, Term::ReadKey %s\n",
+       $DBI::VERSION, $DBD::Oracle::VERSION, $DBD::Pg::VERSION,
+       $Term::ReadKey::VERSION'
+----
 
-```
-# tar zxvf DBI-1.643.tar.gz 
-# cd DBI-1.643/
-# perl Makefile.PL
-# make && make install
-```
+若只通过 `psql` 导入且不使用 Ora2Pg 连接目标库，可在检查命令中省略对 `DBD::Pg` 的加载和版本检查。
 
-==== 安装DBD-Oracle
+.演练环境的驱动版本
+[listing]
+----
+DBI 1.643, DBD::Oracle 1.95, DBD::Pg 3.18.0, Term::ReadKey 2.38
+----
 
-下载地址： https://cpan.metacpan.org/authors/id/Z/ZA/ZARQUON/DBD-Oracle-1.76.tar.gz
+=== 安装 Ora2Pg
 
-设置环境变量; 加载环境变量;因为必须定义ORACLE_HOME环境变量;本例在ivorysql用户下配置环境变量
+以下命令以 link:https://github.com/darold/ora2pg/tree/v24.0[Ora2Pg 24.0] 为例。安装完成后，执行 `ora2pg --version` 核对版本。
 
-```
-export ORACLE_HOME=/opt/oracle/product/19c/dbhome_1
-# tar -zxvf DBD-Oracle-1.76.tar.gz 
-# source /home/postgres/.bashrc
-# cd DBD-Oracle-1.76
-# perl Makefile.PL
-# make && make install
-```
+[source,bash]
+----
+cd "$R"
+curl -fL https://github.com/darold/ora2pg/archive/refs/tags/v24.0.tar.gz -o ora2pg.tar.gz
+tar -xzf ora2pg.tar.gz
+cd ora2pg-24.0
+perl Makefile.PL INSTALL_BASE="$R/local"
+make && make install
+cd "$R"
+ora2pg --version
+----
 
-=== 安装Ora2pg
+[listing]
+----
+Ora2Pg v24.0
+----
 
-下载地址：https://sourceforge.net/projects/ora2pg/
+[discrete]
+==== 检查源库
 
-```
-# tar -xjf ora2pg-24.0.tar.bz2
-# cd ora2pg-24.0
-# perl Makefile.PL
-# make && make install
-```
+用导出账号连接 Oracle，确认连接的数据库和服务正确。以对象所有者身份执行以下查询，可以核对数据库版本及当前 Schema 的分区表。若导出账号与对象所有者不同，请按实际权限查询相应的数据字典视图，并按所有者筛选。
 
-默认安装在/usr/local/bin/目录下
+[source,sql]
+----
+SELECT banner_full FROM v$version;
+SELECT table_name, partitioning_type, partition_count
+FROM user_part_tables ORDER BY table_name;
+----
 
-检查软件环境：
+.SH 示例的源库版本和分区数
+[%collapsible]
+====
 
-```
-# vi check.pl
-#!/usr/bin/perl
-use strict;
-use ExtUtils::Installed;
-my $inst= ExtUtils::Installed->new();
-my @modules = $inst->modules();
-foreach(@modules)
-{
-        my $ver = $inst->version($_) || "???";
-        printf("%-12s --  %s\n", $_, $ver); 
+在示例环境中执行 `sqlplus sh@127.0.0.1:11521/FREEPDB1`，输入 SH 密码并运行上述查询。
 
-}
-exit;
+[listing]
+----
+Oracle AI Database 26ai Free Release 23.26.0.0.0 - Develop, Learn, and Run for Free
+Version 23.26.0.0.0
 
+TABLE_NAME  PARTITIONING_TYPE  PARTITION_COUNT
+COSTS       RANGE                           28
+SALES       RANGE                           28
+----
 
-# perl check.pl
-DBD::Oracle  --  1.76
-DBD::Pg      --  3.8.0
-DBI          --  1.643
-Ora2Pg       --  24.0
-Perl         --  5.16.3
-设置环境变量
+两张表共 56 个分区。记下这个数，第 4 章导入后核对。
 
-```
-export PERL5LIB=<your_install_dir>
-#export PERL5LIB=/usr/local/bin/
-```
+====
 
-=== 源端准备工作
+[#migration-config]
+=== 使用 Ora2Pg 导出对象定义和表数据
 
-更新oracle统计信息 提高性能
+退出 SQL*Plus，在迁移主机上进入导出目录。下面的文件导入流程只在导出配置中指定源库连接。到第 5 章校验时，再单独配置目标库连接。
 
-```
-BEGIN
-DBMS_STATS.GATHER_SCHEMA_STATS('SH');
-DBMS_STATS.GATHER_SCHEMA_STATS('SCOTT');
-DBMS_STATS.GATHER_SCHEMA_STATS('HR');
-DBMS_STATS.GATHER_DATABASE_STATS;
-DBMS_STATS.GATHER_DICTIONARY_STATS;
-END;/
-```
+[source,bash]
+----
+umask 077
+mkdir -p "$R/run"
+cd "$R/run"
+----
 
-查询源端对象的类型
+在当前目录创建 `ora2pg.conf`。将尖括号内的占位符连同尖括号替换成实际值。下面的配置保留源 Schema，并把约束、索引和外键拆成独立脚本，便于装载数据后执行。
 
-```bash
-SYS@PROD1>set pagesize 200
-SYS@PROD1>select distinct OBJECT_TYPE from  dba_objects where OWNER in ('SH','SCOTT','HR') ;
-OBJECT_TYPE
--------------------
-INDEX PARTITION
-TABLE PARTITION
-SEQUENCE
-PROCEDURE
-LOB                                X
-TRIGGER
-DIMENSION                          X
-MATERIALIZED VIEW
-TABLE
-INDEX
-VIEW
-11 rows selected.
-```
+[source,ini]
+----
+ORACLE_DSN      dbi:Oracle:host=<源库主机>;service_name=<服务名>;port=<端口>
+ORACLE_USER     <导出账号>
+SCHEMA          <源Schema>
+EXPORT_SCHEMA   1
+PG_VERSION      19
+FILE_PER_CONSTRAINT 1
+FILE_PER_INDEX  1
+FILE_PER_FKEYS  1
+TYPE            TABLE,PARTITION,VIEW,MVIEW
+OUTPUT          objects.sql
+----
 
-=== ora2pg导出表结构
+根据迁移清单调整下列设置。
 
-**配置ora2pg.conf:**
+- **对象范围**　`SCHEMA` 指定源对象的所有者。用 `ALLOW` 选择对象或用 `EXCLUDE` 排除对象。限定表时可使用 `TABLE[表名]`，避免全局过滤条件影响 `SHOW_*` 检查。
+- **对象类型**　按需调整 `TYPE`。上面的配置导出四类对象。若应用还依赖序列、函数、触发器等，请将相应类型纳入迁移计划，并检查生成的 SQL。
+- **类型映射**　`PG_VERSION 19` 对应 IvorySQL 6.0 的 PostgreSQL 内核主版本。根据列的精度、取值范围和主外键关系检查类型映射，再决定是否调整 `PG_INTEGER_TYPE` 和 `PG_NUMERIC_TYPE`。
 
-默认情况下，Ora2Pg会查找/etc/ora2pg/ora2pg.conf配置文件，如果文件存在，您只需执行：/usr/local/bin/ora2pg
+下文用 Bash 变量 `DDL` 和 `DATA` 表示对象定义的基础文件名和数据文件名。`DDL` 应与配置文件中的 `OUTPUT` 一致。若修改了 `TYPE` 或文件拆分选项，导入时以实际生成的文件为准。
 
-```
-cat /etc/ora2pg/ora2pg.conf.dist  | grep -v ^# |grep -v ^$ >ora2pg.conf
-vi ora2pg.conf
-# cat ora2pg.conf
-ORACLE_HOME     /opt/oracle/product/19c/dbhome_1
-ORACLE_DSN      dbi:Oracle:host=localhost;sid=ORCLCDB;port=1521
-ORACLE_USER     system
-ORACLE_PWD      oracle
+[source,bash]
+----
+export DDL=objects.sql DATA=data.sql
+----
+
+.SH 示例的完整配置和文件名
+[%collapsible]
+====
+
+复现 SH 迁移时，使用以下完整配置替代上面的配置，并设置示例文件名。
+
+[source,ini]
+----
+ORACLE_DSN      dbi:Oracle:host=127.0.0.1;service_name=FREEPDB1;port=11521
+ORACLE_USER     SH
 SCHEMA          SH
-EXPORT_SCHEMA  1         # 将用户导入到PostgreSQL数据库中 
-DISABLE_UNLOGGED  1       #避免将NOLOGGING属性设为UNLOGGED
-SKIP  fkeys ukeys checks      #跳过外键 唯一 和检查约束
-TYPE            TABLE,VIEW,GRANT,SEQUENCE,TABLESPACE,PROCEDURE,TRIGGER,FUNCTION,PACKAGE,PARTITION,TYPE,MVIEW,QUERY,DBLINK,SYNONYM,DIRECTORY,TEST,TEST_VIEW
-NLS_LANG    AMERICAN_AMERICA.UTF8
-OUTPUT     sh.sql
-```
+EXPORT_SCHEMA   1
+PRESERVE_CASE   0
+PG_VERSION      19
+PG_NUMERIC_TYPE 0
+PG_INTEGER_TYPE 0
+DEFAULT_NUMERIC numeric
+DISABLE_UNLOGGED 1
+EXCLUDE         TABLE[SALES_TRANSACTIONS_EXT]
+FILE_PER_CONSTRAINT 1
+FILE_PER_INDEX 1
+FILE_PER_FKEYS 1
+TYPE            TABLE,PARTITION,VIEW,MVIEW
+OUTPUT          sh.sql
+----
 
-> 1. 只能同时执行一种类型的导出，因此TYPE指令必须是唯一的。如果您有多个，则只会在文件中找到最后一个。但我测试就可以同时导出多个类型的。
->
-> 2. 请注意，您可以通过向TYPE指令提供以逗号分隔的导出类型列表来链接多个导出，但在这种情况下，您不能将COPY或INSERT与其他导出类型一起使用。
->
-> 3. 某些导出类型不能或不应该直接加载到 IvorySQL 数据库中，仍然需要很少的手动编辑。GRANT，TABLESPACE，TRIGGER，FUNCTION，PROCEDURE，TYPE，QUERY和PACKAGE导出类型就是这种情况，特别是如果您有PLSQL代码或Oracle特定SQL。
-> 4. 对于TABLESPACE，您必须确保系统上存在文件路径，对于SYNONYM，您可以确保对象的所有者和模式对应于新的PostgreSQL数据库设计。
-> 5. 建议导出表结构时，一个类型一个类型的操作，避免其它错误相互影响。
+[source,bash]
+----
+export DDL=sh.sql DATA=sh_data.sql
+----
 
-==== **测试连接**
+- `EXCLUDE` 只排除装载 COSTS 时用到的外部表。使用 `TABLE[SALES_TRANSACTIONS_EXT]` 限定对象类型，避免全局过滤条件与 `SHOW_*` 冲突。
+- `PG_INTEGER_TYPE 0` 使 `PRODUCTS.PROD_ID` 和 `PROMOTIONS.PROMO_ID` 映射为 `numeric(6)`。首次导出时它们是 `integer`，与明细表中的 `numeric` 类型不匹配，目标库拒绝创建外键。
+- `PG_NUMERIC_TYPE 0` 保留金额和数量的十进制精度。`PG_VERSION 19` 对应目标内核版本。
+- 三个 `FILE_PER_*` 参数将约束、索引和外键拆到单独的文件，便于装载后执行。
 
-设置Oracle数据库DSN后，您可以执行ora2pg以查看它是否有效：
+====
 
-```
-#  ora2pg -t SHOW_VERSION -c ora2pg.conf
+使用导出账号连接 Oracle。可在提示时输入密码，或在当前 Bash 会话中读取密码并通过 `ORA2PG_PASSWD` 传给 Ora2Pg。避免在配置文件和命令行中写入明文密码。
 
-Oracle Database 19c Enterprise Edition Release 19.0.0.0.0
-```
+[source,bash]
+----
+read -rs -p 'Oracle password: ' ORA2PG_PASSWD
+echo
+export ORA2PG_PASSWD
+----
+
+==== 测试连接
+
+[source,bash]
+----
+ora2pg -c ora2pg.conf -t SHOW_VERSION
+ora2pg -c ora2pg.conf -t SHOW_TABLE
+ora2pg -c ora2pg.conf -t SHOW_COLUMN
+----
+
+先确认数据库版本与连接目标一致，再将表清单与迁移范围逐项核对。重点检查主外键列的类型、金额的精度和日期的时间部分。发现映射不符合要求时，调整配置并重新检查。
+
+.SH 示例的连接检查和列映射（节选）
+[%collapsible]
+====
+
+[listing]
+----
+Oracle AI Database 26ai Free Release 23.26.0.0.0
+[2] PARTITIONED TABLE COSTS (owner: SH, 82112 rows) - 28 RANGE partitions
+...
+[7] PARTITIONED TABLE SALES (owner: SH, 918843 rows) - 28 RANGE partitions
+...
+Total number of rows: 1063384
+
+TIME_ID : DATE(7) => timestamp(0) (date?)
+QUANTITY_SOLD : NUMBER(10,2) => decimal(10,2)
+AMOUNT_SOLD : NUMBER(10,2) => decimal(10,2)
+----
+
+保留 `timestamp(0)`，以免将 Oracle 的 `DATE` 改成 PG 的 `date` 后丢失时分秒。
+
+====
 
 ==== 迁移成本评估
 
-估算从Oracle到PostgreSQL的迁移过程的成本并不容易。为了获得对此迁移成本的良好评估，Ora2Pg将检查所有数据库对象，所有函数和存储过程，以检测是否仍有一些对象和PL / SQL代码无法由Ora2Pg自动转换。
+[source,bash]
+----
+ora2pg -c ora2pg.conf -t SHOW_REPORT --estimate_cost >report.log 2>&1
+----
 
-Ora2Pg具有内容分析模式，该模式检查Oracle数据库以生成有关Oracle数据库包含的内容和无法导出的内容的文本报告。
+查看 `report.log` 中的对象数量、迁移等级和转换建议。对不能自动转换的对象，记录处理方式、依赖关系和验证方法。评估报告用于估算转换工作量。安排停机窗口时，还要根据试迁移记录计入导出、传输、装载、建索引和校验的耗时。
 
-```
-# ora2pg -t SHOW_REPORT --estimate_cost  -c ora2pg.conf
-[========================>] 11/11 tables (100.0%) end of scanning.                       
-[========================>] 11/11 objects types (100.0%) end of objects auditing.         
--------------------------------------------------------------------------------
-Ora2Pg v24.0 - Database Migration Report
--------------------------------------------------------------------------------
-Version Oracle Database 19c Enterprise Edition Release 19.0.0.0.0
-Schema  SH
-Size    287.25 MB
--------------------------------------------------------------------------------
-Object  Number  Invalid Estimated cost  Comments        Details
--------------------------------------------------------------------------------
-DATABASE LINK   0       0       0       Database links will be exported as SQL/MED IvorySQL's Foreign Data Wrapper (FDW) extensions using oracle_fdw.
-DIMENSION       5       0       0
-GLOBAL TEMPORARY TABLE  0       0       0       Global temporary table are not supported by PostgreSQL and will not be exported. You will have to rewrite some application code to match the PostgreSQL temporary table behavior.
-INDEX   20      0       3.4     14 index(es) are concerned by the export, others are automatically generated and will do so on PostgreSQL. Bitmap will be exported as btree_gin index(es) and hash index(es) will be exported as b-tree index(es) if any. Domain index are exported as b-tree but commented to be edited to mainly use FTS. Cluster, bitmap join and IOT indexes will not be exported at all. Reverse indexes are not exported too, you may use a trigram-based index (see pg_trgm) or a reverse() function based index and search. Use 'varchar_pattern_ops', 'text_pattern_ops' or 'bpchar_pattern_ops' operators in your indexes to improve search with the LIKE operator respectively into varchar, text or char columns.      11 bitmap index(es). 1 domain index(es). 2 b-tree index(es).
+.SH 示例的评估报告（节选）
+[%collapsible]
+====
 
-INDEX PARTITION 196     0       0       Only local indexes partition are exported, they are build on the column used for the partitioning.
+本次评估报告（`report.log`）的迁移等级为 `A-1`。下表只列出数量非零的对象，省略说明和明细列。
 
-JOB     0       0       0       Job are not exported. You may set external cron job with them.
+[cols="4,>2,>4",options="header"]
+|===
+|对象 |数量 |估算成本单位
+|表 |9 |1.00
+|表分区 |56 |5.60
+|索引 |20 |3.40
+|索引分区 |196 |0.00
+|视图 |1 |1.00
+|物化视图 |2 |6.00
+|维度 |5 |0.00
+|合计 |289 |17.00
+|===
 
-MATERIALIZED VIEW       2       0       6       All materialized view will be exported as snapshot materialized views, they are only updated when fully refreshed.
+报告中的 5 个维度对象未纳入本例的迁移范围。尽管迁移等级为 `A-1`，仍需人工核对数据类型、分区定义和禁用约束。
 
-SYNONYM 0       0       0       SYNONYMs will be exported as views. SYNONYMs do not exists with PostgreSQL but a common workaround is to use views or set the PostgreSQL search_path in your session to access object outside the current schema.
+====
 
-TABLE   11      0       1.1     1 external table(s) will be exported as standard table. See EXTERNAL_TO_FDW configuration directive to export as file_fdw foreign tables or use COPY in your code if you just want to load data from external files.     Total number of rows: 1063384. Top 10 of tables sorted by number of rows:. sales has 918843 rows. costs has 82112 rows. customers has 55500 rows. supplementary_demographics has 4500 rows. times has 1826 rows. promotions has 503 rows. products has 72 rows. countries has 23 rows. channels has 5 rows. sales_transactions_ext has 0 rows. Top 10 of largest tables:.
+==== 导出表结构及其他对象定义
 
-TABLE PARTITION 56      0       5.6     Partitions are exported using table inheritance and check constraint. Hash and Key partitions are not supported by PostgreSQL and will not be exported.  56 RANGE partitions..
+执行配置文件中的 `TYPE`，核对导出日志和生成的文件。保留原始脚本，在副本中修改目标库不支持的语法、类型映射和对象引用。按对象依赖关系确定执行顺序。
 
-VIEW    1       0       1       Views are fully supported but can use specific functions.
+[source,bash]
+----
+ora2pg -c ora2pg.conf >ddl.log 2>&1
+ls -1 *.sql
+----
 
--------------------------------------------------------------------------------
+.SH 示例生成的 8 个脚本
+[%collapsible]
+====
 
-Total   291     0       17.10   17.10 cost migration units means approximatively 1 man-day(s). The migration unit was set to 5 minute(s)
-------------------------------------------------------------------------------
-Migration level : A-1
--------------------------------------------------------------------------------
-Migration levels:
+[listing]
+----
+CONSTRAINTS_sh.sql
+FKEYS_sh.sql
+FTS_INDEXES_sh.sql
+INDEXES_sh.sql
+MVIEW_sh.sql
+PARTITION_sh.sql
+TABLE_sh.sql
+VIEW_sh.sql
+----
 
-    A - Migration that might be run automatically
+保留原文件。第 4 章会根据源库分区和约束状态，从中生成两个调整后的脚本。
 
-    B - Migration with code rewrite and a human-days cost up to 5 days
+====
 
-    C - Migration with code rewrite and a human-days cost above 5 days
+[#migration-copy]
+==== 导出表数据
 
-Technical levels:
+沿用导出对象定义时的 `ora2pg.conf`。`-t COPY` 和 `-o "$DATA"` 只在本次执行时覆盖 `TYPE` 和 `OUTPUT`。
 
-    1 = trivial: no stored functions and no triggers
+`COPY` 以 PostgreSQL 的 COPY 格式导出表数据，默认导出指定 Schema 下符合条件的普通表和分区表中的数据。分区表的数据随表导出，无需再指定 `PARTITION`。视图和物化视图的查询结果默认不导出。如需将这些结果作为表数据导出，可分别配置 `VIEW_AS_TABLE` 和 `MVIEW_AS_TABLE`。
 
-    2 = easy: no stored functions but with triggers, no manual rewriting
+使用 `ALLOW` 或 `EXCLUDE` 限定表，使用 `WHERE` 筛选行。只导出部分数据时，确认引用的父表记录也在目标库中，并在验证时对源库使用相同的筛选条件。
 
-    3 = simple: stored functions and/or triggers, no manual rewriting
+确认备份完成，停止相关业务写入和结构变更后，再执行最终导出。检查命令退出状态、`copy.log` 中的错误和导出行数，并记录数据文件大小。
 
-    4 = manual: no stored functions but with triggers or views with code rewriting
+[source,bash]
+----
+ora2pg -c ora2pg.conf -t COPY -o "$DATA" >copy.log 2>&1
+wc -c "$DATA"
+----
 
-    5 = difficult: stored functions and/or triggers with code rewriting
+.SH 示例的导出范围和耗时
+[%collapsible]
+====
 
--------------------------------------------------------------------------------
-```
+只导出 `SALES` 和 `COSTS` 时，可在命令中添加 `-a SALES,COSTS`。演练时导出了全部 9 张业务表，以下命令与上面的导出命令等效，无需重复执行。
 
-==== **导出SH表构**
+[source,bash]
+----
+ora2pg -c ora2pg.conf -t COPY -o sh_data.sql >copy.log 2>&1
+wc -c sh_data.sql
+----
 
-```
-#  ora2pg  -c ora2pg.conf              
-[========================>] 11/11 tables (100.0%) end of scanning.                       
+导出日志末尾和 `wc` 的输出如下，已省略分区进度。
 
-[========================>] 12/12 tables (100.0%) end of table export.              
+[listing]
+----
+1063384/1063384 total rows (100.0%) - (14 sec., avg: 75956 recs/sec).
+55727855 sh_data.sql
+----
 
-[========================>] 1/1 views (100.0%) end of output.        
+日志中的 14 秒仅为本次数据导出耗时。
 
-[========================>] 0/0 sequences (100.0%) end of output.
+====
 
-[========================>] 0/0 procedures (100.0%) end of procedures export.
+[#migration-database]
+=== 准备目标数据库
 
-[========================>] 0/0 triggers (100.0%) end of output.            
+在 IvorySQL 中选择或创建目标数据库，确认编码与迁移方案一致。若需新建数据库，可使用 `createdb -T template0 -E UTF8 数据库名`。使用管理账号连接目标库，检查数据库版本、集群模式和当前会话模式。
 
-[========================>] 0/0 functions (100.0%) end of functions export.
+[source,sql]
+----
+SELECT version();
+SHOW ivorysql.database_mode;
+SHOW ivorysql.compatible_mode;
+----
 
-[========================>] 0/0 packages (100.0%) end of output.          
+若集群或会话未处于 `pg` 模式，请先核对目标实例和连接设置，再继续操作。根据脚本中的 `CREATE SCHEMA`、对象所有者和扩展依赖，创建所需角色并授予必要权限。如果已有同名 Schema 或对象，先核对定义、所有者和已有数据，避免重复创建或装载。
 
-[========================>] 56/56 partitions (100.0%) end of output.               
+.SH 示例的目标库、角色和扩展
+[%collapsible]
+====
 
-[========================>] 0/0 types (100.0%) end of output.      
+在 Ubuntu 主机上使用管理账号 `ivorysql` 操作。本例使用 `PGHOST=$R`、`PGPORT=15432`，在新实例中创建空库和角色。
 
-[========================>] 2/2 materialized views (100.0%) end of output.                
-[========================>] 0/0 dblink (100.0%) end of output.           
+[source,bash]
+----
+createdb -T template0 -E UTF8 orcl
+psql -X -v ON_ERROR_STOP=1 -U ivorysql -d orcl
+----
 
-[========================>] 0/0 synonyms (100.0%) end of output.
+[source,sql]
+----
+SELECT version();
+SHOW ivorysql.database_mode;
+SHOW ivorysql.compatible_mode;
+CREATE ROLE sh LOGIN;
+GRANT CREATE ON DATABASE orcl TO sh;
+CREATE EXTENSION btree_gin;
+CREATE EXTENSION unaccent;
+----
 
-[========================>] 2/2 directory (100.0%) end of output.        
+本次 `version()` 输出开头为 `PostgreSQL 19.0 (IvorySQL 6.0)`，集群和会话模式均为 `pg`。`btree_gin` 支持本次转换出的 GIN 索引，`unaccent` 用于全文检索。`TABLE_sh.sql` 会创建 `sh` Schema，角色和 Schema 都只需创建一次。
 
-Fixing function calls in output files.... 
-```
+用 `\q` 退出管理会话，再用 `sh` 确认连接。
 
-==== **导出SH用户数据**
+[source,bash]
+----
+psql -XAt -U sh -d orcl -c "SELECT current_database(), current_user,
+ current_setting('ivorysql.compatible_mode'), current_setting('server_encoding');"
+----
 
-配置ora2pg.conf 的TYPE 为COPY 或 INSERT
+[listing]
+----
+orcl|sh|pg|UTF8
+----
 
-```
-# cp ora2pg.conf sh_data.conf
+====
 
-# vi sh_data.conf
+[#migration-import]
+== 将对象和数据导入 IvorySQL
 
-ORACLE_HOME     /opt/oracle/product/19c/dbhome_1
+使用 `psql` 连接目标数据库。先创建表和装载数据所需的分区，再装载数据，最后补建约束、索引并刷新物化视图。视图、函数等对象的创建顺序取决于它们引用的对象。只执行迁移范围内且已核对的脚本。
 
-ORACLE_DSN      dbi:Oracle:host=localhost;sid=ORCLCDB;port=1521
+以下命令沿用第 3 章的工作目录和文件名。将 `PGHOST`、`PGPORT`、`PGDATABASE` 和 `PGUSER` 分别设为目标主机或套接字目录、端口、数据库名和导入角色，确认实际连接的数据库、角色和当前 Schema。若脚本没有指定 Schema，请检查 `search_path`，避免将对象创建到其他 Schema 中。
 
-ORACLE_USER     system
+[source,bash]
+----
+cd "$R/run"
+psql -X -v ON_ERROR_STOP=1 -c 'SELECT current_database(), current_user, current_schema();'
+----
 
-ORACLE_PWD      oracle
+`-X` 让 `psql` 忽略个人启动文件，`ON_ERROR_STOP=1` 使脚本遇错即停。对允许在同一事务中执行且不自行控制事务的结构脚本，可加 `-1`，使整份脚本在出错时回滚。重试前先查明哪些步骤已提交。
 
-SCHEMA          SH
+.SH 示例的导入连接
+[%collapsible]
+====
 
-EXPORT_SCHEMA  1
+使用第 3.1 节的私有套接字和端口，以 `sh` 角色导入。运行上面的连接检查前，先在 Bash 中设置目标数据库和角色。
 
-DISABLE_UNLOGGED  1
+[source,bash]
+----
+cd "$R/run"
+export PGDATABASE=orcl PGUSER=sh
+----
 
-SKIP  fkeys ukeys checks
+`sh` 直接拥有导入的业务对象，因此本例无需执行额外的授权脚本。
 
-TYPE           COPY
-
-NLS_LANG    AMERICAN_AMERICA.UTF8
-
-OUTPUT     sh_data.sql
-```
-
-导出数据
-
-```
-# ora2pg  -c sh_data.conf
-
-[========================>] 11/11 tables (100.0%) end of scanning.                       
-
-[========================>] 5/5 rows (100.0%) Table CHANNELS (5 recs/sec)
-
-[>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
-
-[>                        ]     0/82112 rows (0.0%) Table COSTS_1995 (0 recs/sec)                       
-
-[>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
-
-[>                        ]     0/82112 rows (0.0%) Table COSTS_H1_1997 (0 recs/sec)     
-
-[>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
-
-[>                        ]     0/82112 rows (0.0%) Table COSTS_1996 (0 recs/sec)        
-
-[>                        ]       5/1063384 total rows (0.0%) - (0 sec., avg: 5 recs/sec).
-
-……………………………………………………………
-
-[========================>] 4500/4500 rows (100.0%) Table SUPPLEMENTARY_DEMOGRAPHICS (4500 recs/sec)          
-
-[=======================> ] 1061558/1063384 total rows (99.8%) - (45 sec., avg: 23590 recs/sec).   
-
-[========================>] 1826/1826 rows (100.0%) Table TIMES (1826 recs/sec)                               
-
-[========================>] 1063384/1063384 total rows (100.0%) - (45 sec., avg: 23630 recs/sec).
-
-[========================>] 1063384/1063384 rows (100.0%) on total estimated data (45 sec., avg: 23630 recs/sec)
-
-Fixing function calls in output files...
-```
-
-查看导出的文件：   
-
-```
-[root@test01 ora2pg]# ls -lrt *.sql
-
--rw-r--r-- 1 root root 15716 Jul  2 21:21 TABLE_sh.sql
-
--rw-r--r-- 1 root root   858 Jul  2 21:21 VIEW_sh.sql
-
--rw-r--r-- 1 root root  2026 Jul  2 21:21 TABLESPACE_sh.sql
-
--rw-r--r-- 1 root root   345 Jul  2 21:21 SEQUENCE_sh.sql
-
--rw-r--r-- 1 root root  2382 Jul  2 21:21 GRANT_sh.sql
-
--rw-r--r-- 1 root root   344 Jul  2 21:21 TRIGGER_sh.sql
-
--rw-r--r-- 1 root root   346 Jul  2 21:21 PROCEDURE_sh.sql
-
--rw-r--r-- 1 root root   344 Jul  2 21:21 PACKAGE_sh.sql
-
--rw-r--r-- 1 root root   345 Jul  2 21:21 FUNCTION_sh.sql
-
--rw-r--r-- 1 root root  6771 Jul  2 21:21 PARTITION_sh.sql
-
--rw-r--r-- 1 root root   341 Jul  2 21:21 TYPE_sh.sql
-
--rw-r--r-- 1 root root   342 Jul  2 21:21 QUERY_sh.sql
-
--rw-r--r-- 1 root root   950 Jul  2 21:21 MVIEW_sh.sql
-
--rw-r--r-- 1 root root   344 Jul  2 21:21 SYNONYM_sh.sql
-
--rw-r--r-- 1 root root   926 Jul  2 21:21 DIRECTORY_sh.sql
-
--rw-r--r-- 1 root root   343 Jul  2 21:21 DBLINK_sh.sql
-
--rw-r--r-- 1 root root 55281235 Jul  2 17:11 sh_data.sql
-
- 
-```
-
-以同样的方法分别导出HR，SCOTT用户数据。
-
-=== 在IvorySQL环境中创建orcl库
-
-创建ORCL 数据库
-
-```
-# su - ivorysql  
-
-Last login: Tue Jul  2 20:04:30 CST 2019 on pts/3
-
-$ createdb orcl
-
-$ psql
-
-psql (18.0)
-
-Type "help" for help.
-
- 
-
-ivorysql=# \l
-
-                                             List of databases
-   Name    |  Owner   | Encoding  | Collate | Ctype | ICU Locale | Locale Provider |   Access privileges
------------+----------+-----------+---------+-------+------------+-----------------+-----------------------
- ivorysql  | ivorysql | SQL_ASCII | C       | C     |            | libc            |
- orcl      | ivorysql | SQL_ASCII | C       | C     |            | libc            |
- postgres  | ivorysql | SQL_ASCII | C       | C     |            | libc            |
- template0 | ivorysql | SQL_ASCII | C       | C     |            | libc            | =c/ivorysql          +
-           |          |           |         |       |            |                 | ivorysql=CTc/ivorysql
- template1 | ivorysql | SQL_ASCII | C       | C     |            | libc            | =c/ivorysql          +
-           |          |           |         |       |            |                 | ivorysql=CTc/ivorysql
-
-(5 rows)
-
-ivorysql=#
-```
-
- 创建SH,HR,SCOTT 用户：
-
-```
-$ psql orcl
-
-psql (18.0)
-
-Type "help" for help.
-
-orcl=#
-
-orcl=# create user sh with password 'sh';
-
-CREATE ROLE 
-```
-
-== 迁移门户
+====
 
 === 导入表结构
 
-由于有物化视图，在TABLE_sh.sql 里包含了物化视图的索引，会创建失败。需先创建表，在创建物化视图，最后创建索引。
+检查建表脚本中的 Schema、列类型、默认值和约束。若表定义引用了自定义类型、函数或序列，先创建这些依赖对象。以下命令适用于第 3 章所示的多类型导出配置。
 
-取消物化视图索引，后面单独创建：
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f "TABLE_$DDL" >table.log
+----
 
-```
-CREATE INDEX fw_psc_s_mv_chan_bix ON fweek_pscat_sales_mv (channel_id);
+核对建表日志和目标库中的表清单。分区父表与子分区应分别统计。
 
-CREATE INDEX fw_psc_s_mv_promo_bix ON fweek_pscat_sales_mv (promo_id);
+.SH 示例的建表结果
+[%collapsible]
+====
 
-CREATE INDEX fw_psc_s_mv_subcat_bix ON fweek_pscat_sales_mv (prod_subcategory);
+当 `DDL=sh.sql` 时，上述命令读取 `TABLE_sh.sql`。可用 `grep -c '^CREATE TABLE' table.log` 统计成功建表的条数。示例共创建 9 张表，其中 `sales` 和 `costs` 是按 `time_id` 分区的父表。
 
-CREATE INDEX fw_psc_s_mv_wd_bix ON fweek_pscat_sales_mv (week_ending_day);
-
-CREATE TEXT SEARCH CONFIGURATION en (COPY = pg_catalog.english);
-ALTER TEXT SEARCH CONFIGURATION en ALTER MAPPING FOR hword, hword_part, word WITH unaccent, english_stem;
-```
-
-```
-psql orcl  -f  tab.sql
-
-ALTER TABLE PARTITION sh.sales OWNER TO sh;
-COMMENT
-COMMENT
-COMMENT
-COMMENT
-COMMENT
-COMMENT
-COMMENT
-ALTER TABLE
-ALTER TABLE
-ALTER TABLE
-………………………………
-```
+====
 
 === 给对象授权
 
-```
-cat psql orcl  -f  GRANT_sh.sql
-CREATE USER SH WITH PASSWORD 'change_my_secret' LOGIN;
-ALTER TABLE sh.fweek_pscat_sales_mv OWNER TO sh;
-GRANT ALL ON  sh.fweek_pscat_sales_mv TO sh;
-```
+按目标库的角色分工核对对象所有者及访问权限。导入角色应能在目标 Schema 中创建对象。应用角色通常需要 Schema 的使用权限，以及相应的表、视图和序列权限。应在对象创建后按需授权，并使用应用账号验证。
+
+如果导出了 `GRANT` 脚本，执行前应核对 Oracle 用户、角色和 IvorySQL 角色的对应关系。以对象所有者导入时，无需为其重复创建角色。
 
 === 导入物化视图结构
 
-物化视图需要相关查询权限,所以导入权限,注意这里要跟上用户
+确认物化视图引用的表、视图和函数已经创建。若还未装载基表数据，可将物化视图的创建推迟到装载后，也可先创建结构，再在装载后刷新。脚本未限定 Schema 时，先检查当前 Schema。
 
-```
-$  psql orcl sh -f  MVIEW_sh.sql  
+[source,bash]
+----
+psql -XAt -c 'SELECT current_schema();'
+psql -X -v ON_ERROR_STOP=1 -1 -f "MVIEW_$DDL"
+----
+
+.SH 示例中物化视图为何返回 0 行
+[%collapsible]
+====
+
+确认当前 Schema 为 `sh` 后，执行 `MVIEW_sh.sql`。脚本创建了两个物化视图和四个索引。
+
+[listing]
+----
 SELECT 0
 SELECT 0
 CREATE INDEX
-CREATE INDEX
-CREATE INDEX
-CREATE INDEX
-```
+...（另 3 条 CREATE INDEX）
+----
+
+此时基表为空。第 4.6 节装载数据后必须刷新两个物化视图。
+
+====
 
 === 导入视图
 
-```
-$  psql orcl  -f  VIEW_sh.sql
-SET
-SET
-SET
-CREATE VIEW
+检查视图定义中的对象引用、函数和类型转换。若物化视图依赖普通视图，应先导入普通视图。视图之间存在依赖时，先创建被引用的视图。
 
-```
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f "VIEW_$DDL"
+----
+
+`CREATE VIEW` 表示定义已创建。装载基表数据后，还需按相同条件比较两端视图的查询结果。
 
 === 导入分区表
 
-```
-$  psql orcl  -f  PARTITION_sh.sql
-SET
-SET
-SET
-CREATE TABLE
-CREATE TABLE
-CREATE TABLE
-CREATE TABLE
-CREATE TABLE
-CREATE TABLE
-…………………………
-```
+分区表的父表由建表脚本创建。装载数据前，逐表核对分区键、分区方式、边界、默认分区和分区数量，确认所有待导入的记录都有对应的分区。若导出脚本有误，在副本中修正并重新核对。
 
+脚本与源库定义一致时，可直接导入。若已修正脚本，请改用修正后的文件，只执行一次。复现 SH 示例时，跳过下面的命令，按本节末尾的示例处理。
+
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f "PARTITION_$DDL" >partitions.log
+----
+
+.SH 示例中如何修正两条缺少表名的分区语句
+[%collapsible]
+====
+
+SH 演练使用以下步骤替代上面的直接导入命令。过滤条件仅适用于此处展示的两条错误语句。源库有默认分区时，应保留其语义并补全定义。
+
+在本次 SH 数据集中，`COSTS` 和 `SALES` 各有 28 个范围分区，最后一个分区的上界均为 2004-01-01，源端没有默认分区。本次 Ora2Pg 24.0 额外生成了两条缺少表名的语句，直接执行会在 `DEFAULT` 处报语法错误。
+
+.错误示例，请勿执行
+[source,sql]
+----
+CREATE TABLE  PARTITION OF costs DEFAULT;
+CREATE TABLE  PARTITION OF sales DEFAULT;
+----
+
+在 Oracle 的 SH 会话中检查最后一个分区的上界。
+
+[source,sql]
+----
+SELECT table_name, partition_position, high_value
+FROM user_tab_partitions
+WHERE table_name IN ('COSTS','SALES') AND partition_position = 28;
+----
+
+确认源端分区边界后，回到 Ubuntu 终端，仅过滤这两条语句。保留原文件，使用新文件导入。
+
+[source,bash]
+----
+sed -E '/^CREATE TABLE +PARTITION OF (costs|sales) DEFAULT;$/d' \
+  PARTITION_sh.sql > partitions.sql
+grep -c '^CREATE TABLE ' partitions.sql
+----
+
+确认计数为 `56` 后执行导入。
+
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f partitions.sql >partitions.log
+grep -c '^CREATE TABLE' partitions.log
+----
+
+两次计数均为 `56`。如果实际分区数与源库不符，先检查分区脚本，再装载数据。
+
+====
+
+[#migration-load]
 === 导入数据
 
-```
-$  psql orcl   -f   sh_data.sql
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 0
-SET
-COPY 4500
-SET
-COPY 1826
-COMMIT
-```
+确认目标表可以接收数据，并检查数据脚本是否自行管理事务。以下命令适用于 `COPY` 导出的 SQL 文件。导入成功后，从日志汇总写入行数，再按表核对源端和目标端的实际行数。
 
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -f "$DATA" >load_pg.log &&
+  awk '/^COPY /{n+=$2} END{print n}' load_pg.log
+----
+
+如果导入中断，先检查错误位置、事务提交情况和目标表中的数据，再确定重试范围。直接重放已提交的脚本可能导致重复数据。
+
+.SH 示例的装载结果
+[%collapsible]
+====
+
+数据文件 `sh_data.sql` 包含 `BEGIN` 和 `COMMIT`。日志中 152 条 `COPY` 结果合计写入 1,063,384 行。
+
+====
+
+[discrete]
+==== 恢复约束和索引
+
+核对源库中约束的启用和验证状态。以下查询列出 Oracle 当前用户下已禁用的主键和外键。
+
+[source,sql]
+----
+SELECT table_name, constraint_name
+FROM user_constraints
+WHERE status = 'DISABLED' AND constraint_type IN ('P','R')
+ORDER BY table_name, constraint_name;
+----
+
+在脚本中核对禁用约束的处理方式，并检查索引方法、操作符类及扩展是否可用。先创建主键或唯一键，再创建引用它们的外键。
+
+仅执行已生成且审核通过的脚本。若已修改脚本，请换成副本的文件名。复现 SH 示例时，跳过这组命令，按下方示例操作。
+
+[source,bash]
+----
+psql -X -v ON_ERROR_STOP=1 -1 -f "CONSTRAINTS_$DDL"
+psql -X -v ON_ERROR_STOP=1 -1 -f "FKEYS_$DDL"
+psql -X -v ON_ERROR_STOP=1 -1 -f "INDEXES_$DDL"
+psql -X -v ON_ERROR_STOP=1 -1 -f "FTS_INDEXES_$DDL"
+----
+
+.SH 示例中如何筛选外键并创建索引
+[%collapsible]
+====
+
+以下是 SH 源库中处于禁用状态的约束。
+
+[cols="5,6",options="header"]
+|===
+|表 |源端禁用的约束
+|COSTS |COSTS_CHANNEL_FK、COSTS_PROMO_FK
+|SUPPLEMENTARY_DEMOGRAPHICS |SUPP_DEMO_PK
+|===
+
+本次主键脚本未包含 `SUPP_DEMO_PK`，外键脚本却包含了两条禁用的外键。按源端启用状态过滤后再执行。以下操作回到 Ubuntu 终端。
+
+[source,bash]
+----
+sed -E '/ADD CONSTRAINT costs_(channel|promo)_fk /d' \
+  FKEYS_sh.sql > foreign_keys.sql
+grep -c 'FOREIGN KEY' foreign_keys.sql
+----
+
+确认剩余 8 条外键，再依次执行下列脚本。
+
+[source,bash]
+----
+(
+  set -e
+  for f in CONSTRAINTS_sh.sql foreign_keys.sql INDEXES_sh.sql FTS_INDEXES_sh.sql; do
+    psql -X -v ON_ERROR_STOP=1 -1 -f "$f" >"$f.log"
+  done
+)
+----
+
+确认全部脚本成功。本次建立 6 个主键、8 个外键、13 个普通或 GIN 索引和 1 个全文索引。`unaccent` 已安装，脚本提示跳过属于预期行为。
+
+====
+
+[discrete]
+==== 刷新物化视图并更新统计信息
+
+检查目标库中尚未验证的约束。对于应覆盖存量数据的约束，先处理不符合约束的记录，再执行 `ALTER TABLE ... VALIDATE CONSTRAINT`。按依赖顺序刷新提前创建的物化视图，最后对已装载的表和物化视图执行 `ANALYZE`，更新优化器统计信息。
+
+.SH 示例的装载后处理脚本
+[%collapsible]
+====
+
+导出的 `customers_country_fk` 带有 `NOT VALID`。先验证已有数据，再刷新物化视图。以下语句在目标库 `orcl` 中执行，可将其保存为 `post.sql`，再执行 `psql -X -v ON_ERROR_STOP=1 -f post.sql`。
+
+[source,sql]
+----
+ALTER TABLE sh.customers VALIDATE CONSTRAINT customers_country_fk;
+REFRESH MATERIALIZED VIEW sh.cal_month_sales_mv;
+REFRESH MATERIALIZED VIEW sh.fweek_pscat_sales_mv;
+ANALYZE sh.channels, sh.costs, sh.countries, sh.customers, sh.products,
+        sh.promotions, sh.sales, sh.supplementary_demographics, sh.times,
+        sh.cal_month_sales_mv, sh.fweek_pscat_sales_mv;
+----
+
+本次两条刷新语句均返回 `REFRESH MATERIALIZED VIEW`，随后 `ANALYZE` 成功完成。
+
+====
+
+[#migration-verify]
 == 数据验证
 
-源库,目标端抽取部份对象对比：
+按迁移前确定的范围和验收标准核对两端。先检查对象和行数，再比较业务汇总值和明细数据。排查并记录差异后，使用实际应用账号验证权限、业务流程和性能。验证完成前保持源数据稳定。
 
-```
-SYS@PROD1>select count(*) from sh.products;
-  COUNT(*)
-----------
-        72
+=== 核对行数和业务汇总值
 
-orcl=#  select count(*) from sh.products;
- count
--------
-    72
-(1 row)
----------------------------------------------------------------------------
+将 `schema_name.table_name` 换成实际的 Schema 和表名，在两端逐表执行 `SELECT COUNT(*) FROM schema_name.table_name`。若导出时筛选了行，源端计数也应使用相同条件。分区表可以先核对全表，再按分区定位差异。统计总行数时避免重复计入父表和分区。
 
-SYS@PROD1>select count(*) from sh.channels;
+选择业务上有意义的指标，例如按月汇总的订单金额、各仓库的库存数量。两端应采用相同的分组条件、时间范围和精度。视图应与源端对应视图比较，物化视图还需确认刷新时间。
 
-  COUNT(*)
+.SH 示例的行数和销售额核对结果
+[%collapsible]
+=====
 
-----------
+分别以 Oracle 的 `SH` 用户和 IvorySQL 的 `sh` 角色执行相同的查询。先核对各表的行数，再比较视图和物化视图的结果。以下查询也可以保存为 `rowcheck.sql`。
 
-         5
+.核对行数和汇总值的 SQL
+[%collapsible]
+====
 
-orcl=#   select count(*) from sh.channels;
- count
--------
+[source,sql]
+----
+SELECT 'channels' AS object_name, count(*) AS n FROM sh.channels
+UNION ALL SELECT 'costs', count(*) FROM sh.costs
+UNION ALL SELECT 'countries', count(*) FROM sh.countries
+UNION ALL SELECT 'customers', count(*) FROM sh.customers
+UNION ALL SELECT 'products', count(*) FROM sh.products
+UNION ALL SELECT 'promotions', count(*) FROM sh.promotions
+UNION ALL SELECT 'sales', count(*) FROM sh.sales
+UNION ALL SELECT 'supplementary_demographics', count(*) FROM sh.supplementary_demographics
+UNION ALL SELECT 'times', count(*) FROM sh.times
+UNION ALL SELECT 'profits', count(*) FROM sh.profits
+UNION ALL SELECT 'cal_month_sales_mv', count(*) FROM sh.cal_month_sales_mv
+UNION ALL SELECT 'fweek_pscat_sales_mv', count(*) FROM sh.fweek_pscat_sales_mv
+ORDER BY 1;
+SELECT channel_id, count(*) AS n, sum(quantity_sold) AS qty, sum(amount_sold) AS amt
+FROM sh.sales GROUP BY channel_id ORDER BY channel_id;
+SELECT COUNT(*) AS n, SUM(quantity_sold) AS qty, SUM(amount_sold) AS amt FROM sh.sales;
+SELECT COUNT(*) AS n, SUM(unit_cost) AS total_cost, SUM(unit_price) AS total_price FROM sh.costs;
+----
 
-     5
+====
 
-(1 row)
+下表摘录了两端的实测结果。完整比对结果见 <<migration-compare,逐列比对>>。
 
---------------------------------------------------------------------------
+[cols="6,>2,>2",options="header"]
+|===
+|对象 |Oracle |IvorySQL
+|9 张业务表合计 |1,063,384 |1,063,384
+|其中 SALES |918,843 |918,843
+|其中 COSTS |82,112 |82,112
+|视图 PROFITS |916,039 |916,039
+|物化视图 CAL_MONTH_SALES_MV |48 |48
+|物化视图 FWEEK_PSCAT_SALES_MV |11,266 |11,266
+|===
 
-SYS@PROD1>select count(*) from sh.customers ;
+`PROFITS` 只返回能匹配成本记录的销售明细，因此应与源端同名视图对比。物化视图若仍为 0 行，请检查第 4.6 节的刷新步骤。
 
-  COUNT(*)
-----------
+按销售渠道核对金额和行数。
 
-     55500
-orcl=# select count(*) from sh.customers ;
- count
--------
- 55500
-(1 row)
-```
+[source,sql]
+----
+SELECT channel_id, COUNT(*) AS n, SUM(amount_sold) AS amt
+FROM sh.sales
+GROUP BY channel_id
+ORDER BY channel_id;
+----
 
+两端结果一致。下表统一保留两位小数，合计来自全表查询。
+
+[cols="2,>3,>4",options="header"]
+|===
+|渠道 |行数 |销售额
+|2 |258,025 |26,346,342.32
+|3 |540,328 |57,875,260.60
+|4 |118,416 |13,706,802.03
+|9 |2,074 |277,426.26
+|合计 |918,843 |98,205,831.21
+|===
+
+=====
+
+=== 使用 Ora2Pg 验证
+
+将导出配置复制为 `check.conf`，保留与导出一致的源库连接和对象范围。在副本中追加目标库连接信息，替换所有占位符。将验证配置与导出配置分开，避免后续文件导出误用目标库连接。
+
+[source,bash]
+----
+cp ora2pg.conf check.conf
+----
+
+[source,ini]
+----
+PG_DSN    dbi:Pg:dbname=<目标数据库>;host=<目标主机或套接字目录>;port=<端口>
+PG_USER   <校验角色>
+PG_SCHEMA <目标Schema>
+----
+
+使用有权读取两端数据的账号。运行 `TEST_COUNT` 比较表行数，`TEST_VIEW` 比较视图返回的行数，`TEST` 检查对象统计。按提示输入密码，避免在命令行中写入真实密码。
+
+[source,bash]
+----
+ora2pg -c check.conf -t TEST_COUNT
+ora2pg -c check.conf -t TEST_VIEW
+ora2pg -c check.conf -t TEST
+----
+
+检查各项结果和差异明细。对于部分导出、列转换或目标对象改名的情况，还应使用与迁移规则一致的查询复核。
+
+.SH 示例的校验配置和输出
+[%collapsible]
+====
+
+示例保留原导出配置，另建 `sh_test.conf`。私有套接字使用本地信任认证，命令中的 `unused_for_socket` 仅用于跳过工具的交互提示。
+
+[source,bash]
+----
+cp ora2pg.conf sh_test.conf
+cat >>sh_test.conf <<EOF
+PG_DSN dbi:Pg:dbname=orcl;host=$R;port=15432
+PG_USER sh
+PG_SCHEMA sh
+EOF
+ora2pg -c sh_test.conf -t TEST_COUNT --pg_pwd unused_for_socket > TEST_COUNT.log 2>&1
+ora2pg -c sh_test.conf -t TEST_VIEW --pg_pwd unused_for_socket > TEST_VIEW.log 2>&1
+ora2pg -c sh_test.conf -t TEST --pg_pwd unused_for_socket > TEST.log 2>&1
+grep '^DIFF:' TEST.log
+----
+
+本次 `TEST_COUNT` 和 `TEST_VIEW` 输出节选如下。工具用 `POSTGRES` 标记 IvorySQL 目标端。
+
+[listing]
+----
+ORACLEDB:SALES:918843
+POSTGRES:sh.sales:918843
+...
+OK, Oracle and PostgreSQL have the same number of rows.
+
+ORACLEDB:profits:916039
+POSTGRES:profits:916039
+----
+
+====
+
+=== 复核结构差异
+
+即使命令成功退出，报告中也可能出现 `DIFF`。先按对象名称和定义定位差异，再检查两端的统计范围。特别注意分区父表和子表是否重复计数、禁用约束是否导入，以及工具是否计入扩展或其他 Schema 中的对象。
+
+对确实缺失的对象，修正脚本并重新验证。对有意调整的对象，记录源端定义、目标端处理方式及其对应用的影响。
+
+.SH 示例的 11 条差异及复核过程
+[%collapsible]
+=====
+
+`TEST` 返回成功退出码，但 `TEST.log` 中包含 11 条 `DIFF`。请查看报告内容，不能只看退出码。
+
+[cols="3,>1,6",options="header"]
+|===
+|差异项 |条数 |复核结果
+|非空列 |9 |两端均为 110 列，列名一致
+|COSTS 外键 |1 |两端均启用 2 条
+|函数 |1 |目标端多出 3 个辅助函数
+|===
+
+**非空列**　Ora2Pg 24.0 在源端叠加了列属性和非空检查约束，在目标端又遗漏了分区父表。例如，工具把 `SALES` 的非空列数报为源端 14、目标端 0。直接查两端数据字典，实际均为 7 列。
+
+**COSTS 外键**　Oracle 共 4 条，其中 2 条禁用。目标端只创建源端启用的 2 条。
+
+**函数**　源端 SH 没有函数。目标端的 `sh.unaccent_immutable` 来自全文索引脚本，`sys.ora_deref_internal` 和 `sys.ora_set_next_rowid` 位于目标库的 `sys` Schema。
+
+分别执行以下查询，按表名和列名比对非空列清单。也可查阅 Ora2Pg 24.0 的 link:https://github.com/darold/ora2pg/blob/v24.0/lib/Ora2Pg.pm#L17919-L17965[非空列统计] 和 link:https://github.com/darold/ora2pg/blob/v24.0/lib/Ora2Pg.pm#L18550-L18582[函数统计] 代码。
+
+.核对两端非空列的 SQL
+[%collapsible]
+====
+
+在 Oracle 的 SQL*Plus 会话中执行。
+
+[source,sql]
+----
+set pages 0 feedback off lines 300
+SELECT LOWER(table_name||'.'||column_name) FROM user_tab_columns
+WHERE nullable='N' AND table_name IN (
+    'CHANNELS','COSTS','COUNTRIES','CUSTOMERS',
+    'PRODUCTS','PROMOTIONS','SALES','SUPPLEMENTARY_DEMOGRAPHICS','TIMES')
+ORDER BY 1;
+----
+
+在 IvorySQL 中执行。
+
+[source,sql]
+----
+SELECT c.relname||'.'||a.attname FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
+WHERE a.attnum>0 AND NOT a.attisdropped AND a.attnotnull
+  AND c.relkind IN ('r','p') AND NOT c.relispartition
+  AND c.relnamespace='sh'::regnamespace ORDER BY 1;
+----
+
+====
+
+在目标库中检查分区、约束和索引。
+
+.目标库结构核对 SQL
+[%collapsible]
+====
+
+[source,sql]
+----
+SELECT parent.relname AS name,count(*) AS partitions
+FROM pg_inherits i JOIN pg_class parent ON parent.oid=i.inhparent
+WHERE parent.oid IN ('sh.sales'::regclass,'sh.costs'::regclass)
+GROUP BY 1 ORDER BY 1;
+
+SELECT contype,convalidated,count(*) AS n FROM pg_constraint
+WHERE connamespace='sh'::regnamespace AND conparentid=0
+  AND contype IN ('p','f','u','c') GROUP BY 1,2 ORDER BY 1;
+SELECT indisvalid,count(*) AS n FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
+WHERE c.relnamespace='sh'::regnamespace AND NOT c.relispartition GROUP BY 1;
+SELECT relkind,count(*) FROM pg_class
+WHERE relnamespace='sh'::regnamespace AND NOT relispartition GROUP BY 1 ORDER BY 1;
+----
+
+====
+
+本次 `sales`、`costs` 各有 28 个分区，6 个主键和 8 个外键均已验证。排除分区子索引后，共有 24 个有效索引。本例中，Ora2Pg 将 Oracle 的位图索引和全文索引转换为 GIN 索引，仍需结合业务查询验证性能。
+
+=====
+
+[#migration-compare]
+=== 逐列比对
+
+行数和汇总值相同，仍可能有个别字段不一致。优先按主键或稳定的业务键匹配记录，逐列比较。没有唯一键时，可按全部比较列排序后核对，并保留重复行的出现次数。
+
+根据实际类型映射约定日期时间、时区和数值精度的比较方式。区分空值和有效值，避免通过舍入掩盖精度损失。大表可按主键范围或分区分批核对，记录差异所在的键值和列名。
+
+.SH 示例的逐列比对脚本和实测结果
+[%collapsible]
+=====
+
+以下脚本只适用于本例 SH 数据集。它读取两端全部列，将日期格式统一到秒，消除数值末尾无意义的零，再对各行排序比较，保留 NULL 和重复行。将脚本保存为 `$R/run/compare.pl`，沿用第 3 章的连接环境和 `ORA2PG_PASSWD`。运行时保证两端数据不变，并为排序预留临时空间。
+
+.逐列比对脚本 compare.pl
+[%collapsible]
+====
+
+[source,perl]
+----
+#!/usr/bin/env perl
+# SH v19.2: compare all columns and preserve duplicate counts.
+use strict;
+use warnings;
+use DBI;
+use File::Temp qw(tempdir);
+use File::Compare qw(compare);
+use Encode qw(encode_utf8);
+my $dir=tempdir(CLEANUP=>1);
+my $ora=DBI->connect($ENV{SH_DSN} || 'dbi:Oracle:host=127.0.0.1;service_name=FREEPDB1;port=11521',
+    'SH',$ENV{ORA2PG_PASSWD},{ RaiseError=>1, ora_charset=>'AL32UTF8' });
+my $pg=DBI->connect('dbi:Pg:dbname=orcl','sh',undef,{ RaiseError=>1,pg_enable_utf8=>1 });
+$ora->do(q{ALTER SESSION SET NLS_NUMERIC_CHARACTERS='.,'});
+$ENV{LC_ALL}='C';
+$|=1;
+my $bad=0;
+for my $table (qw(CHANNELS COSTS COUNTRIES CUSTOMERS PRODUCTS PROMOTIONS SALES SUPPLEMENTARY_DEMOGRAPHICS TIMES CAL_MONTH_SALES_MV FWEEK_PSCAT_SALES_MV PROFITS)) {
+    my $cols=$ora->selectall_arrayref('SELECT column_name,data_type FROM user_tab_columns WHERE table_name=? ORDER BY column_id',undef,$table);
+    die "$table: no columns" unless @$cols;
+    my @select=map { $_->[1] eq 'DATE' ? "to_char($_->[0],'YYYY-MM-DD HH24:MI:SS')" : $_->[0] } @$cols;
+    my @num=grep {$cols->[$_][1] eq 'NUMBER'} 0..$#$cols;
+    my $sql="SELECT ".join(',',@select)." FROM sh.$table";
+    my @counts;
+    for my $db ($ora,$pg) {
+        my $id=@counts;
+        my $st=$db->prepare($sql, $id ? {} : {ora_prefetch_rows=>5000});
+        $st->execute;
+        open(my $out,'|-','sort','-S','64M','-T',$dir,'-o',"$dir/$id") or die $!;
+        my $n=0;
+        while(my $r=$st->fetchrow_arrayref) {
+            for my $i (@num) {
+                next unless defined $r->[$i];
+                $r->[$i] =~ s/^(-?)\./${1}0./;
+                if ($r->[$i] =~ /\./) { $r->[$i] =~ s/0+$//; $r->[$i] =~ s/\.$//; }
+            }
+            my $line=join('',map {defined($_)?length($_).":".$_:"-:"} @$r);
+
+            print $out unpack('H*',encode_utf8($line)),"\n" or die $!;
+            ++$n;
+        }
+        close $out or die "sort failed";
+        $st->finish;
+        push @counts,$n;
+    }
+    my $diff=compare("$dir/0","$dir/1");
+    print join('|',$table,scalar @$cols,@counts,$diff?'DIFF':'OK'),"\n";
+    ++$bad if $diff;
+}
+exit($bad?1:0);
+----
+
+====
+
+在导出目录中执行以下命令。
+
+[source,bash]
+----
+cd "$R/run"
+perl compare.pl
+unset ORA2PG_PASSWD
+----
+
+以下结果依次列出对象名、列数、源端行数、目标端行数和比对结论。每个对象的结果均为 `OK`。
+
+[listing]
+----
+CHANNELS|6|5|5|OK
+COSTS|6|82112|82112|OK
+COUNTRIES|10|23|23|OK
+CUSTOMERS|23|55500|55500|OK
+PRODUCTS|22|72|72|OK
+PROMOTIONS|11|503|503|OK
+SALES|7|918843|918843|OK
+SUPPLEMENTARY_DEMOGRAPHICS|14|4500|4500|OK
+TIMES|38|1826|1826|OK
+CAL_MONTH_SALES_MV|2|48|48|OK
+FWEEK_PSCAT_SALES_MV|5|11266|11266|OK
+PROFITS|10|916039|916039|OK
+----
+
+本次还核对了销售和成本的月度汇总，以及两个物化视图的明细，合计 11,410 行，两端结果一致。
+
+.按月核对销售、成本及物化视图明细的 SQL
+[%collapsible]
+====
+
+[source,sql]
+----
+SELECT TO_CHAR(time_id,'YYYY-MM') AS ym,COUNT(*) AS n,SUM(quantity_sold) AS qty,SUM(amount_sold) AS amt
+FROM sh.sales
+GROUP BY TO_CHAR(time_id,'YYYY-MM') ORDER BY 1;
+SELECT TO_CHAR(time_id,'YYYY-MM') AS ym,COUNT(*) AS n,SUM(unit_cost) AS cost,SUM(unit_price) AS price
+FROM sh.costs
+GROUP BY TO_CHAR(time_id,'YYYY-MM') ORDER BY 1;
+SELECT calendar_month_desc,dollars FROM sh.cal_month_sales_mv ORDER BY 1;
+SELECT TO_CHAR(week_ending_day,'YYYY-MM-DD'),prod_subcategory,channel_id,promo_id,dollars
+FROM sh.fweek_pscat_sales_mv ORDER BY 1,2,3,4;
+----
+
+====
+
+使用同一批导出文件，在另一个空库中重复 <<migration-import,第 4 章>> 的步骤后，行数、汇总金额、结构统计和 12 个对象的逐列比对结果与首次一致。
+
+本次只验证 SH 示例数据和上述对象。生产切换前还需用实际应用账号检查权限、业务流程和性能。
+
+=====
+
+完成核对后，如已设置 `ORA2PG_PASSWD`，执行 `unset ORA2PG_PASSWD` 清除该环境变量。按项目要求保管导出文件、日志和验证记录。
+
+[#migration-template]
 == 生成迁移模板
 
-使用时，两个选项--project_base和--init_project向Ora2Pg表明他必须创建一个项目模板，其中包含工作树，配置文件和从Oracle数据库导出所有对象的脚本。 生成通用配置文件。 1.创建脚本export_schema.sh以自动执行所有导出。2.创建脚本import_all.sh以自动执行所有导入。例：
+需要为多个 Schema 分别管理配置、脚本和报告时，可在迁移开始前使用 Ora2Pg 创建项目目录。项目模板是可选工具，完成导入后无需再次运行模板中的导入脚本。
 
-```
-mkdir -p  /ora2pg/migration
+指定项目根目录和项目名称。下面以 `migration_project` 为例，使用前请确认该目录名可用。
 
-# ora2pg --project_base /ora2pg/migration/ --init_project test_project
-Creating project test_project.
-/ora2pg/migration//test_project/
-        schema/
-                dblinks/
-                directories/
-                functions/
-                grants/
-                mviews/
-                packages/
-                partitions/
-                procedures/
-                sequences/
-                synonyms/
-                tables/
-                tablespaces/
-                triggers/
-                types/
-                views/
-        sources/
-                functions/
-                mviews/
-                packages/
-                partitions/
-                procedures/
-                triggers/
-                types/
-                views/
-        data/
-        config/
-        reports/
-Generating generic configuration file
-Creating script export_schema.sh to automate all exports.
-Creating script import_all.sh to automate all imports.
-```
+[source,bash]
+----
+ora2pg --project_base "$R" --init_project migration_project
+ls -1 "$R/migration_project"
+----
+
+[listing]
+----
+config
+data
+export_schema.sh
+import_all.sh
+reports
+schema
+sources
+----
+
+`config/` 存放配置，`schema/` 按对象类型存放导出脚本，`data/` 和 `reports/` 分别存放数据和报告。`sources/` 用于保存源对象定义。
+
+`export_schema.sh` 和 `import_all.sh` 是通用模板。使用前先核对两端连接、对象范围和执行顺序，再将已验证的数据类型映射、分区处理、约束检查和物化视图刷新步骤纳入项目脚本。
+
+.停止 SH 演练环境中的临时实例
+[%collapsible]
+====
+
+仅在使用第 2.2 节和第 3.1 节创建的临时实例时执行。先确认 `PGDATA` 和容器名指向本次演练环境。
+
+[source,bash]
+----
+pg_ctl -D "$PGDATA" -m fast -w stop
+docker stop ivyguide-26ai
+----
+
+====
