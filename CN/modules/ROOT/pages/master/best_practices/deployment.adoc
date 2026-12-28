@@ -1,0 +1,43 @@
+= 部署与配置
+:sectnums:
+
+部署 IvorySQL 主备集群时，建议按各节点在业务高峰、滚动发布和故障切换期间可能承受的最大连接数规划容量。新旧应用实例同时运行或连接集中到新主库时，连接需求可能超过日常水平。
+
+读写分离还需考虑数据一致性。对于下单后立即查询订单等需要读取最新提交结果的请求，建议访问主库。允许一定复制延迟的查询可分配到备库。
+
+安装方式和主备搭建步骤见 xref:master/installation_guide.adoc[安装指南]和 xref:master/cluster_setup.adoc[集群搭建]。
+
+== 按峰值核算连接数
+
+假设订单服务平时有 6 个实例，每个实例的连接池上限为 15。滚动发布时新旧实例短暂共存，最多同时运行 8 个实例。此时仅订单服务就可能占用 120 个连接。还要计入定时任务、监控、其他服务及应急管理连接。按数据库节点分别计算，尤其要检查故障切换后连接是否集中到同一节点。
+
+[source,sql]
+----
+SELECT name, setting, unit, context, source, pending_restart
+FROM pg_settings
+WHERE name IN ('max_connections', 'reserved_connections',
+               'superuser_reserved_connections', 'shared_buffers',
+               'work_mem', 'maintenance_work_mem', 'max_wal_size')
+ORDER BY name;
+----
+
+普通应用的连接预算要扣除保留名额。若预算不足，先检查空闲连接和应用等待连接的时长，再决定是否缩小连接池或扩容。提高连接上限会让更多查询同时竞争内存和 CPU。
+
+`work_mem` 按排序等执行操作分配。一条查询可能包含多个排序或哈希节点，并行执行还会增加同时工作的进程数。遇到报表排序落盘时，先在测试事务中用 `SET LOCAL` 调整并复测，避免一次修改影响所有连接。
+
+变更前记录原值及来源。变更后用应用身份新建连接，核对实际值。若 `pending_restart` 为真，配置文件中的变更尚需重启。按原来源恢复配置后也要重新核对。
+
+== 验证读写路由
+
+[source,sql]
+----
+SELECT pg_is_in_recovery() AS in_recovery,
+       current_setting('transaction_read_only') AS read_only;
+----
+
+分别从读、写连接池执行。写连接应返回 `false` 和 `off`，还需验证应用角色的写权限。异步复制时，用户下单后立即查询详情可能在备库读不到刚提交的记录。需要立即读到自己写入的数据时，将该次读取送到主库。切换演练时重新建立连接并重复检查。详见 xref:master/cluster_setup.adoc[集群搭建]。
+
+== 相关实践
+
+* xref:master/best_practices/fundamentals.adoc[运行机制与会话管理]
+* xref:master/best_practices/analytics_extensions.adoc[分析扩展选型与验证]

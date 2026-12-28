@@ -1,0 +1,43 @@
+= SQL and PL/iSQL development
+:sectnums:
+
+In IvorySQL’s Oracle compatibility mode, empty-string storage affects null checks and counts. PL/iSQL package variables can also retain values across requests that share a database session.
+
+Decide whether the application needs to distinguish empty strings from NULL and verify queries with the values the application actually binds. Before returning a pooled connection, clear any package state that subsequent requests should not inherit.
+
+== Define what counts as an order note
+
+If an empty string means “submitted but empty” and NULL means “never submitted,” check whether storage preserves that distinction.
+
+Run the following statements in order in one IvorySQL 6.0 test session in Oracle compatibility mode.
+
+[source,sql]
+----
+SHOW ivorysql.enable_emptystring_to_null;
+CREATE TEMP TABLE bp_orders (order_id integer, note varchar(40));
+INSERT INTO bp_orders VALUES (1, NULL), (2, ''), (3, 'gift');
+SELECT COUNT(*) AS total, COUNT(note) AS with_note FROM bp_orders;
+SELECT order_id FROM bp_orders WHERE note IS NULL ORDER BY order_id;
+DROP TABLE bp_orders;
+----
+
+With the setting on, only one of the three orders has a non-null note. The second query returns 1 and 2. The note column alone can no longer distinguish these orders. If submission matters, record a separate submission time or status and repeat the test with the application's actual parameter bindings. See xref:master/oracle_compatibility/compat_empty_string_to_null.adoc[Empty strings and NULL].
+
+== Handle package state before returning a connection
+
+PL/iSQL package variables belong to the database session. Two successive requests on the same physical connection can share values. Pass request data such as order IDs as arguments where possible. For applications that rely on package variables, test pool cleanup as follows.
+
+. First create `reset_doc_pkg` using the example linked below. Use a dedicated pool with one physical connection. In request A, record `pg_backend_pid()` and change a test package variable from its default of 10 to 42.
+. Finish reading package cursors and commit or roll back the transaction as appropriate. Run the following call on that session before lending it to another request.
++
+[source,sql]
+----
+CALL DBMS_SESSION.RESET_PACKAGE();
+----
+. In request B, check the backend PID again. With the same PID, the first read should return 10. A different PID means the test did not exercise session reuse. If cleanup fails, discard the connection from the pool.
+
+The call clears all resettable packages in the current session. Each package initializes again on its next use. Application contexts persist and require separate cleanup. For the test package and verification queries, see xref:master/oracle_compatibility/compat_reset_package_api.adoc[Resetting packages].
+
+== Related practices
+
+* xref:master/best_practices/fundamentals.adoc[Sessions and execution]

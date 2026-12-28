@@ -1,0 +1,43 @@
+= Deployment and configuration
+:sectnums:
+
+Size each node in an IvorySQL primary and standby deployment for the highest connection demand expected during peak traffic, rolling releases and failover. Demand can rise when old and new application instances overlap or connections converge on a new primary.
+
+Route reads according to consistency requirements. Send requests that must see a recent commit, such as an order confirmation immediately after checkout, to the primary. Standbys can serve reads that tolerate replication lag.
+
+See the xref:master/installation_guide.adoc[Installation Guide] and xref:master/cluster_setup.adoc[Cluster Setup] for setup procedures.
+
+== Budget connections at peak load
+
+Suppose six order service instances each allow 15 pooled connections. A rolling release temporarily raises the instance count to eight. The service alone can then use 120 connections. Include scheduled jobs, monitoring, other applications and emergency administration. Calculate the budget per database node, especially when failover concentrates traffic on one node.
+
+[source,sql]
+----
+SELECT name, setting, unit, context, source, pending_restart
+FROM pg_settings
+WHERE name IN ('max_connections', 'reserved_connections',
+               'superuser_reserved_connections', 'shared_buffers',
+               'work_mem', 'maintenance_work_mem', 'max_wal_size')
+ORDER BY name;
+----
+
+Subtract reserved slots from the budget for ordinary clients. If the budget falls short, inspect idle connections and pool wait times before shrinking pools or adding capacity. Raising the limit allows more queries to compete for memory and CPU.
+
+Each sort or similar operation has its own memory budget. A query can contain multiple sorts and hashes, and parallel workers can increase concurrency further. If a report spills to disk, test a transaction-scoped `SET LOCAL` change before changing the global default.
+
+Record the original value and source. After a change, reconnect as the application role to verify effective values. A true `pending_restart` means a configuration file change awaits restart. Verify again after restoring settings at their original source.
+
+== Verify read and write routing
+
+[source,sql]
+----
+SELECT pg_is_in_recovery() AS in_recovery,
+       current_setting('transaction_read_only') AS read_only;
+----
+
+Run this through both pools. A write connection should return `false` and `off`. Also verify the role's write privileges. With asynchronous replication, a standby may not yet show a newly committed order. Route the immediate confirmation read to the primary when read-after-write consistency matters. Reconnect and repeat these checks during failover drills. See xref:master/cluster_setup.adoc[Cluster setup].
+
+== Related practices
+
+* xref:master/best_practices/fundamentals.adoc[Sessions and execution]
+* xref:master/best_practices/analytics_extensions.adoc[Choosing and validating analytics extensions]
