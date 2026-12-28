@@ -1,0 +1,43 @@
+= SQL 与 PL/iSQL 开发
+:sectnums:
+
+在 IvorySQL 的 Oracle 兼容模式下，空字符串的存储方式会影响 SQL 的判空和计数结果，PL/iSQL 包变量的值则可能在同一会话的多个请求之间保留。
+
+建议根据业务含义确定是否需要区分空字符串与 NULL，并使用应用实际传入的参数验证查询结果。使用连接池时，应在归还连接前清理不应由后续请求继承的包状态。
+
+== 明确“有备注”的统计口径
+
+如果空字符串表示“已填写但内容为空”，而 NULL 表示“未填写”，先确认数据库能否保留这一区别。
+
+以下示例在 IvorySQL 6.0 的 Oracle 兼容模式下执行。请在同一测试会话中依次执行各条语句。
+
+[source,sql]
+----
+SHOW ivorysql.enable_emptystring_to_null;
+CREATE TEMP TABLE bp_orders (order_id integer, note varchar(40));
+INSERT INTO bp_orders VALUES (1, NULL), (2, ''), (3, 'gift');
+SELECT COUNT(*) AS total, COUNT(note) AS with_note FROM bp_orders;
+SELECT order_id FROM bp_orders WHERE note IS NULL ORDER BY order_id;
+DROP TABLE bp_orders;
+----
+
+当参数为 `on` 时，三笔订单中只有一笔有非空备注，第二个查询返回 1 和 2。此时仅凭 note 已无法区分前两笔订单。若业务需要保留提交状态，建议单独记录提交时间或状态，并用应用的实际绑定参数重复测试。详见 xref:master/oracle_compatibility/compat_empty_string_to_null.adoc[空字符串转 NULL]。
+
+== 在连接归还前处理包状态
+
+PL/iSQL 包变量属于数据库会话。两个请求先后使用同一个物理连接时，后一个请求可能读到前一个请求的值。优先通过参数传递订单号等请求数据。对于依赖包变量的应用，可按以下步骤验证连接池的清理逻辑。
+
+. 先按本节末尾链接创建测试包 `reset_doc_pkg`。在隔离的测试池中只保留一个物理连接。请求 A 记录 `pg_backend_pid()`，把测试包变量从默认值 10 改为 42。
+. 读完包游标结果，按业务逻辑提交或回滚事务。在连接交给下一个请求前，在同一会话执行以下调用。
++
+[source,sql]
+----
+CALL DBMS_SESSION.RESET_PACKAGE();
+----
+. 请求 B 再次核对后端进程号。若进程号相同，首次读取变量应得到 10。若进程号不同，本次测试没有覆盖会话复用。若清理失败，应让连接池淘汰该连接。
+
+该调用会清理当前会话中所有可重置包的状态。下次访问时才重新初始化包。应用上下文仍会保留，需要单独处理。测试包定义及验证语句见 xref:master/oracle_compatibility/compat_reset_package_api.adoc[包重置接口]。
+
+== 相关实践
+
+* xref:master/best_practices/fundamentals.adoc[运行机制与会话管理]

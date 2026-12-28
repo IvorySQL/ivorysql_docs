@@ -1,0 +1,168 @@
+= Real-time e-commerce order analytics with IvorySQL
+:sectnums:
+
+An e-commerce dashboard must reflect both new orders and refunds. A partial refund reduces net receipts without changing the paid order count. Reconcile order counts, gross payments, cumulative refunds and net receipts by payment date and channel.
+
+This example compares native IvorySQL and `ivy_duckdb` results on the source table, then tracks a partial refund and a new order in an `ivy_mooncake` columnar mirror. These checks help distinguish differences in metric definitions from synchronization lag.
+
+== Define the metrics
+
+* Each row represents a paid order. Amounts are in CNY. Refunds are attributed to the original payment date, so a later refund revises that day's net receipts. For daily refund cash flows, record separate refund events and timestamps.
+* Net receipts equal gross payments less cumulative refunds. Count paid order records and retain refunded orders.
+* The report covers December 1, 2026. Order 104 belongs to the previous day and tests the date filter.
+
+== Prepare test data
+
+This example was tested in Oracle compatibility mode on IvorySQL 6.0 with `pg_duckdb 1.2.2` and `pg_mooncake 0.3.0` in the `ivy_mooncake:0.3` image. For setup, see the https://github.com/IvorySQL/ivorysql_docs/blob/v6.0/EN/modules/ROOT/pages/realtime_query.adoc[real-time analytics guide].
+
+Connect to an isolated test database through the Oracle compatibility port using a role authorized to create extensions. Check that the example table names are unused. Run the steps in order in a new psql session with autocommit enabled.
+
+[source,sql]
+----
+SHOW ivorysql.compatible_mode;
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+SELECT extname, extversion FROM pg_extension
+WHERE extname IN ('pg_duckdb', 'pg_mooncake');
+
+CREATE TABLE bp_sales (
+    order_id NUMBER(10,0) PRIMARY KEY,
+    paid_day NUMBER(8,0) NOT NULL,
+    channel VARCHAR2(12) NOT NULL,
+    paid_amount NUMBER(12,2) NOT NULL,
+    refunded NUMBER(12,2) DEFAULT 0 NOT NULL,
+    CHECK (paid_amount > 0 AND refunded BETWEEN 0 AND paid_amount)
+);
+INSERT INTO bp_sales VALUES (101, 20261201, 'app', 120.00, 0);
+INSERT INTO bp_sales VALUES (102, 20261201, 'app',  80.50, 0);
+INSERT INTO bp_sales VALUES (103, 20261201, 'web',  60.00, 0);
+INSERT INTO bp_sales VALUES (104, 20261130, 'web',  99.00, 0);
+----
+
+Verify that the session reports `oracle`. The eight-digit `paid_day` key identifies the business date. The `refunded` column stores the cumulative refund per order.
+
+== Compare two execution paths on the source table
+
+Establish a baseline for each channel with the default planner.
+
+[source,sql]
+----
+SET duckdb.force_execution = off;
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+----
+
+Enable DuckDB execution in this session, inspect the plan and run the same query.
+
+[source,sql]
+----
+SET duckdb.force_execution = on;
+EXPLAIN (COSTS OFF)
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+RESET duckdb.force_execution;
+----
+
+The test plan included `Custom Scan (DuckDBScan)`. Both paths returned equal amounts, although the displayed decimal scale differed. This small dataset verifies routing and results. It cannot establish a speedup.
+
+[cols="1,1,1,1,1",options="header"]
+|===
+|Channel |Orders |Gross |Refunds |Net
+|app |2 |200.50 |0.00 |200.50
+|web |1 |60.00 |0.00 |60.00
+|===
+
+== Create and verify a columnar mirror
+
+Create the mirror once.
+
+[source,sql]
+----
+CALL mooncake.create_table('bp_sales_mirror', 'bp_sales');
+----
+
+Point the dashboard query explicitly at the mirror. Repeat only the following read until initial synchronization completes and both channels match the baseline before proceeding.
+
+[source,sql]
+----
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales_mirror
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+----
+
+== Verify incremental changes for a refund and a new order
+
+In one transaction, set the cumulative refund for app order 101 to CNY 30 and add a CNY 40 web order. Execute the transaction once.
+
+[source,sql]
+----
+BEGIN;
+UPDATE bp_sales SET refunded = 30.00 WHERE order_id = 101;
+INSERT INTO bp_sales VALUES (105, 20261201, 'web', 40.00, 0);
+COMMIT;
+----
+
+After commit, query the source and then the mirror. Pause other test writes during reconciliation.
+
+[source,sql]
+----
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales_mirror
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+----
+
+Once synchronization catches up, both results should match the following values.
+
+[cols="1,1,1,1,1",options="header"]
+|===
+|Channel |Orders |Gross |Refunds |Net
+|app |2 |200.50 |30.00 |170.50
+|web |2 |100.00 |0.00 |100.00
+|===
+
+* The app count stays at two, so checking counts alone misses the CNY 30 refund. The web channel gains one order and CNY 40. Combined net receipts rise from CNY 260.50 to CNY 270.50.
+* In this test the first mirror read after commit returned the old values. A later read matched the source. As synchronization is asynchronous, the first read may already show the changes. If the source is correct but the mirror is stale, retry the mirror read only. Do not resubmit the transaction.
+* If the source also differs, check payment dates, channels and cumulative refunds. If the mirror exceeds the freshness target, check synchronization progress and display the last verified time on the dashboard. Read payment confirmations from the source. See xref:master/best_practices/analytics_extensions.adoc[Choosing and validating analytics extensions].
+
+== Remove the example tables
+
+Verify that you are connected to the test database. Drop the example mirror before its source table.
+
+[source,sql]
+----
+DROP TABLE bp_sales_mirror;
+DROP TABLE bp_sales;
+----

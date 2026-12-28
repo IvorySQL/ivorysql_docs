@@ -114,6 +114,16 @@
 *** xref:master/ecosystem_components/pg_jieba.adoc[pg_jieba]
 *** xref:master/ecosystem_components/pg_track_settings.adoc[pg_track_settings]
 *** xref:master/ecosystem_components/postgresql_anonymizer.adoc[postgresql_anonymizer]
+* xref:master/best_practices.adoc[最佳实践]
+** 部署与开发
+*** xref:master/best_practices/fundamentals.adoc[运行机制与会话管理]
+*** xref:master/best_practices/deployment.adoc[部署与配置]
+*** xref:master/best_practices/design.adoc[对象命名与数据约束]
+*** xref:master/best_practices/sql_plisql.adoc[SQL 与 PL/iSQL 开发]
+** OLAP 优化
+*** xref:master/best_practices/analytics_extensions.adoc[分析扩展选型与验证]
+** 典型应用案例
+*** xref:master/best_practices/order_analytics.adoc[基于 IvorySQL 的电商订单实时分析实践]
 * 监控运维
 ** xref:master/getting-started/daily_monitoring.adoc[日常监控]
 ** xref:master/getting-started/daily_maintenance.adoc[日常维护]

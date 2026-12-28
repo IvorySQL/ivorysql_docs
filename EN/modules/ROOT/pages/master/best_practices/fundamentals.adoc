@@ -1,0 +1,41 @@
+= Sessions and execution
+:sectnums:
+
+IvorySQL supports PostgreSQL and Oracle compatibility modes. The current session’s mode determines how IvorySQL parses SQL statements. With connection pooling, one database session can serve multiple requests in succession.
+
+Verify the database, role and compatibility mode on connections obtained by the application. Identify which state ends with the transaction and which state the pool must clear before reusing a connection.
+
+== Check how the session parses SQL
+
+The cluster mode chosen at initialization determines which compatibility features are available. The connected session determines which SQL syntax the application can use. On an Oracle-capable cluster, run these checks both through the application pool and in an administrator's terminal.
+
+[source,sql]
+----
+SHOW ivorysql.compatible_mode;
+SELECT current_database(), current_user, pg_backend_pid();
+----
+
+Connections that use Oracle syntax should report `oracle`. For example, Oracle mode recognizes `ROWNUM` as a pseudocolumn while PostgreSQL mode treats it as an ordinary identifier. If a query works in a terminal but the application reports a missing column, compare database, role and mode before inspecting generated SQL. Use the backend PID to correlate log entries for the same physical session.
+
+== Separate requests, transactions and sessions
+
+[cols="1,2,3",options="header"]
+|===
+|Boundary |Example state |Design choice
+|Request |Customer and order IDs |Pass explicit arguments. One request may borrow several connections.
+|Transaction |Stock reservation and order creation |Keep dependent writes in one transaction on one connection and roll them back together on failure.
+|Session |Package variables and temporary tables |The physical session may outlive a loan. Define which state the pool must clear.
+|===
+
+After an order insert fails and rolls back, the next request may reuse the connection. Rollback undoes transactional writes. The pool must still handle session state. Conversely, resetting packages cannot close an outstanding transaction.
+
+== How row versions and indexes affect reads and writes
+
+With multiversion concurrency control (MVCC), ordinary reads see row versions visible to their snapshot. Updating an order creates a new version. Cleanup must retain the old version while an earlier snapshot may need it. A long report can therefore delay cleanup of a frequently updated table even when it does not block writers.
+
+A B-tree orders entries by key. After locating candidates, the database often visits the table to check visibility or retrieve other columns. A recent-orders query can stop once it finds enough entries in order. A report that needs almost every row may do less work by reading table pages sequentially. Each extra index also adds work to inserts and updates of indexed columns.
+
+== Related practices
+
+* xref:master/best_practices/deployment.adoc[Deployment and configuration]
+* xref:master/best_practices/sql_plisql.adoc[SQL and PL/iSQL development]

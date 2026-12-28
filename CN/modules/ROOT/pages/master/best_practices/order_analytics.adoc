@@ -1,0 +1,168 @@
+= 基于 IvorySQL 的电商订单实时分析实践
+:sectnums:
+
+电商订单看板需要同时反映新增订单和退款。部分退款会减少净收款额，但不会改变已支付订单数。因此，验证看板数据时，建议按支付日和渠道同时核对订单数、支付总额、累计退款额和净收款额。
+
+本案例以一笔部分退款和一笔新增订单为例，先对比 IvorySQL 原生引擎与 `ivy_duckdb` 查询原表的结果，再核对 `ivy_mooncake` 列存镜像中的增量变更，区分统计口径差异与镜像同步延迟。
+
+== 确定统计口径
+
+* 每笔已支付订单占一行，金额单位为元。按原订单的支付日归集退款，跨日退款也会修正原支付日的净收款额。若要统计当天实际发生的退款，应另行记录退款流水及发生时间。
+* 净收款额等于支付总额减去累计退款额。订单数按已支付订单记录计数，退款不删除订单。
+* 示例统计 2026 年 12 月 1 日的数据。订单 104 属于前一天，用于检查日期过滤条件。
+
+== 准备测试数据
+
+本例在 IvorySQL 6.0 的 Oracle 兼容模式下验证，使用 `ivy_mooncake:0.3` 镜像中的 `pg_duckdb 1.2.2` 和 `pg_mooncake 0.3.0`。环境配置见 https://github.com/IvorySQL/ivorysql_docs/blob/v6.0/CN/modules/ROOT/pages/realtime_query.adoc[实时查询分析]。
+
+使用具备创建扩展权限的账号，从 Oracle 兼容端口连接独立测试库。确认示例表名未被占用，在新的 psql 会话中按顺序执行，保持自动提交开启。
+
+[source,sql]
+----
+SHOW ivorysql.compatible_mode;
+CREATE EXTENSION IF NOT EXISTS pg_mooncake CASCADE;
+SELECT extname, extversion FROM pg_extension
+WHERE extname IN ('pg_duckdb', 'pg_mooncake');
+
+CREATE TABLE bp_sales (
+    order_id NUMBER(10,0) PRIMARY KEY,
+    paid_day NUMBER(8,0) NOT NULL,
+    channel VARCHAR2(12) NOT NULL,
+    paid_amount NUMBER(12,2) NOT NULL,
+    refunded NUMBER(12,2) DEFAULT 0 NOT NULL,
+    CHECK (paid_amount > 0 AND refunded BETWEEN 0 AND paid_amount)
+);
+INSERT INTO bp_sales VALUES (101, 20261201, 'app', 120.00, 0);
+INSERT INTO bp_sales VALUES (102, 20261201, 'app',  80.50, 0);
+INSERT INTO bp_sales VALUES (103, 20261201, 'web',  60.00, 0);
+INSERT INTO bp_sales VALUES (104, 20261130, 'web',  99.00, 0);
+----
+
+确认会话模式为 `oracle`。`paid_day` 使用八位业务日期键，`refunded` 保存每笔订单的累计退款额。
+
+== 核对原表的两条执行路径
+
+先使用默认规划路径计算各渠道的基准值。
+
+[source,sql]
+----
+SET duckdb.force_execution = off;
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+----
+
+在同一会话中开启 DuckDB 强制执行，检查计划后执行相同查询。
+
+[source,sql]
+----
+SET duckdb.force_execution = on;
+EXPLAIN (COSTS OFF)
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+RESET duckdb.force_execution;
+----
+
+本次测试的计划包含 `Custom Scan (DuckDBScan)`。两条路径的金额相同，显示的小数位数可能不同。小样本用于验证结果和执行路径，不能据此推断加速比。
+
+[cols="1,1,1,1,1",options="header"]
+|===
+|渠道 |订单数 |支付总额 |累计退款 |净收款额
+|app |2 |200.50 |0.00 |200.50
+|web |1 |60.00 |0.00 |60.00
+|===
+
+== 创建列存镜像并检查初始数据
+
+为原表创建镜像。以下调用只执行一次。
+
+[source,sql]
+----
+CALL mooncake.create_table('bp_sales_mirror', 'bp_sales');
+----
+
+看板查询需显式指定镜像表。等待初始同步完成，重复执行下面的只读查询，直到两个渠道的指标都与基准值一致，再进行下一步。
+
+[source,sql]
+----
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales_mirror
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+----
+
+== 验证退款与新订单的增量同步
+
+在同一事务内，将 app 渠道订单 101 的累计退款额更新为 30 元，同时在 web 渠道新增一笔 40 元的订单。以下事务只执行一次。
+
+[source,sql]
+----
+BEGIN;
+UPDATE bp_sales SET refunded = 30.00 WHERE order_id = 101;
+INSERT INTO bp_sales VALUES (105, 20261201, 'web', 40.00, 0);
+COMMIT;
+----
+
+提交后依次查询原表和镜像。为方便核对，此阶段暂停其他测试写入。
+
+[source,sql]
+----
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+
+SELECT channel, COUNT(*) AS paid_orders,
+       SUM(paid_amount) AS gross, SUM(refunded) AS refunds,
+       SUM(paid_amount) - SUM(refunded) AS net
+FROM bp_sales_mirror
+WHERE paid_day = 20261201
+GROUP BY channel
+ORDER BY channel;
+----
+
+同步完成后，两份结果应一致。
+
+[cols="1,1,1,1,1",options="header"]
+|===
+|渠道 |订单数 |支付总额 |累计退款 |净收款额
+|app |2 |200.50 |30.00 |170.50
+|web |2 |100.00 |0.00 |100.00
+|===
+
+* app 仍为两笔订单。只核对订单数会漏掉 30 元的退款。web 增加一笔订单，净收款额增加 40 元。两个渠道合计净收款额从 260.50 元变为 270.50 元。
+* 本次测试中，提交后首次读取镜像仍得到旧值，稍后复查与原表一致。同步是异步的，首次查询也可能已看到新值。若原表正确而镜像仍为旧值，只需重查镜像，切勿重新提交业务事务。
+* 若原表结果也不符合预期，先检查支付日、渠道和累计退款额。若镜像超过业务允许的延迟仍未更新，检查同步进度，并在看板标明最后核验时间。订单支付确认应查询原表。详见 xref:master/best_practices/analytics_extensions.adoc[分析扩展选型与验证]。
+
+== 清理示例表
+
+确认当前连接为测试库后，先删除本例创建的镜像，再删除原表。
+
+[source,sql]
+----
+DROP TABLE bp_sales_mirror;
+DROP TABLE bp_sales;
+----

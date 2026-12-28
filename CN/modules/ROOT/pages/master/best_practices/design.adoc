@@ -1,0 +1,42 @@
+= 对象命名与数据约束
+:sectnums:
+
+在 IvorySQL 中，带双引号的对象名受标识符大小写转换策略影响。建议在建表前统一命名规则，并用应用框架实际生成的 SQL 验证建表和查询语句能否访问同一对象。
+
+对于订单号唯一、库存非空且不能为负等数据完整性要求，建议在表定义中设置相应约束，使不同应用和并发请求写入的数据遵循同一套规则。
+
+== 用应用实际生成的 SQL 验证对象名
+
+建表脚本使用 `orders`，应用框架却可能生成带双引号的 `"orders"`。在 `interchange` 策略下，双引号中的全小写字母会转为大写。即使两个名字看起来相同，访问的也可能是不同对象。
+
+[source,sql]
+----
+SHOW ivorysql.identifier_case_switch;
+SELECT 1 AS "ORDERS", 2 AS "orders", 3 AS "Orders";
+----
+
+观察结果列名即可验证转换规则，无需创建同名表。
+
+[cols="2,1,1,1",options="header"]
+|===
+|策略 |第一列 |第二列 |第三列
+|normal |ORDERS |orders |Orders
+|interchange |orders |ORDERS |Orders
+|lowercase |orders |orders |Orders
+|===
+
+新项目建议统一使用不带双引号的小写名称。若框架自动加引号，在集群初始化前先验证生成的建表和查询语句能否访问同一对象。还要检查驱动按列名读取结果的行为，例如上表最后一行中前两列同名，按名称读取可能取错值。详见 xref:master/oracle_compatibility/compat_case_conversion.adoc[大小写转换]。
+
+== 让约束表达订单规则
+
+[cols="2,2,3",options="header"]
+|===
+|业务要求 |建议 |容易忽略的边界
+|订单号唯一 |主键约束 |序列取值可能因回滚产生空号。不要用最大订单号推算成交笔数。
+|同一商户的请求只能生效一次 |对商户号和请求号建立联合唯一约束，两列均设为非空 |收到重复请求后核对原订单的金额和商品。相同请求号携带不同内容时返回冲突。
+|库存不能为负 |非空约束和 `CHECK (available >= 0)` |单独使用检查约束时，表达式结果为未知的 NULL 值仍可能通过。
+|===
+
+== 相关实践
+
+* xref:master/best_practices/sql_plisql.adoc[SQL 与 PL/iSQL 开发]

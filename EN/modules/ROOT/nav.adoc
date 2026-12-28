@@ -114,6 +114,16 @@
 **** xref:master/ecosystem_components/pg_jieba.adoc[pg_jieba]
 **** xref:master/ecosystem_components/pg_track_settings.adoc[pg_track_settings]
 **** xref:master/ecosystem_components/postgresql_anonymizer_en.adoc[postgresql_anonymizer]
+** xref:master/best_practices.adoc[Best Practices]
+*** Deployment and development
+**** xref:master/best_practices/fundamentals.adoc[Sessions and execution]
+**** xref:master/best_practices/deployment.adoc[Deployment and configuration]
+**** xref:master/best_practices/design.adoc[Naming and constraints]
+**** xref:master/best_practices/sql_plisql.adoc[SQL and PL/iSQL development]
+*** OLAP optimization
+**** xref:master/best_practices/analytics_extensions.adoc[Choosing and validating analytics extensions]
+*** Application examples
+**** xref:master/best_practices/order_analytics.adoc[Real-time e-commerce order analytics with IvorySQL]
 ** Monitor and O&M
 *** xref:master/getting-started/daily_monitoring.adoc[Monitoring]
 *** xref:master/getting-started/daily_maintenance.adoc[Maintenance]

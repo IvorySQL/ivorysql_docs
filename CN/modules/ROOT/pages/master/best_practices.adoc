@@ -1,0 +1,22 @@
+= IvorySQL 最佳实践
+:sectnums:
+
+本文档总结 IvorySQL 在数据库部署、应用开发和在线分析处理（OLAP）优化方面的最佳实践，重点介绍 Oracle 兼容模式下的会话管理、数据库对象设计、SQL 与 PL/iSQL 开发，以及分析扩展的选型与性能验证。
+
+== 部署与开发
+
+* xref:master/best_practices/fundamentals.adoc[运行机制与会话管理] — 说明兼容模式、事务和会话对 SQL 执行的影响。
+
+* xref:master/best_practices/deployment.adoc[部署与配置] — 介绍连接容量规划与主备读写路由的配置原则。
+
+* xref:master/best_practices/design.adoc[对象命名与数据约束] — 介绍标识符大小写转换规则及数据完整性约束的设计方法。
+
+* xref:master/best_practices/sql_plisql.adoc[SQL 与 PL/iSQL 开发] — 说明空字符串与 NULL 的处理方式，以及连接复用时的包状态管理。
+
+== OLAP 优化
+
+* xref:master/best_practices/analytics_extensions.adoc[分析扩展选型与验证] — 比较原生查询、ivy_duckdb 原表查询与 ivy_mooncake 列存镜像的适用场景，评估查询性能和数据新鲜度。
+
+== 典型应用案例
+
+* xref:master/best_practices/order_analytics.adoc[基于 IvorySQL 的电商订单实时分析实践] — 通过部分退款与新增订单，验证各渠道的净收款额和列存镜像的增量同步。

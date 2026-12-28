@@ -1,0 +1,45 @@
+= Choosing and validating analytics extensions
+:sectnums:
+
+IvorySQL provides two options for optimizing online analytical processing (OLAP) queries. The DuckDB engine embedded by `ivy_duckdb` can query transactional tables directly. Alternatively, `ivy_mooncake` can create and maintain columnar mirrors of those tables for analytical queries.
+
+Consider `ivy_duckdb` when reports need the latest committed data from the source tables. For reports that repeatedly scan and aggregate large datasets, consider `ivy_mooncake` if the application can tolerate some synchronization lag.
+
+== Choose the data source and execution engine separately
+
+An order lookup reads a few rows, while a dashboard may scan a full day of orders every minute. Record both latencies with native plans first. Stay with the original table if the dashboard meets its target with little effect on checkout latency. If broad scans and aggregates remain costly, compare the following options.
+
+[cols="2,3,3",options="header"]
+|===
+|Query path |When to try it |What to measure
+|Native IvorySQL on the source table |Point lookups, short transactions and selective ranges |Index maintenance, lock waits and peak latency
+|ivy_duckdb on the source table |Reports that need committed source data and scan many rows but use few columns |Whether DuckDB runs the query and how source reads affect CPU and I/O for online traffic
+|ivy_mooncake columnar mirror |Repeated summaries by time or channel with a defined freshness tolerance |Mirror storage, ongoing synchronization, visibility lag and recovery time
+|===
+
+These recommendations assume the relevant extensions are deployed. The IvorySQL 6.0 https://github.com/IvorySQL/ivorysql_docs/blob/v6.0/EN/modules/ROOT/pages/realtime_query.adoc[real-time analytics guide] covers installation, examples in both compatibility modes and benchmark results. Use a dedicated persistent test table for these checks.
+
+== Compare engines on the same source table
+
+. Choose a stable set of orders. Keep the time range, bind values and concurrency fixed. On a dedicated reporting connection, record the original value with `SHOW duckdb.force_execution`.
+. Run `EXPLAIN` on the same source-table aggregate with `SET duckdb.force_execution = off` and then `SET duckdb.force_execution = on`. Only eligible queries can run in DuckDB. Check for `Custom Scan (DuckDBScan)` so that a fallback to native planning is not counted as a DuckDB run.
+. Compare counts, amount totals and NULLs for every group. Check day boundaries and decimal precision. Once results agree, record the first run separately from the median of warmed runs. Restore the original setting or close the dedicated connection.
+
+If this meets the target, enable the path only for reports that benefit. Keep the setting out of shared transaction pools. Changing the engine, input table and filters together makes the source of any gain difficult to identify.
+
+== Set a freshness target for a columnar mirror
+
+`ivy_mooncake` creates an Apache Iceberg columnar mirror. `ivy_moonlink` synchronizes committed changes to it. A DuckDB scanner reads the mirror. Changing `duckdb.force_execution` does not redirect a source-table reference to a mirror. The report must explicitly query the mirror.
+
+Suppose a dashboard requires 99% of changes to appear within five seconds of commit. This is an example business target. Time the following checks from one client under both normal and peak write loads.
+
+. Insert a uniquely identifiable test order into the source and record commit acknowledgement. Poll the mirror on a separate autocommit connection. Record the first observation and polling interval.
+. Once the insert is visible, change the amount. Wait for the new value before deleting the row. Measure each commit separately. A row count alone misses the amount change.
+. Repeat the test and count timeouts as failures. If freshness misses the target, inspect `mooncake.bgworker_status()`, `mooncake.list_tables()` and the corresponding logical replication slot. Track query duration separately from synchronization lag.
+
+If freshness falls outside the target, pause dashboard publication or show the last verified time. Keep reads that require a just-committed order on the source table. Before routing all reports back to the source during an incident, test that it can absorb the added peak load.
+
+== Related practices
+
+* xref:master/best_practices/deployment.adoc[Deployment and configuration]
+* xref:master/best_practices/fundamentals.adoc[Sessions and execution]

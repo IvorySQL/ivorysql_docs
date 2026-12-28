@@ -1,0 +1,22 @@
+= IvorySQL Best Practices
+:sectnums:
+
+This guide presents best practices for IvorySQL deployment, application development and online analytical processing (OLAP). It covers session management in Oracle compatibility mode, database object design, SQL and PL/iSQL development, and the selection and performance evaluation of analytics extensions.
+
+== Deployment and development
+
+* xref:master/best_practices/fundamentals.adoc[Sessions and execution] — Explain how compatibility modes, transactions and sessions affect SQL execution.
+
+* xref:master/best_practices/deployment.adoc[Deployment and configuration] — Plan connection capacity and route reads and writes across primary and standby nodes.
+
+* xref:master/best_practices/design.adoc[Naming and constraints] — Apply identifier case conversion rules and design integrity constraints.
+
+* xref:master/best_practices/sql_plisql.adoc[SQL and PL/iSQL development] — Handle empty strings and NULLs and manage package state across pooled connections.
+
+== OLAP optimization
+
+* xref:master/best_practices/analytics_extensions.adoc[Choosing and validating analytics extensions] — Compare native queries, ivy_duckdb source queries and ivy_mooncake columnar mirrors for performance and data freshness.
+
+== Application examples
+
+* xref:master/best_practices/order_analytics.adoc[Real-time e-commerce order analytics with IvorySQL] — Verify net receipts by channel and incremental mirror updates after a partial refund and a new order.
