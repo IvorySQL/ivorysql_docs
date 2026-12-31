@@ -1,0 +1,50 @@
+:sectnums:
+:sectnumlevels: 5
+
+= TO_BINARY_FLOAT 函数设计
+
+== 目的
+
+`TO_BINARY_FLOAT` 复用 BINARY_FLOAT 类型的输入函数、数值转换和 TO_NUMBER 的格式模型解析。直接输入浮点文本时保留科学计数法与特殊值支持。
+
+使用示例见 xref:master/oracle_compatibility/compat_to_binary_float_function.adoc[TO_BINARY_FLOAT 函数].
+
+== 实现说明
+
+=== 代码组织
+
+函数注册及 C 入口位于 `contrib/ivorysql_ora/src/builtin_functions/`，类型转换位于扩展的 `src/datatype/`。格式解析位于 `src/backend/utils/adt/`。
+
+[cols="3,4",options="header"]
+|===
+|文件 |职责
+|`+builtin_functions--1.0.sql+` |注册文本与数值重载，声明返回类型
+|`numeric_datatype_functions.c` |实现 C 入口与两条文本转换路径
+|`binary_float.c` |提供类型输入及 NUMBER 转换
+|`formatting.c` |提供共享格式模型解析和前导空格处理
+|===
+
+=== 重载与转换路径
+
+`sys.to_binary_float` 注册了 `(text)`、`(text, text)` 和三个数值重载。文本重载共用 C 入口 `ora_to_binary_float()`，入口按实参数量判断是否提供格式。数值重载使用 SQL 实现，NUMBER 和另一种二进制浮点类型通过已有类型转换得到结果，同类型直接返回。所有重载均为 STRICT。
+
+[source,text]
+----
+text -> binary_float_in() -> BINARY_FLOAT
+text + format -> ora_to_number_internal() -> number_binary_float() -> BINARY_FLOAT
+----
+
+单参数路径将文本转为 C 字符串，再交给 `binary_float_in()`。格式路径先用 `ora_to_number_internal()` 得到 Numeric，再调用 `number_binary_float()`。若格式解析返回空结果，C 入口返回 SQL NULL。
+
+=== 前导空格处理
+
+共享解析器在尚未读入数字内容时跳过前导空格，避免空格占用格式模型中由 9 指定的数字位置。这样，带前导空格的 1234.5 仍能按 9999.9 读入完整的小数部分。进入数字内容后继续按格式处理输入。
+
+== 测试验证
+
+扩展的 `sql/ora_binary_float.sql` 和 `expected/ora_binary_float.out` 覆盖普通文本、科学计数法、格式模型、前导空格、空格式、特殊值及数值重载。可在已构建并安装对应扩展的环境中运行以下回归组。
+
+[source,bash]
+----
+make -C contrib/ivorysql_ora oracle-installcheck ORA_REGRESS=ora_binary_float
+----
