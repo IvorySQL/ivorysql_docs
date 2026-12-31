@@ -1,0 +1,79 @@
+:sectnums:
+:sectnumlevels: 5
+
+= TO_BINARY_DOUBLE 函数
+
+== 目的
+
+`TO_BINARY_DOUBLE` 将文本或数值转换为 `BINARY_DOUBLE`，即 64 位双精度二进制浮点数。
+
+== 功能说明
+
+[source,text]
+----
+TO_BINARY_DOUBLE(value)
+TO_BINARY_DOUBLE(text_value, format_model)
+----
+
+[cols="2,4",options="header"]
+|===
+|调用方式 |行为
+|`TO_BINARY_DOUBLE(text_value)` |直接解析浮点文本，支持正负号、前后空格和科学计数法
+|`TO_BINARY_DOUBLE(text_value, format_model)` |按数字格式模型解析文本，再转换为目标精度
+|`TO_BINARY_DOUBLE(value)` |接受 NUMBER、BINARY_FLOAT 和 BINARY_DOUBLE 数值。同类型输入直接返回
+|===
+
+任一实参为 NULL 时返回 NULL。空格式模型也返回 NULL。需要直接解析文本时，使用单参数形式。
+
+== 使用示例
+
+在已安装 ivorysql_ora 扩展的 Oracle 兼容会话中执行以下示例。
+
+[source,sql]
+----
+SHOW ivorysql.compatible_mode;
+----
+
+确认结果为 `oracle`。
+
+=== 直接解析文本
+
+[source,sql]
+----
+SELECT sys.to_binary_double('1.2345678901234e+200') AS scientific,
+       sys.to_binary_double('16777217') AS rounded_value;
+----
+
+在 IvorySQL 6.0 中，结果分别显示为 `1.2345678901234E+200` 和 `1.6777217E+007`。二进制浮点值按目标类型的精度存储。
+
+=== 按格式模型解析
+
+[source,sql]
+----
+SELECT sys.to_binary_double('1,234.5', '9,999.9') AS grouped_value,
+       sys.to_binary_double('  1234.5', '9999.9') AS padded_value;
+----
+
+两列的数值均为 1234.5。第二列的前导空格不占用格式模型中的数字位置。
+
+=== 转换数值与处理特殊值
+
+[source,sql]
+----
+SELECT sys.to_binary_double(42::sys.number) AS from_number,
+       sys.to_binary_double(42::sys.binary_float) AS from_binary;
+
+SELECT sys.to_binary_double('NaN') AS nan_value,
+       sys.to_binary_double('inf') AS positive_infinity,
+       sys.to_binary_double('-Infinity') AS negative_infinity;
+
+SELECT sys.to_binary_double(NULL::text) IS NULL AS null_input,
+       sys.to_binary_double('123', '') IS NULL AS empty_format,
+       sys.to_binary_double('123', NULL::text) IS NULL AS null_format;
+----
+
+第一条查询的两列均为 42。第二条查询依次显示 `Nan`、`Inf` 和 `-Inf`。最后一条查询的三列均为真。
+
+== 使用说明
+
+单参数文本形式沿用 BINARY_DOUBLE 的输入规则。无效的浮点文本会报错。超出范围的有限值可能转换为无穷大，极小值可能舍入为零。需要保留十进制精度时，请使用 NUMBER。

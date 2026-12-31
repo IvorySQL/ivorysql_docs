@@ -1,0 +1,50 @@
+:sectnums:
+:sectnumlevels: 5
+
+= TO_BINARY_DOUBLE Function Design
+
+== Purpose
+
+`TO_BINARY_DOUBLE` reuses BINARY_DOUBLE input and numeric conversion routines and the TO_NUMBER format parser. Direct floating-point text retains support for scientific notation and special values.
+
+For usage examples, see xref:master/oracle_compatibility/compat_to_binary_double_function.adoc[TO_BINARY_DOUBLE Function].
+
+== Implementation
+
+=== Code Organization
+
+Function registration and the C entry point reside in `contrib/ivorysql_ora/src/builtin_functions/`. Type conversion resides in the extension’s `src/datatype/`. Format parsing resides in `src/backend/utils/adt/`.
+
+[cols="3,4",options="header"]
+|===
+|File |Responsibility
+|`+builtin_functions--1.0.sql+` |Registers text and numeric overloads and their return type
+|`numeric_datatype_functions.c` |Implements the C entry point and both text conversion paths
+|`binary_double.c` |Provides type input and NUMBER conversion
+|`formatting.c` |Provides shared format parsing and leading-space handling
+|===
+
+=== Overloads and Conversion Paths
+
+`sys.to_binary_double` registers `(text)`, `(text, text)`, and three numeric overloads. The text overloads share the C entry point `ora_to_binary_double()`, which checks the argument count for a format model. SQL wrappers use existing casts from NUMBER and the other binary floating-point type, and return same-type input directly. All overloads are STRICT.
+
+[source,text]
+----
+text -> binary_double_in() -> BINARY_DOUBLE
+text + format -> ora_to_number_internal() -> number_binary_double() -> BINARY_DOUBLE
+----
+
+The one-argument path converts the text to a C string and calls `binary_double_in()`. The formatted path obtains a Numeric from `ora_to_number_internal()` and calls `number_binary_double()`. The C entry point returns SQL NULL when the format parser returns a null result.
+
+=== Leading Spaces in Formatted Input
+
+The shared parser skips leading spaces before any numeric content is read, so those spaces do not consume digit positions marked by 9. This preserves the fractional part of 1234.5 with leading spaces under the model 9999.9. After numeric content begins, parsing continues according to the model.
+
+== Validation
+
+The extension’s `sql/ora_binary_double.sql` and `expected/ora_binary_double.out` cover plain text, scientific notation, format models, leading spaces, empty formats, special values, and numeric overloads. Run the following regression group against an instance with the matching built and installed extension.
+
+[source,bash]
+----
+make -C contrib/ivorysql_ora oracle-installcheck ORA_REGRESS=ora_binary_double
+----
