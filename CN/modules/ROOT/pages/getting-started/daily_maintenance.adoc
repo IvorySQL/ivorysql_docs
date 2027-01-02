@@ -328,7 +328,7 @@ IvorySQL不提供这种复制类型，尽管在应用代码或中间件中可以
 restore_command应该立即返回，如果必要该服务器将再次尝试该命令。
 ****
 
-如果你想要使用流复制，在primary_conninfo中填入一个 libpq 连接字符串，其中包括主机名（或 IP 地址）和连接到主服务器所需的任何附加细节。如果主服务器需要一个口令用于认证，口令也应该被指定primary_conninfo中。
+使用流复制时，在 `primary_conninfo` 中指定主服务器的连接信息。如果主服务器要求口令认证，可以将口令保存在后备服务器上运行 IvorySQL 的操作系统用户的口令文件中。下文的示例采用这种方式。
 
 如果你正在为高性能目的建立后备服务器，像主服务器一样建立 WAL 归档、连接和认证，因为在故障转移后该后备服务器将作为一个主服务器工作。
 
@@ -337,7 +337,7 @@ restore_command应该立即返回，如果必要该服务器将再次尝试该�
 配置的一个简单例子是：
 
 ```
-primary_conninfo = 'host=192.168.1.50 port=5432 user=foo password=foopass options=''-c wal_sender_timeout=5000'''
+primary_conninfo = 'host=192.168.1.50 port=5432 user=foo options=''-c wal_sender_timeout=5000'''
 restore_command = 'cp /path/to/archive/%f %p'
 archive_cleanup_command = 'pg_archivecleanup /path/to/archive %r'
 ```
@@ -376,13 +376,21 @@ host    replication     foo             192.168.1.100/32        md5
 
 
 
-主服务器的主机名和端口号、连接用户名和口令在primary_conninfo中指定。在后备服务器上还可以在`~/.pgpass`文件中设置口令（在*`database`*域中指定`replication`）。例如，如果主服务器运行在主机 IP `192.168.1.50`、端口`5432`上，并且口令为`foopass`，管理员可以在后备服务器的`postgresql.conf`文件中增加下列行：
+在后备服务器的 `postgresql.conf` 中指定主服务器的地址、端口和复制角色。请省略 `password` 参数，以便 libpq 从口令文件读取口令。
 
-```
-# 后备机要连接到的主控机运行在主机 192.168.1.50 上，
-# 端口号是 5432，连接所用的用户名是 "foo"，口令是 "foopass"。
-primary_conninfo = 'host=192.168.1.50 port=5432 user=foo password=foopass'
-```
+----
+primary_conninfo = 'host=192.168.1.50 port=5432 user=foo'
+----
+
+在 Unix 上，使用运行后备服务器的操作系统账号编辑 `~/.pgpass`。先将该文件的权限设为 `0600`，再写入口令。如果组用户或其他用户有权访问该文件，libpq 会忽略它。
+
+----
+192.168.1.50:5432:replication:foo:<replication-password>
+----
+
+将 `<replication-password>` 替换为复制角色的实际口令。物理复制的数据库字段使用 `replication`。第一列是主服务器的地址，与 `primary_conninfo` 中的 `host` 一致。上面 `pg_hba.conf` 中的 `192.168.1.100` 是后备服务器的地址。
+
+libpq 使用第一条匹配的记录，因此应将这条记录放在可能匹配的通配符记录之前。有关特殊字符的转义规则和 Windows 上的文件位置，请参阅 https://www.postgresql.org/docs/current/libpq-pgpass.html[口令文件]。
 
 ===== 监控
 
@@ -428,7 +436,7 @@ postgres=# SELECT slot_name, slot_type, active FROM pg_replication_slots;
 要配置后备机使用这个槽，在后备机中应该配置`primary_slot_name`。这里是一个简单的例子：
 
 ```
-primary_conninfo = 'host=192.168.1.50 port=5432 user=foo password=foopass'
+primary_conninfo = 'host=192.168.1.50 port=5432 user=foo'
 primary_slot_name = 'node_a_slot'
 ```
 
