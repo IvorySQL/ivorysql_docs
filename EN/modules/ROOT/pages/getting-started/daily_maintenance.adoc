@@ -332,7 +332,7 @@ To set up the standby server, restore the base backup taken from primary server 
 https://www.postgresql.org/docs/current/runtime-config-wal.html#GUC-RESTORE-COMMAND[restore_command] should return immediately if the file does not exist; the server will retry the command again if necessary.
 ****
 
-If you want to use streaming replication, fill in https://www.postgresql.org/docs/current/runtime-config-replication.html#GUC-PRIMARY-CONNINFO[primary_conninfo] with a libpq connection string, including the host name (or IP address) and any additional details needed to connect to the primary server. If the primary needs a password for authentication, the password needs to be specified in https://www.postgresql.org/docs/current/runtime-config-replication.html#GUC-PRIMARY-CONNINFO[primary_conninfo] as well.
+For streaming replication, set https://www.postgresql.org/docs/current/runtime-config-replication.html#GUC-PRIMARY-CONNINFO[primary_conninfo] to a libpq connection string for the primary. If the primary requires password authentication, you can store the password in a password file on the standby, as shown below.
 
 If you're setting up the standby server for high availability purposes, set up WAL archiving, connections and authentication like the primary server, because the standby server will work as a primary server after failover.
 
@@ -341,7 +341,7 @@ If you're using a WAL archive, its size can be minimized using the https://www.p
 A simple example of configuration is:
 
 ```
-primary_conninfo = 'host=192.168.1.50 port=5432 user=foo password=foopass options=''-c wal_sender_timeout=5000'''
+primary_conninfo = 'host=192.168.1.50 port=5432 user=foo options=''-c wal_sender_timeout=5000'''
 restore_command = 'cp /path/to/archive/%f %p'
 archive_cleanup_command = 'pg_archivecleanup /path/to/archive %r'
 ```
@@ -378,13 +378,21 @@ Client authentication for replication is controlled by a `pg_hba.conf` record sp
 host    replication     foo             192.168.1.100/32        md5
 ```
 
-The host name and port number of the primary, connection user name, and password are specified in the https://www.postgresql.org/docs/current/runtime-config-replication.html#GUC-PRIMARY-CONNINFO[primary_conninfo]. The password can also be set in the `~/.pgpass` file on the standby (specify `replication` in the *`database`* field). For example, if the primary is running on host IP `192.168.1.50`, port `5432`, the account name for replication is `foo`, and the password is `foopass`, the administrator can add the following line to the `postgresql.conf` file on the standby:
+In `postgresql.conf` on the standby, specify the primary's address, port and replication role. Omit the `password` parameter so libpq can read the password from a file.
 
-```
-# The standby connects to the primary that is running on host 192.168.1.50
-# and port 5432 as the user "foo" whose password is "foopass".
-primary_conninfo = 'host=192.168.1.50 port=5432 user=foo password=foopass'
-```
+----
+primary_conninfo = 'host=192.168.1.50 port=5432 user=foo'
+----
+
+On Unix, edit `~/.pgpass` as the operating system user running the standby. Set the file permissions to `0600` before adding the password. libpq ignores the file if the group or other users have access.
+
+----
+192.168.1.50:5432:replication:foo:<replication-password>
+----
+
+Replace `<replication-password>` with the replication role's password. Use `replication` in the database field for physical replication. The first field is the primary's address and matches `host` in `primary_conninfo`. The address `192.168.1.100` in the preceding `pg_hba.conf` example identifies the standby.
+
+libpq uses the first matching entry, so place this line before any matching wildcard entries. See https://www.postgresql.org/docs/current/libpq-pgpass.html[The Password File] for escaping rules and the file location on Windows.
 
 ===== Monitoring
 
@@ -430,7 +438,7 @@ postgres=# SELECT slot_name, slot_type, active FROM pg_replication_slots;
 To configure the standby to use this slot, `primary_slot_name` should be configured on the standby. Here is a simple example:
 
 ```
-primary_conninfo = 'host=192.168.1.50 port=5432 user=foo password=foopass'
+primary_conninfo = 'host=192.168.1.50 port=5432 user=foo'
 primary_slot_name = 'node_a_slot'
 ```
 
